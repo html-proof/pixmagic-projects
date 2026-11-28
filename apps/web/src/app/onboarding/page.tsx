@@ -10,6 +10,7 @@ import { ShopifyIcon } from "@/components/ShopifyIcon";
 import { signInAndReturn } from "@/lib/returnTo";
 import { readLocal, storeKey, WORKSPACE_KEY, writeLocal } from "@/lib/storage";
 import { OAUTH_ERRORS } from "@/lib/shopifyErrors";
+import { track } from "@/lib/analytics";
 
 type SyncJob = { kind: string; status: string; progress: number; error: string | null };
 type SyncState = { store: { status: string; name: string | null; shopDomain: string }; jobs: SyncJob[] };
@@ -174,6 +175,7 @@ function Onboarding() {
 
   /** Start a connect flow on the API and follow the Shopify URL it returns. */
   async function goTo(kind: "oneclick" | "manual", path: (wsId: string) => string, body: unknown, name: string) {
+    track("shopify_connection_started", { method: kind });
     setBusy(kind);
     setError(null);
     try {
@@ -203,6 +205,8 @@ function Onboarding() {
   // Arrived from Shopify (app launched from the admin) with the store already known: finish without typing.
   const launchShop = params.get("shop");
   const autoStarted = useRef(false);
+  const reportedConnection = useRef<string | null>(null);
+  const reportedSync = useRef<string | null>(null);
   useEffect(() => {
     if (step !== 1 || !me || !launchShop || params.get("error") || autoStarted.current) return;
     autoStarted.current = true;
@@ -222,6 +226,19 @@ function Onboarding() {
   const jobs = firstSyncJobs(sync?.jobs ?? []);
   const doneJobs = jobs.filter((j) => j.status === "succeeded").length;
   const ready = sync?.store.status === "active" && settled(sync.jobs);
+
+  useEffect(() => {
+    if (step !== 2 || !storeId || reportedConnection.current === storeId) return;
+    reportedConnection.current = storeId;
+    track("shopify_connection_completed");
+    track("first_store_sync_started");
+  }, [step, storeId]);
+
+  useEffect(() => {
+    if (!ready || !storeId || reportedSync.current === storeId) return;
+    reportedSync.current = storeId;
+    track("first_store_sync_completed");
+  }, [ready, storeId]);
 
   return (
     <main className="mx-auto max-w-xl px-4 py-12">

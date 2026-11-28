@@ -50,6 +50,8 @@ const env = {
   NEXT_EXPORT_DIR: "out-e2e",
   /** Settings → Billing is tested before paid plans launch (src/lib/features.ts). */
   NEXT_PUBLIC_E2E_BILLING: "1",
+  NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "phc_e2e_test_token",
+  NEXT_PUBLIC_POSTHOG_HOST: "https://us.i.posthog.com",
 } as Record<string, string>;
 
 export default defineConfig({

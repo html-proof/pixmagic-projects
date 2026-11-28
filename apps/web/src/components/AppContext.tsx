@@ -11,6 +11,7 @@ import { LoadError, Unreachable } from "@/components/LoadError";
 import { AccessRevoked, SharedLinkEnded } from "@/components/team/AccessStates";
 import { signInAndReturn } from "@/lib/returnTo";
 import { readLocal, storeKey, WORKSPACE_KEY, writeLocal } from "@/lib/storage";
+import { identifyAnalyticsUser, resetAnalyticsIdentity } from "@/lib/analytics";
 
 export interface MeWorkspace {
   id: string;
@@ -146,6 +147,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [linkEnded, setLinkEnded] = useState(false);
   /** Signed out: a shared dashboard's tab says its link has ended; an account's goes to sign in. */
   const sessionGone = useCallback(() => {
+    resetAnalyticsIdentity();
     if (isSharedTab()) setLinkEnded(true);
     else signInAndReturn(router);
   }, [router]);
@@ -168,6 +170,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return true;
     }
     setMeError(null);
+    if (!m.shared) identifyAnalyticsUser(m.user.id);
     // The API answered with the shared-link session (a tab opened without the link, by someone
     // with no account signed in here): this tab is a shared dashboard's from now on.
     if (m.shared) setSharedTab(true);
