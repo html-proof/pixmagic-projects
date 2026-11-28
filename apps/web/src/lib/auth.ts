@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import type { DeviceDescription } from "@app/shared/device";
 import { api, ApiError, isTransient, keepRetrying } from "./api";
 import { isSafeDestination, takeReturnTo } from "./returnTo";
+import { identifyAnalyticsUser, resetAnalyticsIdentity, track } from "./analytics";
 
 /**
  * Every sign-in, sign-up and account-security call the UI makes, in one place. They all go to our
@@ -66,13 +67,30 @@ export const authConfig = () =>
  * right and a 6-digit code was emailed to `email`: it finishes signing in (finishEmailedSignIn).
  */
 export type SignInStart = { user: SignedInUser } | { next: "mfa" } | { next: "code"; email: string; challenge: CodeChallenge };
-export const signIn = (email: string, password: string, keep = true) => api<SignInStart>("/auth/login", { method: "POST", body: { email, password, keep } });
+function trackSuccessfulSignIn(user: SignedInUser) {
+  identifyAnalyticsUser(user.id);
+  track("login_completed");
+}
+
+export const signIn = async (email: string, password: string, keep = true) => {
+  const result = await api<SignInStart>("/auth/login", { method: "POST", body: { email, password, keep } });
+  if ("user" in result) trackSuccessfulSignIn(result.user);
+  return result;
+};
 
 /** The authenticator app's code after the password (the API kept the rest of the sign-in, for this browser only). */
-export const finishMfaSignIn = (code: string) => api<{ user: SignedInUser }>("/auth/login/mfa", { method: "POST", body: { code } });
+export const finishMfaSignIn = async (code: string) => {
+  const result = await api<{ user: SignedInUser }>("/auth/login/mfa", { method: "POST", body: { code } });
+  trackSuccessfulSignIn(result.user);
+  return result;
+};
 
 /** The emailed code after the password (the API holds the rest of the sign-in, for this browser only). */
-export const finishEmailedSignIn = (code: string) => api<{ user: SignedInUser }>("/auth/login/code", { method: "POST", body: { code } });
+export const finishEmailedSignIn = async (code: string) => {
+  const result = await api<{ user: SignedInUser }>("/auth/login/code", { method: "POST", body: { code } });
+  trackSuccessfulSignIn(result.user);
+  return result;
+};
 
 /** Another code for the sign-in waiting in this browser; refused (429 `resend_cooldown`) while the last one's minute lasts. */
 export const resendSignInCode = () => api<{ ok: true; message: string; challenge: CodeChallenge }>("/auth/login/code/resend", { method: "POST" });
@@ -84,8 +102,11 @@ export const pendingSignInCode = () => api<{ pending: false } | { pending: true;
 export const cancelSignInCode = () => api<{ ok: true }>("/auth/login/code", { method: "DELETE" });
 
 /** `challenge`: the countdowns of the code emailed to `email` (or of the one already sent, when the form was sent twice). */
-export const signUp = (input: { name: string; email: string; password: string; confirmPassword: string; acceptTerms: boolean }) =>
-  api<{ ok: true; next: "confirm"; email: string; challenge: CodeChallenge }>("/auth/signup", { method: "POST", body: input });
+export const signUp = async (input: { name: string; email: string; password: string; confirmPassword: string; acceptTerms: boolean }) => {
+  const result = await api<{ ok: true; next: "confirm"; email: string; challenge: CodeChallenge }>("/auth/signup", { method: "POST", body: input });
+  track("signup_verification_sent");
+  return result;
+};
 
 /**
  * The sign-up code. With `signIn` (the password chosen on this page) it signs in too, and that
@@ -93,8 +114,15 @@ export const signUp = (input: { name: string; email: string; password: string; c
  * code proves the inbox. No `user` in the answer: the address was confirmed already (another tab),
  * so sign in as usual.
  */
-export const confirmSignUp = (email: string, code: string, signIn?: { password: string; keep?: boolean }) =>
-  api<{ ok: true; user?: SignedInUser }>("/auth/signup/confirm", { method: "POST", body: { email, code, ...signIn } });
+export const confirmSignUp = async (email: string, code: string, signIn?: { password: string; keep?: boolean }) => {
+  const result = await api<{ ok: true; user?: SignedInUser }>("/auth/signup/confirm", { method: "POST", body: { email, code, ...signIn } });
+  track("email_verification_completed");
+  if (result.user) {
+    identifyAnalyticsUser(result.user.id);
+    track("signup_completed");
+  }
+  return result;
+};
 
 /** A new sign-up code; refused (429 `resend_cooldown`, with the standing code's countdowns) while the last one's minute lasts. */
 export const resendSignUpCode = (email: string) => api<{ ok: true; message: string; challenge: CodeChallenge }>("/auth/signup/resend", { method: "POST", body: { email } });
@@ -107,8 +135,11 @@ export const resetPassword = (input: { email: string; code: string; password: st
 
 export const startEmailCodeSignIn = (email: string) => api<{ ok: true; message: string }>("/auth/otp/start", { method: "POST", body: { email } });
 
-export const finishEmailCodeSignIn = (email: string, code: string, keep = true) =>
-  api<{ user: SignedInUser } | { next: "mfa" }>("/auth/otp/verify", { method: "POST", body: { email, code, keep } });
+export const finishEmailCodeSignIn = async (email: string, code: string, keep = true) => {
+  const result = await api<{ user: SignedInUser } | { next: "mfa" }>("/auth/otp/verify", { method: "POST", body: { email, code, keep } });
+  if ("user" in result) trackSuccessfulSignIn(result.user);
+  return result;
+};
 
 /**
  * "Continue with Google": a full-page trip through the user pool to the provider and back
@@ -227,11 +258,14 @@ export function linkErrorMessage(code: string): string {
  * `linked` and where to go back to; a Google account whose address is an existing account's with
  * `next: "link"`: the API holds it until this browser signs in to that account (pendingGoogleLink).
  */
-export const finishOAuth = (params: { state: string; code?: string; error?: string; error_description?: string }) =>
-  api<{ user: SignedInUser; redirect: string | null } | { linked: "google"; redirect: string } | { next: "link"; provider: "google"; email: string }>("/auth/oauth/callback", {
+export const finishOAuth = async (params: { state: string; code?: string; error?: string; error_description?: string }) => {
+  const result = await api<{ user: SignedInUser; redirect: string | null } | { linked: "google"; redirect: string } | { next: "link"; provider: "google"; email: string }>("/auth/oauth/callback", {
     method: "POST",
     body: params,
   });
+  if ("user" in result) trackSuccessfulSignIn(result.user);
+  return result;
+};
 
 /** A Google account held in this browser for the existing account with its address, which signing in to that account links. */
 export const pendingGoogleLink = () => api<{ pending: false } | { pending: true; provider: "google"; email: string }>("/auth/pending-link");
@@ -245,6 +279,7 @@ export const cancelGoogleLink = () => api<{ ok: true }>("/auth/pending-link", { 
  */
 export async function signOut(): Promise<string> {
   const r = await api<{ redirect: string | null }>("/auth/logout", { method: "POST" }).catch(() => ({ redirect: null }));
+  resetAnalyticsIdentity();
   // ?signedOut=1 keeps /login from sending a cookie that survived (logout unreachable) straight back in.
   return r.redirect ?? "/login?signedOut=1";
 }
@@ -252,6 +287,7 @@ export async function signOut(): Promise<string> {
 /** Sign out of every device: every session of the account, and its Cognito refresh tokens. */
 export async function signOutEverywhere(): Promise<string> {
   const r = await api<{ redirect: string | null }>("/auth/logout-all", { method: "POST" });
+  resetAnalyticsIdentity();
   return r.redirect ?? "/login?signedOut=1";
 }
 
