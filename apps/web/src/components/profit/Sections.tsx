@@ -12,6 +12,7 @@ import { api, fmtMoney, fmtNum, fmtPct } from "@/lib/api";
 import { ExpenseDonut, ProfitAnalysisCard, whyNoProfit } from "./Overview";
 import { MiniTile, MISSING, PlCard, Steps } from "./PlKit";
 import { PLATFORM_NAME } from "./profitUi";
+import { WaterfallCard } from "./Waterfall";
 import { periodLabel } from "./Statement";
 import type { StatementAnswer, StatementState } from "./useStatement";
 
@@ -246,6 +247,7 @@ export function AnalysisTab({ a }: { a: StatementAnswer }) {
               { label: "Revenue before tax", value: money(t.revenue), note: "Net sales + shipping and fees charged" },
               { sign: "−", label: "Advertising", value: money(t.advertising) },
               { sign: "−", label: "Variable costs", value: money(t.variableExAds), note: "Product costs and your other variable costs" },
+              { sign: "=", label: "Contribution margin", value: money(t.contributionMargin), strong: true, signed: t.contributionMargin, note: "What is left to pay the fixed costs" },
               { sign: "−", label: "Fixed costs", value: money(t.fixedCosts), note: "These dates' share" },
               { sign: "=", label: "Operating profit", value: money(t.operatingProfit), strong: true, signed: t.operatingProfit },
               { sign: "−", label: "Interest, tax and other", value: money(t.belowOperating) },
@@ -264,6 +266,20 @@ export function AnalysisTab({ a }: { a: StatementAnswer }) {
           )}
         </PlCard>
       </div>
+      <WaterfallCard t={t} currency={a.currency} />
+      <section aria-labelledby="pl-margins-h">
+        <h2 id="pl-margins-h" className="home-h2 mb-3">
+          Margins and Profit per Order
+        </h2>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <MiniTile label="Gross margin" value={pct(t.grossMargin)} signed={t.grossMargin} help="Gross profit ÷ net sales. Gross profit = net sales − product costs (Shopify's definition)." note={money(t.grossProfit) ?? undefined} testid="pl-margin-gross" />
+          <MiniTile label="Contribution margin" value={pct(t.contributionRatio)} signed={t.contributionRatio} help="Revenue before tax − every variable cost (product costs, advertising, shipping, packaging, fees), ÷ revenue: what pays the fixed costs." note={money(t.contributionMargin) ?? undefined} testid="pl-margin-contribution" />
+          <MiniTile label="Operating margin" value={pct(t.operatingMargin)} signed={t.operatingMargin} help="Operating profit ÷ revenue before tax. Operating profit = contribution margin − fixed costs." note={money(t.operatingProfit) ?? undefined} testid="pl-margin-operating" />
+          <MiniTile label="Net margin" value={pct(t.netMargin)} signed={t.netMargin} help="Net profit ÷ revenue before tax. Net profit = operating profit − interest, income tax and depreciation." note={money(t.netProfit) ?? undefined} testid="pl-margin-net" />
+          <MiniTile label="EBITDA" value={money(t.ebitda)} signed={t.ebitda} help="Earnings before interest, tax, depreciation and amortisation: net profit + the interest, income tax and depreciation in your costs list." testid="pl-ebitda" />
+          <MiniTile label="Profit per order" value={money(t.perOrder.netProfit)} signed={t.perOrder.netProfit} help="Net profit ÷ orders." note={t.perOrder.revenue === null ? undefined : `Revenue per order ${fmtMoney(t.perOrder.revenue, a.currency)}`} testid="pl-profit-per-order" />
+        </div>
+      </section>
       <PlCard id="pl-chart-daily" icon={<ChartLine className="h-5 w-5" />} tone="var(--good)" title="Daily Profit or Loss" sub="Each day's profit: its revenue less its costs and its share of the fixed costs. Green is a profit, red a loss.">
         {none ? (
           <p className="rounded-lg border border-dashed border-border px-3 py-10 text-center text-sm text-muted">Missing data: nothing to draw until profit can be worked out.</p>

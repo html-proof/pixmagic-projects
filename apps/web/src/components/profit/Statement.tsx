@@ -111,7 +111,10 @@ export function statementSections(a: StatementAnswer): StatementSection[] {
     label: "Profit",
     rows: [
       { id: "total_expenses", label: "Total expenses", format: "money", value: (p) => p.totalExpenses, strong: true, help: "Advertising + variable + fixed costs (+ interest, tax and depreciation): each counted once." },
+      { id: "contribution", label: "Contribution margin", format: "money", value: (p) => p.contributionMargin, signed: true, help: "Revenue before tax − advertising − variable costs: what is left to pay the fixed costs." },
+      { id: "operating", label: "Operating profit", format: "money", value: (p) => p.operatingProfit, signed: true, help: "Contribution margin − fixed costs." },
       { id: "profit", label: "Profit or loss", format: "money", value: (p) => p.netProfit, strong: true, signed: true, help: "Revenue before tax − total expenses. Blank when an input isn't known (below says which)." },
+      { id: "ebitda", label: "EBITDA", format: "money", value: (p) => p.ebitda, signed: true, help: "Profit + interest, income tax and depreciation." },
       { id: "margin", label: "Profit margin", format: "percent", value: (p) => p.netMargin, signed: true, help: "Profit ÷ revenue before tax." },
       { id: "roas", label: "Sitewide ROAS", format: "times", value: (p) => p.roas, help: "Revenue with tax ÷ total advertising." },
     ],

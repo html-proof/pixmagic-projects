@@ -961,7 +961,7 @@ The header has the dates, Daily / Weekly / Monthly / Yearly (`?grain=`: the char
 statement's columns and the sheet's) and Export (the statement as CSV). Under it four figures, each
 with what it means behind its "i": Revenue (Tax Incl.),
 Total Expenses, Profit (After Tax) (revenue before tax − total expenses: the tax collected is taken
-out first) and Profit Margin. Then five sections (`?tab=`), with
+out first) and Profit Margin. Then six sections (`?tab=`), with
 the quick actions Add Expense and Add Business Event beside them:
 
 | Section | What it shows |
@@ -969,7 +969,8 @@ the quick actions Add Expense and Add Business Event beside them:
 | Overview (default) | Revenue and expenses as columns with profit as a line, per period; Key Insights; Expense Breakdown (a ring); Profit Analysis; the statement for the dates as a whole (two columns: Metric, This Period), with Download CSV and View Details |
 | Revenue (`revenue`) | Revenue with and without tax, tax collected, orders, items sold; revenue per period; the sum from gross sales to revenue with tax, a step a line |
 | Expenses (`expenses`) | Total, advertising, variable and fixed costs; Expense Breakdown (the ring); every cost biggest first, with what the connected ad accounts add; the expenses table; the recurring expenses; how fixed costs are spread (every day, or the days the store is open) |
-| Profit Analysis (`analysis`) | Profit Analysis; the sum from revenue before tax to profit, a step a line; profit day by day; margin, MER, ROAS, VCR and FCR each with a line of plain words; the cash-flow note |
+| Profit Analysis (`analysis`) | Profit Analysis; the sum from revenue before tax to profit (contribution margin on the way), a step a line; the profit waterfall; gross, contribution, operating and net margin, EBITDA and profit per order; profit day by day; margin, MER, ROAS, VCR and FCR each with a line of plain words; the cash-flow note |
+| Break-Even (`breakeven`) | Break-even revenue and orders, fixed costs, variable cost and contribution per order, margin of safety; actual revenue against break-even; the break-even chart (revenue and total costs over orders); a what-if forecast of operating profit at any number of orders, marked as an estimate |
 | Detailed Table (`table`) | The statement, a column per period (the table below); then the day-by-day sheet with the business events ("Profit sheet" above) |
 
 - **Key Insights** are sentences a figure on the page backs, never a guess: the profit or the loss
@@ -998,6 +999,12 @@ the quick actions Add Expense and Add Business Event beside them:
 | Fixed costs | your fixed costs' share of the dates (a monthly cost spread over its calendar month) |
 | Below operating profit | interest, income tax, depreciation (only when there are any) |
 | Total expenses | advertising + variable + fixed (+ below operating profit) |
+| Contribution margin | revenue before tax − advertising − variable costs; its ratio ÷ revenue before tax |
+| EBITDA | net profit + the interest, income tax and depreciation in your costs list |
+| Per order | revenue, variable costs, contribution margin and net profit each ÷ orders |
+| Break-even revenue | fixed costs ÷ contribution margin ratio (operating break-even: below-operating costs come after it); none when each sale's contribution is 0 or less |
+| Break-even orders | break-even revenue ÷ revenue per order, rounded up |
+| Margin of safety | (revenue before tax − break-even revenue) ÷ revenue before tax |
 | Profit or loss | revenue before tax − total expenses (the dashboard's net profit) |
 | Profit margin | profit ÷ revenue before tax |
 | MER (marketing expense ratio) | advertising ÷ revenue tax included |

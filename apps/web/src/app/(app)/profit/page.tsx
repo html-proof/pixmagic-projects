@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { CalendarPlus, ChartColumn, CircleDollarSign, Download, LayoutGrid, Plus, Printer, Sheet, TrendingUp, type LucideIcon } from "lucide-react";
+import { CalendarPlus, ChartColumn, CircleDollarSign, Download, LayoutGrid, Plus, Printer, Sheet, Target, TrendingUp, type LucideIcon } from "lucide-react";
 import type { BusinessEvent } from "@app/shared/businessEvents";
 import { STATEMENT_GRAINS, type StatementGrain } from "@app/shared/profit";
 import type { SheetGrain } from "@app/shared/sheet";
@@ -17,6 +17,7 @@ import { ExpenseTable } from "@/components/profit/ExpenseTable";
 import { KpiCards } from "@/components/profit/Kpis";
 import { OverviewTab } from "@/components/profit/Overview";
 import { PaymentsDialog, RecurringCosts } from "@/components/profit/RecurringCosts";
+import { BreakEvenTab } from "@/components/profit/BreakEven";
 import { AnalysisTab, ExpensesSummary, OperatingDays, RevenueTab } from "@/components/profit/Sections";
 import { saveFile, Statement, statementCsv } from "@/components/profit/Statement";
 import { useStatement, type ListedExpense, type StatementState } from "@/components/profit/useStatement";
@@ -33,18 +34,19 @@ const TABS: ReadonlyArray<{ id: Tab; label: string; icon: LucideIcon }> = [
   { id: "revenue", label: "Revenue", icon: TrendingUp },
   { id: "expenses", label: "Expenses", icon: CircleDollarSign },
   { id: "analysis", label: "Profit Analysis", icon: ChartColumn },
+  { id: "breakeven", label: "Break-Even", icon: Target },
   { id: "table", label: "Detailed Table", icon: Sheet },
 ];
-type Tab = "overview" | "revenue" | "expenses" | "analysis" | "table";
+type Tab = "overview" | "revenue" | "expenses" | "analysis" | "breakeven" | "table";
 const isTab = (v: string): v is Tab => TABS.some((t) => t.id === v);
 
 /**
  * Profit & Loss (docs/kpis.md "Profit & Loss page"): whether the store made money in any dates, in one
  * place (the owner's design, 13 Nov 2026). Four figures at the top (revenue, expenses, profit, margin),
- * then five sections: Overview (the trend, what stands out, where the money went, the statement),
+ * then six sections: Overview (the trend, what stands out, where the money went, the statement),
  * Revenue, Expenses (the store's own costs, managed here: added,
  * changed, copied and removed, in categories of the store's own, paid once or every period),
- * Profit Analysis, and the Detailed Table: the statement period by period and the day-by-day sheet
+ * Profit Analysis (with the waterfall), Break-Even, and the Detailed Table: the statement period by period and the day-by-day sheet
  * with the team's business events (the Profit sheet page, /sheet, until this design folded it in).
  *
  * A member shown the sales but not their breakdown ("View gross sales, discounts, tax, shipping and
@@ -163,6 +165,7 @@ function ProfitView() {
               </>
             )}
             {data && tab === "analysis" && <AnalysisTab a={data} />}
+            {data && tab === "breakeven" && <BreakEvenTab a={data} />}
             {tab === "table" && (
               <>
                 {data && <Statement a={data} onDownload={download} />}
