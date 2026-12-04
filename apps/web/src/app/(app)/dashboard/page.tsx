@@ -16,6 +16,7 @@ import { KpiCard, RefundsLine } from "@/components/dashboard/HomeCards";
 import { sumDays as sum, tileTrend } from "@/components/dashboard/TileBars";
 import { AdvertisingPerformance, ExpensesBreakdown, GrowBusiness, KeyInsights, OrdersAtAGlance, PaidVsOrganic, ProfitOverview, RecentOrdersHome, SalesPerformance, SalesVsAdSpend, TopProductsHome } from "@/components/dashboard/HomePanels";
 import { OverviewCharts } from "@/components/dashboard/OverviewCharts";
+import { NeedsAttention } from "@/components/dashboard/Attention";
 import { appliedCustom } from "@/components/dashboard/redacted";
 import { AnimatedNumber } from "@/components/dashboard/Motion";
 import { TourOffer } from "@/components/Tour";
@@ -638,6 +639,9 @@ export default function DashboardPage() {
           <KpiCard i={3} icon={Package} tint="amber" title="Total products sold" value={figure(<AnimatedNumber value={s.current.units} format={fmtNum} />)} trend={trend && tileTrend(trend, (days) => (days.some((d) => d.units === undefined) ? null : sum(days, (d) => d.units ?? 0)), fmtNum)} onClick={() => detail.open("products")} />
         </section>
       )}
+
+      {/* What needs doing, in plain words, under the numbers (the owner, 2026-12-04): stock, shipping, refunds and the funnel. */}
+      {ov && s && !notImported && <NeedsAttention ov={ov} currency={cur} onOpen={detail.open} canOpen={(t) => seesTopic(access, t, offers)} />}
 
       {/* How the dates' orders went (the owner, 2026-10-30): completed, awaiting payment and
           unsuccessful, checkouts left, and what was sent. Not for dates before the imported orders. */}

@@ -149,6 +149,14 @@ const TERMS: Record<Topic, Terms> = {
   ],
 };
 
+/** What usually helps where most shoppers leave, by the funnel step they stop at (here and on the Home's attention card). */
+export const DROP_OFF_HINT: Partial<Record<string, string>> = {
+  visited: "make products easier to find from the pages people land on",
+  viewed_product: "check product photos, descriptions, price and the shipping cost shown",
+  added_to_cart: "check the cart page and any surprise costs before checkout",
+  started_checkout: "check shipping costs, delivery times and payment options at checkout",
+};
+
 /** "What you could do next": each line comes straight from a number on the page. */
 function nextSteps(topic: Topic, ov: Overview, currency: string): ReactNode[] {
   const m = ov.modules;
@@ -230,12 +238,7 @@ function nextSteps(topic: Topic, ov: Overview, currency: string): ReactNode[] {
       const leak = biggestDropOff(f.steps);
       if (leak && leak.left > 0) {
         const where = dropOffSection(leak);
-        const hint: Record<string, string> = {
-          visited: "make products easier to find from the pages people land on",
-          viewed_product: "check product photos, descriptions, price and the shipping cost shown",
-          added_to_cart: "check the cart page and any surprise costs before checkout",
-          started_checkout: "check shipping costs, delivery times and payment options at checkout",
-        };
+        const hint = DROP_OFF_HINT;
         out.push(
           <>
             Most shoppers who leave stop at &ldquo;{STEP_LABEL[leak.step].toLowerCase()}&rdquo; ({plural(leak.left, "visit")}){where ? <>, mostly on {SECTION_LABEL[where].toLowerCase()}</> : null}. That&apos;s where a small change helps most: {hint[leak.step] ?? "look at that step"}.

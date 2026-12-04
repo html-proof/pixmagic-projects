@@ -284,13 +284,18 @@ export function TopicContents({
   );
 }
 
+/** What the Home's folded Business overview holds, named on its closed row. */
+const HOME_OVERVIEW_HOLDS = ["How each part of your business is doing", "every key figure", "the year so far", "your store", "what you could do next"] as const;
+
 /** The Business overview on the dashboard Home (the owner, 2026-12-04): the same panels as its own page, then what to do and what the words mean. */
 export function HomeBusinessOverview({ ov, currency, onOpen }: { ov: Overview; currency: string; onOpen: (t: Topic) => void }) {
   return (
     <section aria-label="Business overview" className="space-y-4" data-testid="home-business-overview">
-      <SectionName title="Business overview" />
-      <OverviewDetail ov={ov} currency={currency} onOpen={onOpen} />
-      <Explained topic="overview" ov={ov} currency={currency} />
+      {/* Folded on the Home (the owner, 2026-12-04): its tables are the long read, so the page shows them on a click. */}
+      <MoreDetail id="home-business-overview" label="Business overview" holds={HOME_OVERVIEW_HOLDS} heading={<SectionName title="Business overview" />}>
+        <OverviewDetail ov={ov} currency={currency} onOpen={onOpen} />
+        <Explained topic="overview" ov={ov} currency={currency} />
+      </MoreDetail>
     </section>
   );
 }
