@@ -283,3 +283,14 @@ export function TopicContents({
     </>
   );
 }
+
+/** The Business overview on the dashboard Home (the owner, 2026-12-04): the same panels as its own page, then what to do and what the words mean. */
+export function HomeBusinessOverview({ ov, currency, onOpen }: { ov: Overview; currency: string; onOpen: (t: Topic) => void }) {
+  return (
+    <section aria-label="Business overview" className="space-y-4" data-testid="home-business-overview">
+      <SectionName title="Business overview" />
+      <OverviewDetail ov={ov} currency={currency} onOpen={onOpen} />
+      <Explained topic="overview" ov={ov} currency={currency} />
+    </section>
+  );
+}
