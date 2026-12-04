@@ -149,26 +149,52 @@ export function SetupChecklist({ s, onAddExpense }: { s: StatementState; onAddEx
       tone="var(--warn)"
       title="Finish Setting Up Your Profit"
       sub={`${counted} of ${steps.length} done. Each step makes the figures above more accurate.`}
+      actions={
+        <div className="hidden h-1.5 w-32 overflow-hidden rounded-full bg-home-soft sm:block" role="progressbar" aria-label="Setup progress" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full bg-good transition-[width] duration-500" style={{ width: `${pct}%` }} />
+        </div>
+      }
       className="scroll-mt-20"
     >
-      <div className="mb-4 h-2 overflow-hidden rounded-full bg-home-soft" role="progressbar" aria-label="Setup progress" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-good transition-[width] duration-500" style={{ width: `${pct}%` }} />
-      </div>
-      <ol className="space-y-2" data-testid="pl-checklist-steps">
-        {steps.map((x) => {
-          const open = !x.done && !x.optional;
-          return (
-            <li key={x.key} className={`flex items-start gap-3 rounded-lg border p-3 ${x.key === next ? "border-warn/40 bg-warn/5" : "border-home-line"}`} data-testid={`pl-step-${x.key}`} data-done={x.done}>
-              {x.done ? <CircleCheck aria-label="Done" className="mt-0.5 h-5 w-5 shrink-0 text-good" /> : <CircleDashed aria-label={x.optional ? "Optional" : "To do"} className={`mt-0.5 h-5 w-5 shrink-0 ${x.optional ? "text-muted" : "text-warn"}`} />}
-              <div className="min-w-0 flex-1 text-sm">
-                <p className={`font-semibold ${x.done ? "text-muted line-through decoration-muted/50" : ""}`}>{x.title}</p>
-                {!x.done && <p className="mt-0.5 text-xs text-muted">{x.body}</p>}
-                {(open || x.optional) && x.action && <div className="mt-2">{x.action}</div>}
-              </div>
-            </li>
-          );
-        })}
+      <ol className="divide-y divide-home-line overflow-hidden rounded-lg border border-home-line" data-testid="pl-checklist-steps">
+        {steps.map((x) => (
+          <ChecklistStep key={x.key} step={x} next={x.key === next} />
+        ))}
       </ol>
     </PlCard>
+  );
+}
+
+/**
+ * One step, a line: the step to do now open with why it matters, the others its title and its one
+ * action (their reason a click away), the done ones struck through. Keeps the checklist short, so
+ * the figures and the chart stay near the top of the page.
+ */
+function ChecklistStep({ step: x, next }: { step: Step; next: boolean }) {
+  const [shown, setShown] = useState(false);
+  const open = !x.done && !x.optional;
+  const why = !x.done && (next || shown);
+  const bodyId = `pl-step-${x.key}-why`;
+  return (
+    <li className={`flex flex-wrap items-start gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4 ${next ? "bg-warn/6 shadow-[inset_3px_0_0_var(--warn)]" : ""}`} data-testid={`pl-step-${x.key}`} data-done={x.done}>
+      {x.done ? <CircleCheck aria-label="Done" className="mt-0.5 h-5 w-5 shrink-0 text-good" /> : <CircleDashed aria-label={x.optional ? "Optional" : "To do"} className={`mt-0.5 h-5 w-5 shrink-0 ${x.optional ? "text-muted" : "text-warn"}`} />}
+      <div className="min-w-0 flex-1 basis-56 text-sm">
+        <p className={`flex flex-wrap items-center gap-x-2 font-semibold ${x.done ? "text-muted line-through decoration-muted/50" : ""}`}>
+          {x.title}
+          {next && <span className="rounded-full bg-warn/15 px-2 py-0.5 text-[11px] font-semibold text-warn no-underline">Do this next</span>}
+          {!x.done && !next && (
+            <button type="button" className="text-xs font-normal text-muted underline-offset-2 hover:text-text hover:underline" aria-expanded={shown} aria-controls={bodyId} onClick={() => setShown((v) => !v)}>
+              {shown ? "Hide" : "Why?"}
+            </button>
+          )}
+        </p>
+        {why && (
+          <p id={bodyId} className="mt-0.5 text-xs text-muted">
+            {x.body}
+          </p>
+        )}
+      </div>
+      {(open || x.optional) && x.action && <div className="ml-8 shrink-0 sm:ml-0">{x.action}</div>}
+    </li>
   );
 }
