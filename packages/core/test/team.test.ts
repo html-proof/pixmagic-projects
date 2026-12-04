@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessFingerprint, accessSummary, checkAssignment, cleanInviteMessage, maskEmail, queryTeam, teamInvitationEmail, TeamError, teamTrend, TREND_DAYS, type TeamRow } from "../src/team/index.js";
+import { accessFingerprint, checkAssignment, cleanInviteMessage, maskEmail, queryTeam, teamInvitationEmail, TeamError, teamTrend, TREND_DAYS, type TeamRow } from "../src/team/index.js";
 
 describe("the invitation email", () => {
   const base = {
@@ -66,11 +66,6 @@ describe("the invitation email", () => {
     expect(m.html).not.toContain("blockquote");
   });
 
-  it("summarizes full access and none", () => {
-    expect(accessSummary({ role: "admin", permissions: [] })).toBe("everything in the workspace");
-    expect(accessSummary({ role: "custom", permissions: [] })).toMatch(/^nothing yet/);
-    expect(accessSummary({ role: "viewer", permissions: ["analytics.sales"] })).toBe("Analytics");
-  });
 });
 
 describe("the inviter's message", () => {

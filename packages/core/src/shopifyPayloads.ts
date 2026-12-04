@@ -292,7 +292,6 @@ export const customerConsentSchema = obj({
   created_at: timestamp.nullish(),
   updated_at: timestamp.nullish(),
 });
-export type CustomerConsentPayload = z.output<typeof customerConsentSchema>;
 
 /** refunds/create, for what was paid back. */
 export const automationRefundSchema = obj({
@@ -312,10 +311,8 @@ export const fulfillmentEventSchema = obj({
   estimated_delivery_at: timestamp.nullish(),
 });
 
-export type ShopifyFulfillment = z.output<typeof fulfillmentSchema>;
 export type AutomationOrder = z.output<typeof automationOrderSchema>;
 export type AutomationCheckout = z.output<typeof automationCheckoutSchema>;
-export type AutomationRefund = z.output<typeof automationRefundSchema>;
 
 // ---------------------------------------------------------------- REST webhooks: the app and GDPR topics
 

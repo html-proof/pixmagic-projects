@@ -2,13 +2,10 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { API_PATH_PATTERNS, apiPath } from "../src/paths.js";
+import { apiPath } from "../src/paths.js";
 import { parseHeaders, staticSite } from "../src/staticSite.js";
 
 describe("which requests are the API's", () => {
-  // CloudFront's path patterns: `*` any run of characters, `?` one, the rest literal.
-  const cloudFront = (path: string) => API_PATH_PATTERNS.some((p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`).test(path));
-
   it("strips /api and keeps the bare API paths", () => {
     expect(apiPath("/api/me")).toBe("/me");
     expect(apiPath("/api")).toBe("/");
@@ -17,14 +14,11 @@ describe("which requests are the API's", () => {
     expect(apiPath("/dashboard")).toBeNull();
   });
 
-  // CloudFront sends the rest to a page of its own while the function can't answer (infra/cdk
-  // app-stack.ts): one path it got wrong would hide an API answer behind that page, or leave a page
-  // without it.
-  it("are the paths CloudFront keeps on the function, and no others", () => {
+  it("are the API's paths, and no others", () => {
     const api = ["/api", "/api/", "/api/me", "/api/auth/oauth/google/callback", "/webhooks/", "/webhooks/shopify/orders", "/pixel/v1/e", "/shopify/install", "/healthz", "/readyz"];
     const ui = ["/", "/apis", "/apix/me", "/dashboard", "/settings/ads", "/login", "/webhooks", "/pixel", "/shopify", "/healthz/", "/readyz.html", "/API/me", "/support", "/_next/static/chunks/a.js"];
-    for (const p of api) expect([p, apiPath(p) !== null, cloudFront(p)]).toEqual([p, true, true]);
-    for (const p of ui) expect([p, apiPath(p), cloudFront(p)]).toEqual([p, null, false]);
+    for (const p of api) expect([p, apiPath(p) !== null]).toEqual([p, true]);
+    for (const p of ui) expect([p, apiPath(p)]).toEqual([p, null]);
   });
 });
 

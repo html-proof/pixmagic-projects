@@ -393,8 +393,6 @@ export function outcomeOf(n: number | null | undefined): ProfitOutcome {
   return c > 0 ? "profit" : c < 0 ? "loss" : "break_even";
 }
 
-export const PROFIT_OUTCOME_LABEL: Record<ProfitOutcome, string> = { profit: "Profit", loss: "Loss", break_even: "Break-even", missing: "Missing data" };
-
 /** A calendar month, YYYY-MM. */
 export const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const isMonth = (s: string | null | undefined): s is string => !!s && MONTH.test(s);

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useApp } from "@/components/AppContext";
 import { fmtMoney, fmtNum, fmtPct } from "@/lib/api";
 import { BarRow, ColumnChart, StackedBar } from "./Charts";
-import { fmtDateTime, fmtDuration, hourLabel, hourRange, humanize, plural, weekdayNames } from "./format";
+import { fmtDuration, hourLabel, hourRange, humanize, plural, weekdayNames } from "./format";
 import { Badge, Empty, Panel, Stat, type Tone } from "./Primitives";
 import type {
   CatalogModule,
@@ -309,67 +309,6 @@ export const PaymentBadge = ({ o }: { o: RecentOrder }) =>
   ) : null;
 export const FulfillmentBadge = ({ o }: { o: RecentOrder }) =>
   o.fulfillmentStatus !== undefined ? <Badge tone={fulfillmentTone(o.fulfillmentStatus)}>{o.fulfillmentStatus ? humanize(o.fulfillmentStatus) : "Not synced yet"}</Badge> : null;
-
-export function RecentOrdersCard({ items, currency, timezone, shopDomain }: { items: RecentOrder[]; currency: string; timezone: string; shopDomain: string }) {
-  const showPayment = items.some((o) => o.financialStatus !== undefined || o.cancelled !== undefined);
-  const showFulfillment = items.some((o) => o.fulfillmentStatus !== undefined);
-  return (
-    <Panel id="recent_orders" title="Recent orders" help={"The 10 latest orders placed in these dates."}>
-      {items.length === 0 ? (
-        <Empty>No orders have been imported yet. They appear here as soon as they arrive from Shopify.</Empty>
-      ) : (
-        <>
-        {/* Phones: stacked rows instead of a wide table. */}
-        <ul className="divide-y divide-border sm:hidden">
-          {items.map((o) => (
-            <li key={o.id} className={`py-2.5 text-sm ${o.cancelled ? "text-muted" : ""}`}>
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="font-medium"><OrderName o={o} shopDomain={shopDomain} /></span>
-                <span className="font-medium tabular-nums">{fmtMoney(o.total, currency)}</span>
-              </div>
-              <p className="mt-0.5 text-xs text-muted">
-                {fmtDateTime(o.createdAt, timezone)} · {o.channel} · {plural(o.units, "item")}
-              </p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <PaymentBadge o={o} />
-                <FulfillmentBadge o={o} />
-              </div>
-            </li>
-          ))}
-        </ul>
-        <div className="-mx-1 hidden overflow-x-auto sm:block">
-          <table className="w-full min-w-[40rem] text-sm">
-            <thead className="text-left text-xs text-muted">
-              <tr>
-                <th className="px-1 pb-2 font-normal">Order</th>
-                <th className="px-1 pb-2 font-normal">Placed</th>
-                <th className="px-1 pb-2 font-normal">Channel</th>
-                <th className="px-1 pb-2 text-right font-normal">Items</th>
-                {showPayment && <th className="px-1 pb-2 font-normal">Payment</th>}
-                {showFulfillment && <th className="px-1 pb-2 font-normal">Fulfillment</th>}
-                <th className="px-1 pb-2 text-right font-normal">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((o) => (
-                <tr key={o.id} className={`border-t border-border ${o.cancelled ? "text-muted" : ""}`}>
-                  <td className="px-1 py-2 font-medium"><OrderName o={o} shopDomain={shopDomain} /></td>
-                  <td className="whitespace-nowrap px-1 py-2">{fmtDateTime(o.createdAt, timezone)}</td>
-                  <td className="px-1 py-2">{o.channel}</td>
-                  <td className="px-1 py-2 text-right tabular-nums">{fmtNum(o.units)}</td>
-                  {showPayment && <td className="px-1 py-2"><PaymentBadge o={o} /></td>}
-                  {showFulfillment && <td className="px-1 py-2"><FulfillmentBadge o={o} /></td>}
-                  <td className="whitespace-nowrap px-1 py-2 text-right tabular-nums">{fmtMoney(o.total, currency)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        </>
-      )}
-    </Panel>
-  );
-}
 
 const coverLabel = (d: number | null) => (d === null ? "No recent sales" : d < 1 ? "Under a day" : `About ${plural(Math.round(d), "day")}`);
 const coverTone = (d: number | null, qty: number): Tone => GRADE_TONE[gradeCover(d, qty)];

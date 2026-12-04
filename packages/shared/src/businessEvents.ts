@@ -70,11 +70,6 @@ export const eventCovers = (e: EventSpan, day: string): boolean => e.startsOn <=
 /** Whether the event runs on any day of `range`. */
 export const eventOverlaps = (e: EventSpan, range: DateRange): boolean => e.startsOn <= range.to && e.endsOn >= range.from;
 
-/** The events running on `day`, earliest first (then by name), as the sheet lists them under a day. */
-export function eventsOn<E extends EventSpan & { title: string }>(events: readonly E[], day: string): E[] {
-  return events.filter((e) => eventCovers(e, day)).sort(byStart);
-}
-
 /** Earliest first, then the longest, then by name: the order events are listed in everywhere. */
 export function byStart(a: EventSpan & { title: string }, b: EventSpan & { title: string }): number {
   return a.startsOn.localeCompare(b.startsOn) || b.endsOn.localeCompare(a.endsOn) || a.title.localeCompare(b.title);

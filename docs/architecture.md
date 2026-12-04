@@ -428,8 +428,7 @@ error class. Transport changes must retain auth challenge data, access-fingerpri
 and suppression of late shared-session sign-outs. Public customer links omit credentials and
 never change merchant permissions or session state.
 
-`ErrorState`, `ErrorNotice` and `PublicLinkError` provide recovery views; the last keeps customers
-on the store's public link. Every error card (the 404 page, crashes, failed loads, customer links) is
+`ErrorState` and `ErrorNotice` provide recovery views. Every error card (the 404 page, crashes, failed loads, customer links) is
 `ErrorPanel` in `components/ErrorState.tsx`: the status code in the logo's green, or an illustration
 for a failure without one, and a `fullPage` one sits in the site's frame (`ErrorPage`), so a new error
 screen uses it rather than a design of its own. The access screens (access revoked or ended, a shared

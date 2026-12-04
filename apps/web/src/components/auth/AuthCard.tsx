@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, Eye, EyeOff, Loader2, type LucideIcon } from "lucide-react";
-import { useState, type ButtonHTMLAttributes, type FocusEvent, type InputHTMLAttributes, type ReactNode } from "react";
+import { ArrowRight, Loader2 } from "lucide-react";
+import { useState, type ButtonHTMLAttributes, type FocusEvent, type ReactNode } from "react";
 import { isEmailAddress } from "@app/shared/auth";
 import { BrandMark } from "@/components/Brand";
 
@@ -102,71 +102,4 @@ export function useFieldErrors(errors: Record<string, string | null | undefined>
       setSubmitted(false);
     },
   };
-}
-
-/**
- * A labelled input with an icon inside its left edge. `error` (when set) outlines it in red and
- * replaces the hint underneath; `reveal` makes it a password input with a show/hide button.
- */
-export function AuthField({
-  id,
-  label,
-  icon: Icon,
-  error,
-  hint,
-  reveal,
-  className = "",
-  type = "text",
-  ...input
-}: {
-  id: string;
-  label: string;
-  icon: LucideIcon;
-  error?: string | null;
-  hint?: string;
-  reveal?: boolean;
-} & Omit<InputHTMLAttributes<HTMLInputElement>, "id">) {
-  const [shown, setShown] = useState(false);
-  const note = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
-  return (
-    <div>
-      <label className="mb-2 block text-[15px] font-semibold text-text" htmlFor={id}>
-        {label}
-      </label>
-      <div className="relative">
-        <Icon aria-hidden size={18} strokeWidth={1.9} className={`pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 ${error ? "text-danger" : "text-muted"}`} />
-        <input
-          id={id}
-          type={reveal ? (shown ? "text" : "password") : type}
-          className={`auth-input ${reveal ? "pr-12" : "pr-4"} ${className}`}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={note}
-          {...input}
-        />
-        {reveal && (
-          <button
-            type="button"
-            className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-muted transition hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-            aria-label={shown ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
-            aria-pressed={shown}
-            aria-controls={id}
-            onClick={() => setShown((s) => !s)}
-          >
-            {shown ? <EyeOff size={19} aria-hidden /> : <Eye size={19} aria-hidden />}
-          </button>
-        )}
-      </div>
-      {error ? (
-        <p id={`${id}-error`} className="mt-2 text-sm text-danger">
-          {error}
-        </p>
-      ) : (
-        hint && (
-          <p id={`${id}-hint`} className="mt-2 text-sm text-muted">
-            {hint}
-          </p>
-        )
-      )}
-    </div>
-  );
 }

@@ -29,7 +29,7 @@ export function MoreDetail({
 }) {
   const [choice, setChoice] = useState<DetailChoice | null>(null);
   const [printing, setPrinting] = useState(false);
-  // After mounting, as the Home's layout is read (components/dashboard/SimpleHome.tsx).
+  // After mounting, as the Home's layout is read.
   useEffect(() => {
     setChoice(parseDetail(readLocal(detailKey(id))));
   }, [id]);

@@ -73,8 +73,6 @@ export const LIVE_STATUS_LABEL: Record<LiveStatus, string> = {
   on_leave: "On leave",
 };
 
-export const CORRECTION_STATUSES = ["pending", "approved", "rejected", "cancelled"] as const;
-
 export const PAYROLL_STATUSES = [
   "draft",
   "pending_approval",

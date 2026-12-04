@@ -16,9 +16,6 @@ export const toneOf = (n: number | null | undefined): Tone | undefined => {
 
 export const TONE_TEXT: Partial<Record<Tone, string>> = { good: "text-good", danger: "text-danger" };
 
-/** Cents added up, null when any isn't known. */
-export const sumOf = (...xs: Array<number | null | undefined>) => (xs.some((x) => x === null || x === undefined) ? null : xs.reduce<number>((a, x) => a + Math.round(x! * 100), 0) / 100);
-
 /** A group of costs as the page's ring and tiles show it: the same five everywhere, each its own colour. */
 export interface CostGroup {
   key: "products" | "variable" | "fixed" | "advertising" | "other";

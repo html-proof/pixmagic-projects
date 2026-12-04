@@ -207,14 +207,6 @@ export function platformState(provider: AdProvider, input: PlatformInput, now = 
 export const INTEGRATION_STATUSES = ["connected", "pending", "reauthorization_required", "syncing", "error", "disconnected"] as const;
 export type IntegrationStatus = (typeof INTEGRATION_STATUSES)[number];
 
-/** Most pressing first: a module shows the worst of its accounts' statuses, as a platform's card does (PRECEDENCE above). */
-const STATUS_PRECEDENCE: readonly IntegrationStatus[] = ["reauthorization_required", "error", "pending", "syncing", "connected", "disconnected"];
-
-/** The most pressing of these statuses; none at all is "disconnected". */
-export function worstStatus(statuses: Iterable<IntegrationStatus>): IntegrationStatus {
-  const seen = new Set(statuses);
-  return STATUS_PRECEDENCE.find((s) => seen.has(s)) ?? "disconnected";
-}
 
 /**
  * An ad connection's or platform's state on the scale. The page's own states (checking, unknown,

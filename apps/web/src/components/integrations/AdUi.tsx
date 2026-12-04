@@ -10,19 +10,12 @@ import { Alert } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import { AD_STATE, accountLabel, connectionState, firstSyncOverdue, grantedPermissions, stateInfo, type AdConnection, type AdState, type AdSyncRun } from "@/lib/adConnections";
 import { AD_PLATFORMS } from "./adPlatforms";
-import { StatusBadge } from "./IntegrationCard";
 
 // ---------------------------------------------------------------------------
 // The pieces both integrations pages build their ad cards from: the state badge, what is known
 // about a connected account, the disconnect dialog and its outcome, and the live region that reads
 // out a card's state when it changes.
 // ---------------------------------------------------------------------------
-
-/** An ad connection's (or platform's) state as a badge; a demo's named as such ("Demo connected"). */
-export function StateBadge({ state, testid, demo = false }: { state: AdState; testid?: string; demo?: boolean }) {
-  const s = stateInfo(state, demo);
-  return <StatusBadge label={s.label} tone={s.tone} busy={s.busy} testid={testid} state={state} />;
-}
 
 const TONE_TEXT = { good: "text-good", warn: "text-warn", danger: "text-danger", neutral: "text-muted" } as const;
 

@@ -84,7 +84,6 @@ export async function inventoryStatus(tx: Tx, store: Pick<Store, "id" | "workspa
     reconcileHours: settings.reconcileHours,
   };
 }
-export type InventoryStatus = Awaited<ReturnType<typeof inventoryStatus>>;
 
 // ---------------------------------------------------------------------------
 // Overview

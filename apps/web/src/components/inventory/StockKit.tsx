@@ -50,17 +50,6 @@ export const KIT_ROW = "border-b border-home-line last:border-0";
 /** A short note on a soft ground, for "nothing here yet" inside a card. */
 export const SoftNote = ({ children }: { children: ReactNode }) => <p className="rounded bg-home-soft px-4 py-3 text-sm text-muted">{children}</p>;
 
-/** A small figure on a soft ground (the design's boxes inside a card, as the Shipping card has them). */
-export function SoftStat({ label, value, sub }: { label: ReactNode; value: ReactNode; sub?: ReactNode }) {
-  return (
-    <div className="min-w-0 rounded bg-home-soft p-3">
-      <p className="text-xs text-muted">{label}</p>
-      <p className="mt-1 truncate text-lg leading-6 font-semibold tabular-nums">{value}</p>
-      {sub && <p className="mt-0.5 text-[11px] text-muted">{sub}</p>}
-    </div>
-  );
-}
-
 // ---- The header's actions -----------------------------------------------------------------------
 
 /** The design's gear: Stock settings, one of the section's own pages. */

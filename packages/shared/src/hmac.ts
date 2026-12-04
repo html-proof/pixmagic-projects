@@ -63,7 +63,3 @@ export function verifyMetaSignature(rawBody: Buffer | string, header: string | u
   const digest = createHmac("sha256", appSecret).update(rawBody).digest("hex");
   return safeEqual(digest, header.slice(7).toLowerCase());
 }
-
-export function signMetaBody(rawBody: Buffer | string, appSecret: string): string {
-  return `sha256=${createHmac("sha256", appSecret).update(rawBody).digest("hex")}`;
-}

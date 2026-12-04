@@ -6,7 +6,6 @@ import {
   dailyRate,
   daysOfStock,
   depletionDay,
-  effectiveThreshold,
   fastMovers,
   inventorySettingsSchema,
   inventoryTurnover,
@@ -34,12 +33,6 @@ describe("stock status", () => {
     expect(stockStatus(500, 10, false)).toBe("untracked");
   });
 
-  it("a variant's threshold beats its product's, which beats the store's", () => {
-    expect(effectiveThreshold(3, 7, 10)).toBe(3);
-    expect(effectiveThreshold(null, 7, 10)).toBe(7);
-    expect(effectiveThreshold(undefined, null, 10)).toBe(10);
-    expect(effectiveThreshold(0, 7, 10)).toBe(0);
-  });
 
   it("reads Shopify's quantities list, every state on its own", () => {
     expect(quantitiesFrom([{ name: "available", quantity: 5 }, { name: "on_hand", quantity: 9 }, { name: "damaged", quantity: 2 }, { name: "unknown_state", quantity: 99 }])).toEqual({

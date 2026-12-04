@@ -58,7 +58,6 @@ export async function contactByPhone(storeId: string, phone: NormalizedPhone): P
   return systemDb.wappContact.findUnique({ where: { storeId_phoneHash: { storeId, phoneHash: waPhoneHash(storeId, phone.waId) } } });
 }
 
-export const contactPhone = (c: Pick<WappContact, "storeId" | "phoneEnc">) => waDecrypt(c.storeId, "phone", c.phoneEnc);
 export const contactFirstName = (c: Pick<WappContact, "storeId" | "firstNameEnc">) => (c.firstNameEnc ? waDecrypt(c.storeId, "name", c.firstNameEnc) : null);
 
 /** The store's do-not-message list for a number: which scopes it is on. */

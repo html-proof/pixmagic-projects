@@ -5,7 +5,6 @@ import {
   dayShown,
   eachDay,
   eventComparison,
-  eventsOn,
   parseEventFilter,
   parseWeekdays,
   perDay,
@@ -263,10 +262,6 @@ describe("business events", () => {
     expect(bad({ extra: 1 })).toBe(false);
   });
 
-  it("lists the events on a day, earliest first", () => {
-    const list = [event("b", "2026-09-03", "2026-09-03", "other", "B"), event("a", "2026-09-01", "2026-09-05", "sale", "A"), event("c", "2026-09-04", "2026-09-04")];
-    expect(eventsOn(list, "2026-09-03").map((e) => e.id)).toEqual(["a", "b"]);
-  });
 });
 
 describe("the sheet's profit and loss rows", () => {
