@@ -6,6 +6,7 @@
  *   gross profit     = net sales − product costs (Shopify's own definition)
  *   variable costs   = product costs + the connected ad accounts' spend + your variable costs
  *   fixed costs      = your fixed costs' share of the days (a monthly cost spread over its month)
+ *   contribution     = revenue − variable costs (what pays the fixed costs; break-even = fixed ÷ its ratio)
  *   operating profit = revenue − variable costs − fixed costs
  *   net profit       = operating profit − interest, income tax, depreciation and the like
  *
@@ -166,6 +167,22 @@ export interface ProfitLoss {
   netProfit: number | null;
   /** Net profit ÷ revenue. */
   netMargin: number | null;
+  /** Contribution margin: revenue − variable costs (advertising included); what is left to pay the fixed costs. */
+  contributionMargin: number | null;
+  /** Contribution margin ÷ revenue: of every 1 of revenue, what goes towards the fixed costs. */
+  contributionRatio: number | null;
+  /** Interest, income tax and depreciation of the owner's list (the rest of below-operating is "other"). */
+  interestTaxDepreciation: number;
+  /** EBITDA: net profit + interest + income tax + depreciation. */
+  ebitda: number | null;
+  /** Each figure ÷ orders; null with no orders or the figure not known. */
+  perOrder: { revenue: number | null; variableCosts: number | null; contribution: number | null; netProfit: number | null };
+  /**
+   * Break-even (operating): the revenue, and the orders at these dates' average order, at which the
+   * contribution margin covers these dates' fixed costs exactly. Null when the contribution margin
+   * isn't known; `reachable` false when each sale loses money before fixed costs (no revenue breaks even).
+   */
+  breakEven: { revenue: number | null; orders: number | null; reachable: boolean | null; marginOfSafety: number | null };
   /** Marketing expense ratio: advertising ÷ total sales (tax included), as the owner's workbook has it. */
   mer: number | null;
   /** Sitewide return on ad spend: total sales ÷ advertising. */
@@ -302,6 +319,24 @@ export function profitAndLoss(days: readonly ProfitDay[], setup: ProfitSetup): P
   // as they are recorded, the spend if known, and every cost of the owner's list.
   const afterKnownCosts = known || revenue === null ? null : (cents(revenue) - cents(productCosts ?? 0) - cents(adSpend ?? 0) - cents(yours.total)) / 100;
 
+  // What each sale leaves towards the fixed costs, and the sales at which it covers them.
+  const contributionMargin = known ? (cents(revenue) - cents(variableCosts)) / 100 : null;
+  const contributionRatio = ratio(contributionMargin, revenue);
+  const interestTaxDepreciation =
+    yours.byCategory.filter((c) => c.category === "interest" || c.category === "income_tax" || c.category === "depreciation").reduce((a, c) => a + cents(c.amount), 0) / 100;
+  const ebitda = netProfit === null ? null : (cents(netProfit) + cents(interestTaxDepreciation)) / 100;
+  const each = (n: number | null) => (n === null || !orders ? null : Math.round((n / orders) * 100) / 100);
+  const breakEven: ProfitLoss["breakEven"] = { revenue: null, orders: null, reachable: null, marginOfSafety: null };
+  if (contributionRatio !== null && revenue !== null) {
+    breakEven.reachable = contributionRatio > 0 || fixedCosts <= 0;
+    if (breakEven.reachable) {
+      const r = fixedCosts <= 0 ? 0 : fixedCosts / contributionRatio;
+      breakEven.revenue = Math.round(r * 100) / 100;
+      breakEven.orders = orders ? Math.ceil(Math.round((r / (revenue / orders)) * 1e6) / 1e6) : null;
+      breakEven.marginOfSafety = (revenue - r) / revenue;
+    }
+  }
+
   return {
     from,
     to,
@@ -333,6 +368,12 @@ export function profitAndLoss(days: readonly ProfitDay[], setup: ProfitSetup): P
     operatingMargin: ratio(operatingProfit, revenue),
     netProfit,
     netMargin: ratio(netProfit, revenue),
+    contributionMargin,
+    contributionRatio,
+    interestTaxDepreciation,
+    ebitda,
+    perOrder: { revenue: each(revenue), variableCosts: each(known ? variableCosts : null), contribution: each(contributionMargin), netProfit: each(netProfit) },
+    breakEven,
     mer: ratio(advertising, totalSales),
     roas: ratio(totalSales, advertising),
     vcr: ratio(variableExAds, revenue),

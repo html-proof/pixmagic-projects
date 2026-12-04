@@ -36,12 +36,7 @@ function ReportView() {
   );
   return (
     <div className="space-y-5" data-print-root data-testid="pl-report">
-      <ProfitHeader s={s} onDownload={download} icon={<FileSpreadsheet className="h-5 w-5" />} title="Profit & Loss: Detailed Report" sub="Every figure, period by period and day by day." link={back} />
-      {data && (
-        <p className="text-xs text-muted">
-          Days in the store&apos;s time zone ({data.timezone}), in {data.currency}; weeks run Monday to Sunday.
-        </p>
-      )}
+      <ProfitHeader s={s} onDownload={download} icon={<FileSpreadsheet className="h-5 w-5" />} title="Profit & Loss: Detailed Report" link={back} />
       {s.sees && s.error && !data && <LoadError what="your profit and loss" error={s.error} onRetry={() => window.dispatchEvent(new Event("insights:retry"))} busy={s.loading} />}
       {s.sees && !data && !s.error && (
         <div className="home-card p-5">

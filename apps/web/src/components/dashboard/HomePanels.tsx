@@ -437,8 +437,8 @@ export function SalesPerformance({ ov, currency, onOpen }: { ov: Overview; curre
       <div className="mt-4 flex-1">
         <LineChart
           days={s.series.map((d) => d.day)}
-          series={[{ key: "sales", label: total ? "Total sales" : "Net sales", color: SALES, values: s.series.map((d) => (total ? (d.totalSales ?? d.netSales) : d.netSales)) }]}
-          area
+          series={[{ key: "sales", label: total ? "Total sales" : "Net sales", color: SALES, negativeColor: "var(--danger)", values: s.series.map((d) => (total ? (d.totalSales ?? d.netSales) : d.netSales)) }]}
+          bars
           today={ov.today}
           height={190}
           label={total ? "Total sales by day" : "Net sales by day"}

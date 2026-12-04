@@ -21,7 +21,7 @@ export function carriedQuery(): string {
  * The head of both Profit & Loss pages (/profit and its detailed report): the title, the store, the
  * dates, Daily / Weekly / Monthly / Yearly, Export and Print, and the link to the other page.
  */
-export function ProfitHeader({ s, onDownload, icon, title, sub, link }: { s: StatementState; onDownload: (() => void) | null; icon: ReactNode; title: string; sub: string; link?: ReactNode }) {
+export function ProfitHeader({ s, onDownload, icon, title, sub, link }: { s: StatementState; onDownload: (() => void) | null; icon: ReactNode; title: string; sub?: string; link?: ReactNode }) {
   const { stores, store, setStoreId } = useApp();
   const { dates, shown, data } = s;
   return (
@@ -33,7 +33,7 @@ export function ProfitHeader({ s, onDownload, icon, title, sub, link }: { s: Sta
           </span>
           <div className="min-w-0">
             <h1 className="page-title">{title}</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted">{sub}</p>
+            {sub && <p className="mt-1 max-w-2xl text-sm text-muted">{sub}</p>}
             {shown && (
               <p className="mt-1 hidden text-sm print:block">
                 {store?.name ?? store?.shopDomain} · {fmtRange(shown.range.from, shown.range.to)}

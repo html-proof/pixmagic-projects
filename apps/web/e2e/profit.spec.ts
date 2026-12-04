@@ -29,7 +29,7 @@ test("the owner manages the store's expenses on Profit & Loss, and the statement
     [ws, storeId, today()],
   );
 
-  const tab = (id: "overview" | "revenue" | "expenses" | "analysis") => page.getByTestId(`pl-tab-${id}`).click();
+  const tab = (id: "overview" | "revenue" | "expenses" | "analysis" | "breakeven") => page.getByTestId(`pl-tab-${id}`).click();
   /** The other variable costs on the Overview's step-by-step calculation. */
   const variable = page.getByTestId("pl-calc-variable-value");
 
@@ -55,6 +55,17 @@ test("the owner manages the store's expenses on Profit & Loss, and the statement
   await expect(page.getByTestId("sheet-row-orders").getByTestId("sheet-total-cell")).toHaveText("2");
   await page.getByTestId("pl-back").click();
   await expect(page).toHaveURL(/\/profit\?/);
+
+  // Profit & Loss: the waterfall starts from the gross sales.
+  await tab("analysis");
+  await expect(page.getByTestId("pl-waterfall-gross")).toContainText("$500.00");
+  await expect(page.getByTestId("pl-margin-contribution")).toBeVisible();
+  // Break-Even: its figures, the chart and the what-if (or what is missing for them).
+  await tab("breakeven");
+  await expect(page).toHaveURL(/tab=breakeven/);
+  await expect(page.getByTestId("pl-be-revenue")).toBeVisible();
+  await expect(page.getByTestId("pl-be-fixed-value")).toHaveText("$0.00");
+  await expect(page.getByTestId("pl-be-whatif")).toBeVisible();
 
   await tab("expenses");
   await expect(page.getByTestId("pl-expenses-empty")).toBeVisible();

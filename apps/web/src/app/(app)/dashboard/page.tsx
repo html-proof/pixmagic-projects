@@ -58,6 +58,8 @@ function TopicLoading() {
 
 // Every topic's panels (components/dashboard/Details.tsx): loaded the first time a topic opens, so the Home starts without them.
 const TopicContents = dynamic(() => import("@/components/dashboard/Details").then((m) => m.TopicContents), { loading: () => <TopicLoading /> });
+// The Business overview on the Home, from the same chunk: loaded once the Home has its numbers.
+const HomeBusinessOverview = dynamic(() => import("@/components/dashboard/Details").then((m) => m.HomeBusinessOverview), { loading: () => <TopicLoading /> });
 
 /**
  * Set just before we hand the browser to Shopify's optional-scope screen, and read when the
@@ -664,6 +666,9 @@ export default function DashboardPage() {
       )}
 
       {ov && s && <OverviewCharts ov={ov} currency={cur} />}
+
+      {/* The Business overview (the owner, 2026-12-04): how each part is doing, every key figure, the year so far and the store. */}
+      {ov && seesTopic(access, "overview", offers) && <HomeBusinessOverview ov={ov} currency={cur} onOpen={detail.open} />}
 
       {ov && manage && <GrowBusiness ov={ov} adsOn={adsOn} />}
 

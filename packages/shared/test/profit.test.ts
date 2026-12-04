@@ -220,3 +220,40 @@ describe("refunds, discounts and money", () => {
     expect(expenseSettingsInput.parse({ completeFrom: null })).toEqual({ completeFrom: null });
   });
 });
+
+describe("contribution margin, EBITDA and break-even", () => {
+  // November 2026, every day alike: ₹3,000 of sales in 10 orders, ₹1,200 of products, ₹300 of ads.
+  const days = eachDay("2026-11-01", "2026-11-30").map((d) => day(d, 3_000, 1_200, 300));
+  const costs = [...FIXED, monthly("packaging", 3_000), monthly("income_tax", 3_000), monthly("interest", 1_500)];
+
+  it("leaves revenue less variable costs towards the fixed ones, and adds interest, tax and depreciation back for EBITDA", () => {
+    const pl = profitAndLoss(days, setup({ costs }));
+    // ₹90,000 of revenue, ₹48,000 of variable costs (products, ads and packaging).
+    expect(pl.contributionMargin).toBe(42_000);
+    expect(pl.contributionRatio).toBeCloseTo(0.466667, 5);
+    expect(pl.interestTaxDepreciation).toBe(4_500);
+    expect(pl.ebitda).toBe(-8_000);
+    expect(pl.perOrder).toEqual({ revenue: 300, variableCosts: 160, contribution: 140, netProfit: -41.67 });
+  });
+
+  it("breaks even at the revenue whose contribution pays the fixed costs exactly", () => {
+    const pl = profitAndLoss(days, setup({ costs }));
+    // ₹50,000 ÷ 0.4667 = ₹107,142.86; at ₹300 an order, 357.14 orders: 358 to cover them.
+    expect(pl.breakEven.revenue).toBe(107_142.86);
+    expect(pl.breakEven.orders).toBe(358);
+    expect(pl.breakEven.reachable).toBe(true);
+    expect(pl.breakEven.marginOfSafety).toBeCloseTo(-0.190476, 5);
+    // At exactly break-even revenue, operating profit is 0.
+    const even = profitAndLoss([day("2026-11-02", 10_000, 8333.33)], setup());
+    expect(even.breakEven.revenue).toBeCloseTo(10_000, 0);
+  });
+
+  it("can't break even when each sale costs more than it brings, and isn't given when a cost isn't known", () => {
+    const losing = profitAndLoss([day("2026-11-02", 1_000, 1_200)], setup());
+    expect(losing.breakEven).toMatchObject({ revenue: null, orders: null, reachable: false });
+    const unknown = profitAndLoss([day("2026-11-02", 1_000, 200, null)], setup());
+    expect(unknown.contributionMargin).toBeNull();
+    expect(unknown.breakEven).toEqual({ revenue: null, orders: null, reachable: null, marginOfSafety: null });
+    expect(unknown.ebitda).toBeNull();
+  });
+});

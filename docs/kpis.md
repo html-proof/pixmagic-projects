@@ -963,14 +963,15 @@ Monthly / Yearly (`?grain=`: the charts' periods, the statement's columns and th
 Revenue (revenue before tax, with what customers paid and the tax under it), Expenses, Net Profit
 (revenue − expenses) and Profit Margin with a word for its health (20% and over Healthy, 10% OK,
 above 0 Thin, below 0 Loss). A figure that can't be given says what is missing and links to the
-checklist. Then four sections (`?tab=`), with the quick actions Add Expense and Add Business Event:
+checklist. The header carries no subtitle and no time-zone line (the owner, 2026-12-04). Then five sections (`?tab=`), with the quick actions Add Expense and Add Business Event:
 
 | Section | What it shows |
 | --- | --- |
 | Overview (default) | The setup checklist (below); How Your Profit Is Worked Out (revenue, − product costs, − other variable costs, − fixed costs, − advertising, − interest, tax and other when there is some, = net profit, each with a bar as a share of revenue); Revenue & Profit (revenue as columns, net profit as a line, per period); Where Your Money Went (a ring); What This Means; Recent Expenses (the latest five of the owner's own, View all → Expenses) |
 | Revenue (`revenue`) | Revenue with and without tax, tax collected, orders, items sold; revenue per period; the sum from gross sales to revenue with tax, a step a line |
 | Expenses (`expenses`) | The setup checklist; advertising, variable and fixed costs; every cost biggest first, with what the connected ad accounts add; the expenses table; the recurring expenses; how fixed costs are spread (every day, or the days the store is open) |
-| Profit & Loss (`analysis`, the Profit Analysis tab's id kept for old links) | Your Days (average, best and weakest day); every step from revenue before tax to operating and net profit; profit day by day; MER, ROAS, VCR and FCR for advanced users; the link to the detailed report; the cash-flow note |
+| Profit & Loss (`analysis`, the Profit Analysis tab's id kept for old links) | Your Days (average, best and weakest day); every step from revenue before tax to operating and net profit (contribution margin on the way); the profit waterfall; gross, contribution, operating and net margin, EBITDA and profit per order; profit day by day; MER, ROAS, VCR and FCR for advanced users; the link to the detailed report; the cash-flow note |
+| Break-Even (`breakeven`) | Break-even revenue and orders, fixed costs, variable cost and contribution per order, margin of safety; actual revenue against break-even; the break-even chart (revenue and total costs over orders); a what-if forecast of operating profit at any number of orders, marked as an estimate |
 
 The **detailed report** is a page of its own, `/profit/report`, with the same dates and grain: the
 statement a column per period (the table below), then the day-by-day sheet with the business events
@@ -1007,6 +1008,12 @@ statement a column per period (the table below), then the day-by-day sheet with 
 | Fixed costs | your fixed costs' share of the dates (a monthly cost spread over its calendar month) |
 | Below operating profit | interest, income tax, depreciation (only when there are any) |
 | Total expenses | advertising + variable + fixed (+ below operating profit) |
+| Contribution margin | revenue before tax − advertising − variable costs; its ratio ÷ revenue before tax |
+| EBITDA | net profit + the interest, income tax and depreciation in your costs list |
+| Per order | revenue, variable costs, contribution margin and net profit each ÷ orders |
+| Break-even revenue | fixed costs ÷ contribution margin ratio (operating break-even: below-operating costs come after it); none when each sale's contribution is 0 or less |
+| Break-even orders | break-even revenue ÷ revenue per order, rounded up |
+| Margin of safety | (revenue before tax − break-even revenue) ÷ revenue before tax |
 | Profit or loss | revenue before tax − total expenses (the dashboard's net profit) |
 | Profit margin | profit ÷ revenue before tax |
 | MER (marketing expense ratio) | advertising ÷ revenue tax included |

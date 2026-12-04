@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowRight, CalendarPlus, ChartColumn, CircleDollarSign, FileSpreadsheet, LayoutGrid, Plus, Scale, TrendingUp, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarPlus, ChartColumn, CircleDollarSign, FileSpreadsheet, LayoutGrid, Plus, Scale, Target, TrendingUp, type LucideIcon } from "lucide-react";
 import type { BusinessEvent } from "@app/shared/businessEvents";
 import { useQueryParam } from "@/components/advertising/useAdvertising";
 import { canManage as canManageStores, StoresPending, useApp } from "@/components/AppContext";
@@ -17,6 +17,7 @@ import { carriedQuery, ProfitHeader } from "@/components/profit/Header";
 import { KpiCards } from "@/components/profit/Kpis";
 import { OverviewTab } from "@/components/profit/Overview";
 import { PaymentsDialog, RecurringCosts } from "@/components/profit/RecurringCosts";
+import { BreakEvenTab } from "@/components/profit/BreakEven";
 import { AnalysisTab, ExpensesSummary, OperatingDays, RevenueTab } from "@/components/profit/Sections";
 import { saveFile, statementCsv } from "@/components/profit/Statement";
 import { useStatement, type ListedExpense } from "@/components/profit/useStatement";
@@ -32,8 +33,9 @@ const TABS: ReadonlyArray<{ id: Tab; label: string; icon: LucideIcon }> = [
   { id: "expenses", label: "Expenses", icon: CircleDollarSign },
   // `analysis` (the Profit Analysis tab until 4 Dec 2026), so old links still open it.
   { id: "analysis", label: "Profit & Loss", icon: Scale },
+  { id: "breakeven", label: "Break-Even", icon: Target },
 ];
-type Tab = "overview" | "revenue" | "expenses" | "analysis";
+type Tab = "overview" | "revenue" | "expenses" | "analysis" | "breakeven";
 const isTab = (v: string): v is Tab => TABS.some((t) => t.id === v);
 
 /**
@@ -42,7 +44,8 @@ const isTab = (v: string): v is Tab => TABS.some((t) => t.id === v);
  * within five seconds. Four figures at the top (Revenue, Expenses, Net Profit, Profit Margin), then
  * four sections: Overview (what is still missing as a checklist, how profit is worked out, revenue
  * and profit over time, where the money went, what it means, the latest expenses), Revenue,
- * Expenses (the store's own costs, managed here) and Profit & Loss (every step and the ratios). The
+ * Expenses (the store's own costs, managed here), Profit & Loss (every step, the waterfall, margins
+ * and ratios) and Break-Even (added the same day, before this layout). The
  * statement period by period and the day-by-day sheet are the detailed report, a page of their own
  * (/profit/report); an old `?tab=table` link lands there.
  *
@@ -100,7 +103,7 @@ function ProfitView() {
 
   return (
     <div className="space-y-5" data-print-root data-testid="pl-page">
-      <ProfitHeader s={s} onDownload={download} icon={<ChartColumn className="h-5 w-5" />} title="Profit & Loss" sub="What you made, what you spent and what you kept." link={s.sees ? reportLink : undefined} />
+      <ProfitHeader s={s} onDownload={download} icon={<ChartColumn className="h-5 w-5" />} title="Profit & Loss" link={s.sees ? reportLink : undefined} />
 
       {!s.sees ? (
         <>
@@ -168,6 +171,7 @@ function ProfitView() {
                 {data && <OperatingDays a={data} s={s} />}
               </>
             )}
+            {data && tab === "breakeven" && <BreakEvenTab a={data} />}
             {data && tab === "analysis" && (
               <AnalysisTab
                 a={data}
