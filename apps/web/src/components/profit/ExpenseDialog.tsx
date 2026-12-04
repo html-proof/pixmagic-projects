@@ -65,7 +65,7 @@ export function ExpenseDialog({
   }
 
   return (
-    <Dialog open={editing !== null} title={e ? "Edit expense" : editing?.copy ? "Duplicate expense" : "Add new expense"} onClose={() => setEditing(null)}>
+    <Dialog open={editing !== null} title={e ? "Edit expense" : editing?.copy ? "Duplicate expense" : "Add new expense"} onClose={() => setEditing(null)} wide>
       {editing && (
         <form onSubmit={save} className="grid gap-3 sm:grid-cols-2" data-testid="pl-expense-form">
           <CostFields draft={editing.draft} currency={currency} set={(patch) => setEditing({ ...editing, draft: { ...editing.draft, ...patch } })} categories={categories} onCreateCategory={createCategory} />
