@@ -7,7 +7,7 @@ const env = { GITHUB_API_URL: "https://api.test", GITHUB_REPOSITORY: "o/r", GITH
 const file = (path, id) => ({ path, mode: "100644", type: "blob", sha: id.repeat(40) });
 const listing = (files) => files.map((f) => `${f.mode} ${f.type} ${f.sha}\t${f.path}\0`).join("");
 // The code this run tests (its checkout: the pull request merged into main).
-const testedFiles = [file("apps/api/src/app.ts", "a"), file("package.json", "b"), file("README.md", "c"), file("docs/zapier.md", "d")];
+const testedFiles = [file("apps/api/src/app.ts", "a"), file("package.json", "b"), file("README.md", "c"), file("docs/RUNBOOK.md", "d")];
 
 // GitHub, minute by minute: rounds[i] is the pull request in minute i (the last one stays), either
 // "closed" or { sha, files } (its merge into main), with mergeable (default true) and stale (the
@@ -45,7 +45,7 @@ test("an unchanged head never cancels, and the watch ends after 3 hours", async 
 test("a newer push that leaves the tested code as it is (docs only, or main merged in) lets the run carry on", async () => {
   const newer = "2".repeat(40);
   // Other docs, and the files in another order: the same code.
-  const files = [file("docs/zapier.md", "f"), file("package.json", "b"), file("apps/api/src/app.ts", "a")];
+  const files = [file("docs/RUNBOOK.md", "f"), file("package.json", "b"), file("apps/api/src/app.ts", "a")];
   const { calls, lines, options } = fixture([{ sha: head }, { sha: newer, files }]);
   assert.equal(await watch(options), undefined);
   assert.equal(calls.filter((c) => c.startsWith("GET git/trees/")).length, 1, "compared once");

@@ -18,7 +18,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_rls;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['pixel_events_seen', 'auth_identities', 'auth_events', 'user_sessions', 'zapier_tokens', '_prisma_migrations',
+  FOREACH t IN ARRAY ARRAY['pixel_events_seen', 'auth_identities', 'auth_events', 'user_sessions', '_prisma_migrations',
                            -- The self-hosted runtime's queue, schedules and coordinator (migration 20261106120000_selfhost_runtime).
                            'job_queue', 'job_dead', 'schedule_ticks', 'coord_entries',
                            -- The app's own sign-in directory (migration 20261107120000_own_sign_in).

@@ -965,12 +965,6 @@ export async function purgeStoreData(storeId: string, fetchImpl?: FetchLike) {
     // WhatsApp Automation: customers' numbers, consent, messages, automations, campaigns and the
     // store's connection (its Evolution API instance goes first: the erase's caller deletes it).
     ...purgeWhatsappStoreOps(storeId),
-    // Zapier (removed 2026-12-04): whatever its tables still hold for the store, until a later
-    // migration drops them. Deliveries first, then events, hooks and connections (their tokens cascade).
-    systemDb.zapierDelivery.deleteMany({ where: { storeId } }),
-    systemDb.zapierEvent.deleteMany({ where: { storeId } }),
-    systemDb.zapierHook.deleteMany({ where: { storeId } }),
-    systemDb.zapierGrant.deleteMany({ where: { storeId } }),
     // The orders and visits are gone, and where their history started with them: the next import
     // and pixel record their own. So is from when the orders carry their customer: the connect that
     // brings the store back records it again (connectStore.ts).

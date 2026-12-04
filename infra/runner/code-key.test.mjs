@@ -19,7 +19,7 @@ test("codeKey ignores Markdown and docs/, and nothing else", () => {
   const code = entry("apps/api/src/app.ts", "a".repeat(40)) + entry("package.json", "b".repeat(40));
   const key = codeKey(code + entry("README.md", "c".repeat(40)));
   assert.match(key, /^[0-9a-f]{64}$/);
-  assert.equal(codeKey(code + entry("README.md", "d".repeat(40)) + entry("docs/zapier.md", "e".repeat(40))), key);
+  assert.equal(codeKey(code + entry("README.md", "d".repeat(40)) + entry("docs/RUNBOOK.md", "e".repeat(40))), key);
   assert.equal(codeKey(entry("package.json", "b".repeat(40)) + entry("apps/api/src/app.ts", "a".repeat(40))), key, "order doesn't count");
   assert.notEqual(codeKey(entry("apps/api/src/app.ts", "f".repeat(40)) + entry("package.json", "b".repeat(40))), key);
   assert.notEqual(codeKey(code + entry("apps/api/src/new.ts", "a".repeat(40))), key);
@@ -30,10 +30,10 @@ test("GitHub's tree of a commit gives git's entries", () => {
   const tree = [
     { path: "apps", mode: "040000", type: "tree", sha: "1".repeat(40) },
     { path: "apps/run.sh", mode: "100755", type: "blob", sha: "2".repeat(40) },
-    { path: "docs/zapier.md", mode: "100644", type: "blob", sha: "3".repeat(40) },
+    { path: "docs/RUNBOOK.md", mode: "100644", type: "blob", sha: "3".repeat(40) },
     { path: "link", mode: "120000", type: "blob", sha: "4".repeat(40) },
   ];
-  const listing = [`100755 blob ${"2".repeat(40)}\tapps/run.sh`, `100644 blob ${"3".repeat(40)}\tdocs/zapier.md`, `120000 blob ${"4".repeat(40)}\tlink`, ""].join("\0");
+  const listing = [`100755 blob ${"2".repeat(40)}\tapps/run.sh`, `100644 blob ${"3".repeat(40)}\tdocs/RUNBOOK.md`, `120000 blob ${"4".repeat(40)}\tlink`, ""].join("\0");
   assert.deepEqual(codeEntries(treeEntries(tree)), codeEntries(listingEntries(listing)));
   assert.deepEqual(codeEntries(listingEntries(listing)), [`100755 blob ${"2".repeat(40)}\tapps/run.sh`, `120000 blob ${"4".repeat(40)}\tlink`]);
 });
