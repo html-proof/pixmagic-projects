@@ -549,4 +549,3 @@ export async function adsenseModule(tx: Tx, scope: Scope, range: DateRange, stor
 }
 
 export type AdsFigures = NonNullable<ReturnType<typeof adsFigures>>;
-export type AdsenseFigures = NonNullable<ReturnType<typeof adsenseFigures>>;

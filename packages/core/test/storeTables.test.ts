@@ -48,7 +48,7 @@ function functionText(source: string, name: string): string | null {
 const coreSrc = root("packages/core/src");
 const coreSources = (readdirSync(coreSrc, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts")).map((f) => readFileSync(join(coreSrc, f), "utf8"));
 
-/** A purge helper of @app/core (`purgeZapierStoreOps`), wherever it is defined. */
+/** A purge helper of @app/core (`purgeWhatsappStoreOps`), wherever it is defined. */
 function helper(name: string): string {
   const found = coreSources.map((s) => functionText(s, name)).find((t) => t !== null);
   expect(found, `the purge helper ${name} isn't defined in packages/core/src`).toBeDefined();

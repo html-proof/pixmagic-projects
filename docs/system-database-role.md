@@ -91,7 +91,7 @@ The scope is set at the entry points, not at the 1,500 call sites:
     - `invitations`: invitations and `/employee/workspaces`;
     - `shopify_install`: `/shopify/*`;
     - `webhooks`: webhooks, the pixel and the links customers follow;
-    - `integrations_oauth`: OAuth returns and Zapier's API.
+    - `integrations_oauth`: OAuth returns and ad connect links.
   - **The health checks** run in `withoutTenant`.
   - A test fails for a route that is in no list.
 - **Worker**: `consume()` runs each job in `inJobScope` (`apps/worker/src/rowScope.ts`). It reads the
@@ -107,7 +107,7 @@ The scope is set at the entry points, not at the 1,500 call sites:
   maintenance actions (`after-move`, `reread`, `verify`, `shopify-check`, `product-check`) use
   `crossTenant("maintenance")`.
 
-**Narrowing later.** Webhooks, Zapier's API and the per-store work inside a sweep can move from
+**Narrowing later.** Webhooks and the per-store work inside a sweep can move from
 their listed reason to `forTenant` once they have found their workspace, module by module. Each one
 that does takes a widening off the list.
 

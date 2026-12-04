@@ -454,7 +454,7 @@ body::before {
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 30px 70px -30px rgb(0 0 0 / 0.8);
   }
 }
-/* AuthField's input: taller than `input`, with room on the left for the field's icon. An invalid
+/* A sign-in field's input: taller than `input`, with room on the left for the field's icon. An invalid
    one (aria-invalid) is outlined and faintly tinted in the danger colour. */
 @utility auth-input {
   display: block;

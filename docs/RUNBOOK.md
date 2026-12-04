@@ -170,32 +170,6 @@ half hour, or Settings → Shopify → Reconnect).
 ### Rotate the Shopify client secret
 Partners → app → Client credentials → rotate. Shopify accepts both for a grace period. `node infra/cdk/scripts/put-secrets.mjs --set SHOPIFY_API_SECRET` and fresh function instances within that window.
 
-### Rotate the Zapier client secret
-The secret is on both sides: bizinsights' `ZAPIER_CLIENT_SECRET` (Secrets Manager) and the Zapier app's
-`CLIENT_SECRET` (each version's environment). During the change bizinsights accepts the old one too
-(`ZAPIER_CLIENT_SECRET_PREVIOUS`), so no connection breaks. PowerShell, from the repository root:
-1. Make the new secret and copy it (never paste it into a chat):
-   `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))" | Set-Clipboard`
-2. `node infra/cdk/scripts/put-secrets.mjs --set ZAPIER_CLIENT_SECRET` (reads the clipboard). It keeps the
-   replaced secret as `ZAPIER_CLIENT_SECRET_PREVIOUS` and says so. Then fresh function instances: from
-   then on both secrets are accepted.
-3. Give every version of the Zapier app that has users the new secret (`npx zapier-platform-cli versions`
-   lists them). `env:set` prints what it sets, so its output is thrown away; a promoted version needs `--force`:
-   ```powershell
-   cd integrations\zapier
-   $secret = Get-Clipboard
-   npx zapier-platform-cli env:set 1.1.0 "CLIENT_SECRET=$secret" | Out-Null
-   Remove-Variable secret
-   Set-Clipboard -Value " "
-   ```
-4. Wait a day, then check the API's logs for `zapier client used the previous secret` since step 3
-   (CloudWatch Logs Insights on the API function's log group: `filter msg like /previous secret/`). None:
-   `node infra/cdk/scripts/put-secrets.mjs --unset ZAPIER_CLIENT_SECRET_PREVIOUS`, then fresh function
-   instances. Some: a version still has the old secret; repeat step 3 for it first.
-
-Connections keep working throughout: tokens bizinsights issued don't depend on the client secret, only
-Zapier's calls to the token endpoint do.
-
 ### Rotate the OTP pepper
 `OTP_PEPPER` keys the sign-in codes. Unless `CUSTOMER_HASH_KEY` is set, it also keys the stored customer hashes: orders' `customer_key` (returning-customer history) and WhatsApp contacts' phone hash, which is how a customer's STOP opt-out is found again. Rotating it then would reset that history and **let opted-out customers be messaged again**. So, in this order:
 1. If `CUSTOMER_HASH_KEY` is not set yet, set it to the **current** `OTP_PEPPER` value (`node infra/cdk/scripts/put-secrets.mjs --set CUSTOMER_HASH_KEY`). Nothing changes: it is the key the hashes already use.
@@ -210,7 +184,7 @@ Merchants do it themselves, and an emailed request is answered by pointing them 
 - **Their account**: Settings → Security → Delete account. A workspace they are the only owner of is listed in that dialog and deleted with the account once they tick it.
 
 What deleting a workspace removes, in this order (each step is safe to repeat, so running it again finishes one that stopped):
-1. Access: its API keys are revoked, its Zapier connections too, and every store is disconnected (Shopify tokens deleted).
+1. Access: its API keys are revoked, and every store is disconnected (Shopify tokens deleted).
 2. Each store, as `shop/redact` erases one: the WhatsApp instance at Evolution API, the synced data with the ad connections (grants taken back at Google and Meta unless another connection still uses them).
 3. Step 2 again, for what an import or the pixel already under way wrote meanwhile.
 4. One transaction: costs, business events, import jobs and notification settings, then the workspace row, which takes members, invitations, stores, alerts, staff records and every other workspace table with it. Shopify's deliveries (`webhook_events`, which hold no payload) stay, unlinked from the store, so a redelivery is still recognised.

@@ -93,9 +93,6 @@ export const WA_CONNECTION_LABEL: Record<WaConnectionStatus, string> = {
   disconnected: "Disconnected",
 };
 
-/** Whether a connection in this state can send now. */
-export const waCanSend = (status: string | null | undefined) => status === "connected";
-
 /**
  * Evolution API's connection state (`open`, `connecting`, `close`, and `refused` once its QR codes
  * run out) as a connection status. `connecting` on a connection that was connected before is the
@@ -758,7 +755,6 @@ export const waAutomationSchema = z
 export type WaAutomationInput = z.output<typeof waAutomationSchema>;
 
 export const WA_AUTOMATION_STATUSES = ["draft", "active", "paused"] as const;
-export type WaAutomationStatus = (typeof WA_AUTOMATION_STATUSES)[number];
 
 /** The cool-down a reply automation gets when none is set: a day. */
 export const WA_DEFAULT_REPLY_COOLDOWN = 24 * 60;
@@ -802,10 +798,8 @@ export const waCampaignSchema = z.object({
   templateId: z.string().trim().min(1, "Pick a marketing template").max(40),
   audience: waAudienceSchema,
 });
-export type WaCampaignInput = z.output<typeof waCampaignSchema>;
 
 export const WA_CAMPAIGN_STATUSES = ["draft", "scheduled", "sending", "completed", "cancelled"] as const;
-export type WaCampaignStatus = (typeof WA_CAMPAIGN_STATUSES)[number];
 
 /** The most recipients one campaign may have, per provider: a linked phone isn't for broadcasts. */
 export const WA_CAMPAIGN_MAX: Record<WaProvider, number> = { qr: 250, cloud_api: 100_000 };
@@ -834,7 +828,6 @@ export const waSettingsSchema = z.object({
   /** Days message texts are kept for the history (then only the record stays). */
   retentionDays: z.number().int().min(7).max(365),
 });
-export type WaSettingsInput = z.output<typeof waSettingsSchema>;
 
 export const WA_DEFAULT_RETENTION_DAYS = 90;
 
@@ -889,7 +882,6 @@ export const waSendSchema = z
     idempotencyKey: z.string().trim().min(8).max(80),
   })
   .refine((m) => m.text || m.templateId || m.attachment, { message: "Write a message, pick a template or attach a file", path: ["text"] });
-export type WaSendInput = z.output<typeof waSendSchema>;
 
 // ---------------------------------------------------------------------------
 // Meta's Embedded Signup window (the Cloud API way to connect), as the browser hears it

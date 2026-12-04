@@ -11,7 +11,6 @@ import {
   keyVersionOf,
   WA_DAILY_LIMIT,
   WA_DEFAULT_RETENTION_DAYS,
-  type WaConnectionStatus,
   type WaOrderUpdateBasis,
   type WaProvider,
   type WaSendWindow,
@@ -89,9 +88,6 @@ export async function liveConnection(storeId: string): Promise<WappConnection | 
   return c && c.status !== "disconnected" && c.instanceName ? c : null;
 }
 
-/** Whether a connection can be sent through now (the provider last said it is open). */
-export const connectionCanSend = (c: Pick<WappConnection, "status" | "instanceName"> | null): boolean => !!c && c.status === "connected" && !!c.instanceName;
-
 /** Whether the store's automations listen at all: a connection that is up, or down for less than its grace period. */
 export const connectionListens = (c: Pick<WappConnection, "status" | "instanceName"> | null): boolean =>
   !!c && !!c.instanceName && (c.status === "connected" || c.status === "reconnecting" || c.status === "logged_out");
@@ -163,6 +159,3 @@ export const businessNameOf = (store: Pick<Store, "name" | "shopDomain">, s: Pic
 
 /** Days down after which waiting messages are cancelled rather than held. */
 export const DOWN_GRACE_MS = 48 * 3600_000;
-
-/** Statuses in which the store's connection holds a live instance at the provider. */
-export const INSTANCE_STATUSES: WaConnectionStatus[] = ["pairing", "connected", "reconnecting", "logged_out", "failed"];

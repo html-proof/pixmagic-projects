@@ -10,14 +10,6 @@ import { signatureFor, type SenderSettings } from "../mail/senders.js";
  */
 export const teamInvitationUrl = (token: string) => `${env().APP_URL}/invite#token=${encodeURIComponent(token)}`;
 
-/** What an invitation lets someone see, in words: "Customer details, Product details and Marketing". */
-export function accessSummary(access: { role: Role; permissions: readonly string[] }): string {
-  if (access.role === "owner" || access.role === "admin") return "everything in the workspace";
-  const names = accessModuleNames(access);
-  if (!names.length) return "nothing yet (an owner or admin will choose)";
-  return names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-}
-
 /** The dashboard areas an invitation opens, by name, for the email's list. */
 export function accessModuleNames(access: { role: Role; permissions: readonly string[] }): string[] {
   if (access.role === "owner" || access.role === "admin") return ["Everything in the workspace (view only through the link)"];

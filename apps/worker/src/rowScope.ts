@@ -26,7 +26,6 @@ export async function jobWorkspace(queue: QueueName, body: unknown): Promise<str
 
   if (queue === "sync") {
     if (job.kind === "ads") return lookup(id("connectionId"), (where) => systemDb.adConnection.findUnique({ where, select }).then(of));
-    if (job.kind === "zapier") return lookup(id("deliveryId"), (where) => systemDb.zapierDelivery.findUnique({ where, select }).then(of));
     // Store syncs, the check against Shopify, Shopify's report figures: each names its store.
     return lookup(id("storeId"), (where) => systemDb.store.findUnique({ where, select }).then(of));
   }

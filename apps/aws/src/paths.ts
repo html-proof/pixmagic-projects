@@ -14,6 +14,3 @@ export function apiPath(pathname: string): string | null {
   if (BARE_API.test(pathname)) return pathname;
   return null;
 }
-
-/** The same paths as CloudFront path patterns (`*` is any run of characters, case counts). */
-export const API_PATH_PATTERNS = ["/api", "/api/*", "/webhooks/*", "/pixel/*", "/shopify/*", "/healthz", "/readyz"] as const;

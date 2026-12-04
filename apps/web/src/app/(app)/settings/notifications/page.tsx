@@ -1,19 +1,17 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { BellRing, Zap } from "lucide-react";
+import { BellRing } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 import { Skeleton } from "@/components/AppUi";
 import { Alert } from "@/components/ui";
 import { LoadError } from "@/components/LoadError";
 import { canOpenPage } from "@/lib/access";
 import { actionError, api, useApi } from "@/lib/api";
-import { ZAPIER_CARD } from "@/lib/features";
 
 // ---------------------------------------------------------------------------
 // Settings → Notifications, as the Stitch design's screen 33 draws it: "Your emails" (a switch per
-// email bizinsights sends, each person's own), the bell, and, for a bigger-order email bizinsights
-// doesn't send itself, Zapier's Order paid trigger.
+// email bizinsights sends, each person's own) and the bell.
 // ---------------------------------------------------------------------------
 
 type Prefs = { syncFailures: boolean; weeklyDigest: boolean; productNews: boolean; stockAlerts: boolean };
@@ -35,9 +33,8 @@ export default function NotificationsPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const prefs = data?.preferences;
   const opens = (path: string) => canOpenPage(path, access, workspace.staffRole ?? null, !!me.shared, offers);
-  // Where the low-stock level is set, and the Zapier card, for a member who may open them.
+  // Where the low-stock level is set, for a member who may open it.
   const stockSettings = opens("/inventory/settings");
-  const zapier = ZAPIER_CARD && offers("zapier") && opens("/settings/integrations");
 
   async function toggle(k: keyof Prefs) {
     if (!prefs) return;
@@ -127,18 +124,6 @@ export default function NotificationsPage() {
         </div>
       </section>
 
-      {zapier && (
-        <section aria-label="Emails bizinsights doesn't send" className="home-card animate-rise flex flex-wrap items-center gap-3 p-5 sm:p-6">
-          <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-home-soft text-muted">
-            <Zap className="h-4 w-4" />
-          </span>
-          <p className="min-w-0 flex-1 basis-60 text-sm">Want an email for big orders? Use Zapier&apos;s Order paid trigger.</p>
-          <Link className="home-btn" href="/settings/integrations">
-            Open Zapier
-            <span className="sr-only"> on Settings → Integrations</span>
-          </Link>
-        </section>
-      )}
     </div>
   );
 }

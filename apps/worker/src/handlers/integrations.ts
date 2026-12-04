@@ -24,7 +24,6 @@ import {
   retryInvitationEmail,
   type EmailJob,
 } from "@app/core";
-import { zapierAfterAdSync } from "@app/core/zapier";
 import { UnrecoverableError, type WorkerDeps } from "./common.js";
 
 /**
@@ -72,8 +71,6 @@ export async function runAdsSync(data: AdsSyncData, deps: WorkerDeps) {
   if (res.skipped && res.reason === "busy") throw new AdSyncBusyError(data.connectionId);
   if (res.skipped) logger.info({ connectionId: data.connectionId, reason: res.reason, trigger: data.trigger ?? "request" }, "ad account sync skipped");
   else logger.info({ connectionId: data.connectionId, since: res.since, until: res.until, rows: res.stored, trigger: data.trigger ?? "request", continued: res.continued }, "ad account synced");
-  // Zapier's thresholds and daily summary for the store, on the figures just stored (docs/zapier.md). Never throws.
-  if (!res.skipped) await zapierAfterAdSync(data.connectionId, deps);
 }
 
 const MINUTE = 60_000;

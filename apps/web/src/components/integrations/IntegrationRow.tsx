@@ -19,7 +19,7 @@ const TONE_COLOR: Record<StateTone | "info", string> = { good: "var(--good)", wa
 /**
  * How each status of the one scale every connection is told on (@app/shared/integrations) is
  * coloured: green when it works, amber while a step is left, red when someone must act, grey
- * otherwise. The cards whose own states are finer (the ad platforms, Shopify, WhatsApp, Zapier) keep
+ * otherwise. The cards whose own states are finer (the ad platforms, Shopify, WhatsApp) keep
  * their own colours, which a demo's orange needs.
  */
 export const STATUS_TONE: Record<IntegrationStatus, StateTone> = {

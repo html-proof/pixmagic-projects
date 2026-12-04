@@ -44,17 +44,13 @@ export const metadata: Metadata = {
  *     through Resend (apps/aws/src/mailers.ts, cognitoEmail.ts);
  *   - Cloudflare proxies bizinsights.io in front of CloudFront (infra/cdk/lib/cloudflare.ts) and still runs the
  *     old Worker until the cutover;
- *   - Zapier, only once a team connects it, receives the events in packages/core/src/zapier/events.ts (alerts, ad
- *     figures and syncs, integrations, paid orders, failed WhatsApp messages; never a customer's name, email,
- *     address or full phone number), and its Send WhatsApp Template action's number, first name and consent are
- *     kept as a WhatsApp contact only once the message is queued (packages/core/src/zapier/whatsapp.ts);
  *   - deleting a workspace (packages/core/src/workspaceDeletion.ts: DELETE /workspaces/:ws, or with the account of
  *     its only owner, apps/api/src/routes/account.ts) erases its stores' data and every workspace table, revokes its
  *     keys and connections, is refused while Shopify bills a paid plan, and keeps only an audit_logs row with no
  *     workspace (who, when, which shops).
  * Revise UPDATED with any material change; owners are emailed first (see "Changes to this policy").
  */
-const UPDATED = "2026-11-13";
+const UPDATED = "2026-12-04";
 
 const TOC = [
   { id: "who-we-are", title: "Who we are" },
@@ -117,11 +113,6 @@ const PROVIDERS = [
   {
     name: "Meta (Marketing API) and Google (Google Ads API, AdSense)",
     purpose: "The source of advertising reports, only for stores that connect an advertising account.",
-  },
-  {
-    name: "Zapier",
-    purpose:
-      "Only for stores whose team connects bizinsights to their own Zapier account: receives the events and figures that team's Zaps ask for (alerts, advertising results, advertising accounts synced, integrations connected or disconnected, paid orders with their number, amounts and items, failed WhatsApp messages with the number masked), never customers' names, emails or full phone numbers. If an owner or admin also lets Zapier send WhatsApp template messages, a Zap can hand bizinsights a customer's WhatsApp number, first name and whether they agreed to your messages; we keep them as that customer's WhatsApp contact and consent record (see WhatsApp messaging above) only when we accept the message for sending, and a request we refuse keeps nothing. What Zapier does with what it receives is under that team's own Zapier account and Zapier's terms.",
   },
 ] as const;
 
@@ -383,7 +374,7 @@ export default function PrivacyPage() {
         </p>
         <p>
           A workspace&apos;s owner can delete the whole workspace in Settings → Workspace → Delete workspace: its stores&apos; data, everything
-          its team set up, and its connections to Meta, Google, WhatsApp, email providers and Zapier, which we disconnect and, where the
+          its team set up, and its connections to Meta, Google, WhatsApp and email providers, which we disconnect and, where the
           provider allows it, revoke. You can delete your own account in Settings → Security → Delete account, and a workspace you are the
           only owner of is deleted with it. Both are confirmed with a code we email to your account&apos;s address, take effect at once and
           can&apos;t be undone. A workspace on a paid plan has to be switched to Free first, so the Shopify charge ends. Of a deleted

@@ -9,7 +9,7 @@
  */
 // Without the ".js" the rest of the package uses: the web app imports this file directly
 // (@app/shared/adsAnalytics), and its bundler doesn't map "./dates.js" to dates.ts.
-import { addDays, daysBetweenInclusive, eachDay, periodsOf, PERIOD_GRANULARITIES, type PeriodGranularity } from "./dates";
+import { addDays, daysBetweenInclusive, eachDay, periodsOf, type PeriodGranularity } from "./dates";
 import type { AdDayRow, GoogleReportMetrics } from "./ads";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -79,7 +79,6 @@ export function metricsOf(t: AdsSums): AdsMetrics {
 // Series: the figures per day, week (Monday to Sunday) or month, every period of the range present.
 // ---------------------------------------------------------------------------
 
-export const ADS_GRANULARITIES = PERIOD_GRANULARITIES;
 export type AdsGranularity = PeriodGranularity;
 
 export interface AdsPeriod extends AdsMetrics {

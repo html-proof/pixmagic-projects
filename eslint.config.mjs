@@ -70,14 +70,4 @@ export default defineConfig(
       globals: { process: "readonly", console: "readonly", URL: "readonly", Buffer: "readonly", setTimeout: "readonly", clearTimeout: "readonly", fetch: "readonly", AbortSignal: "readonly", __dirname: "readonly", require: "readonly", module: "writable" },
     },
   },
-  {
-    // bizinsights' Zapier app (integrations/zapier, docs/zapier.md): CommonJS, as Zapier's CLI runs it,
-    // tested with Node's own runner (node:test). Outside the pnpm workspace: its own npm install, and no type check here.
-    files: ["integrations/zapier/**/*.js"],
-    languageOptions: {
-      sourceType: "commonjs",
-      globals: { URLSearchParams: "readonly" },
-    },
-    rules: { "@typescript-eslint/no-require-imports": "off" },
-  },
 );

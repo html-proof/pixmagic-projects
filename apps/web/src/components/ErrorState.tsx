@@ -51,8 +51,7 @@ export function ErrorState({ kind, onRetry, busy = false, correlationId, fullPag
 }
 
 /**
- * The card every error state is drawn in (here, and the customer links' PublicLinkError): the
- * status code as its picture, or an illustration for a failure without one, a label, what happened,
+ * The card every error state is drawn in: the status code as its picture, or an illustration for a failure without one, a label, what happened,
  * what to do, and a support reference. `fullPage` sets it in the site's frame (ErrorPage).
  */
 export function ErrorPanel({ kind, code, title, body, children, reference, busy = false, fullPage = false }: {

@@ -173,7 +173,7 @@ export const ACCESS_PERMISSIONS: readonly AccessPermissionDef[] = [
     requires: ["integrations.status"],
     label: "Manage integrations",
     reveals:
-      "Connect, refresh and disconnect ad accounts and the WhatsApp number, and connect the store to Zapier (its Zaps then get what this person may see). The Shopify store itself stays with owners and admins.",
+      "Connect, refresh and disconnect ad accounts and the WhatsApp number. The Shopify store itself stays with owners and admins.",
   },
   // ---- Staff
   { key: "staff.team", module: "staff", kind: "view", label: "View team information", reveals: "Employees' names, positions, departments and status." },

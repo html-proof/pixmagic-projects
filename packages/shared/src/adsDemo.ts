@@ -350,8 +350,6 @@ export const DEMO_CAMPAIGNS: readonly DemoCampaign[] = [
   },
 ];
 
-export const demoCampaignById = (id: string): DemoCampaign | undefined => DEMO_CAMPAIGNS.find((c) => c.id === id);
-
 /** A demo campaign's or ad group's id ("demo-c2", "demo-c2-core"): what a drill-down into the demo's report names. */
 export const isDemoObjectId = (v: unknown): v is string => typeof v === "string" && /^demo-[a-z0-9-]{1,40}$/.test(v);
 

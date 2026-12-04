@@ -57,13 +57,6 @@ export function callbackErrorMessage(code: string, provider: string | null, logi
   return login && isAdProvider(provider) && WRONG_LOGIN.has(code) ? `You signed in to ${SIGNED_IN_AT[provider]} as “${login}”. ${text}` : text;
 }
 
-/** The login name in an error body's `detail`, when it carries one. */
-export function loginOf(data: Record<string, unknown> | undefined): string | null {
-  const detail = data?.detail;
-  const login = detail !== null && typeof detail === "object" ? (detail as { login?: unknown }).login : undefined;
-  return typeof login === "string" && login.trim() ? login.trim().slice(0, 120) : null;
-}
-
 /**
  * Errors that mean "that login reaches nothing yet": fixed on the platform's side or with another login,
  * then a retry. Google shows its account chooser again; Facebook shows its screen again.

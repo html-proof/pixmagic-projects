@@ -79,7 +79,6 @@ const LIVE_TONE: Record<LiveStatus, Tone> = {
   off_today: "neutral",
   on_leave: "neutral",
 };
-export const liveTone = (s: LiveStatus): Tone => LIVE_TONE[s];
 export const LiveBadge = ({ status }: { status: LiveStatus }) => <Pill tone={LIVE_TONE[status]}>{LIVE_STATUS_LABEL[status]}</Pill>;
 
 const APPROVAL_TONE: Record<ApprovalStatus, Tone> = { pending: "warn", approved: "good", rejected: "danger" };

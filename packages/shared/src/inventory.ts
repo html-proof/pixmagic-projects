@@ -90,11 +90,6 @@ export const INVENTORY_DEFAULTS = {
   coverDays: 30,
 } as const;
 
-/** The threshold that applies to a variant: its own, else its product's, else the store's. */
-export function effectiveThreshold(variant: number | null | undefined, product: number | null | undefined, store: number): number {
-  return variant ?? product ?? store;
-}
-
 /**
  * Where `available` units put an item: out at 0 or below, low from 1 to the threshold, in stock
  * above it. `tracked` false (Shopify doesn't count its stock) is "not tracked", whatever it holds.

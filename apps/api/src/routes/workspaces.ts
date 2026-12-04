@@ -463,7 +463,7 @@ export function workspaceRoutes(app: App, deps: Deps) {
       stores: await tx.store.findMany({ where: { workspaceId: ws, status: { not: "uninstalled" } }, select: { id: true, name: true, shopDomain: true } }),
     }));
     const storeById = new Map(stores.map((s) => [s.id, { id: s.id, name: s.name ?? s.shopDomain }]));
-    // Only what this person can open and fix (mayFixAlert: the same rule Zapier's "New alert" follows).
+    // Only what this person can open and fix (mayFixAlert).
     const mayFix = (area: AlertArea) => mayFixAlert(area, a.access, a.staffRole);
     const alerts: AlertView[] = [];
     for (const row of [...problems, ...notes].sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime())) {

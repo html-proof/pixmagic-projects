@@ -316,7 +316,6 @@ function profitRows(productCosts: boolean): SheetRow[] {
 
 export const SHEET_GRAINS = ["day", "week", "month"] as const;
 export type SheetGrain = (typeof SHEET_GRAINS)[number];
-export const isSheetGrain = (s: string): s is SheetGrain => (SHEET_GRAINS as readonly string[]).includes(s);
 
 /**
  * Which days the events let through: every day, the days with an event (any, of one kind, or one

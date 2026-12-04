@@ -16,7 +16,6 @@ import {
   shopifyIntegrationStatus,
   syncRunning,
   whatsappIntegrationStatus,
-  worstStatus,
   type AdState,
   type AdStateFacts,
   type PlatformInput,
@@ -121,13 +120,6 @@ describe("a platform's card", () => {
 });
 
 describe("the six statuses", () => {
-  it("puts the most pressing first, and nothing at all is disconnected", () => {
-    expect(worstStatus(["connected", "syncing", "pending", "error", "reauthorization_required"])).toBe("reauthorization_required");
-    expect(worstStatus(["connected", "syncing"])).toBe("syncing");
-    expect(worstStatus(["connected", "disconnected"])).toBe("connected");
-    expect(worstStatus([])).toBe("disconnected");
-  });
-
   it("maps every ad state onto one of them", () => {
     const expected: Record<AdState, string> = {
       checking: "pending",
