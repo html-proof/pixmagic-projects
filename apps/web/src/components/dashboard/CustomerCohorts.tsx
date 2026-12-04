@@ -264,7 +264,7 @@ export function MonthlyCohorts({ currency, live, months, onMonths }: { currency:
     <Panel
       id="d-cohorts"
       title="Monthly cohorts"
-      help="Customers grouped by the month of their first purchase ever, in the store's time zone. Month 0 is that month itself (orders after the first one), month 1 the next calendar month, and so on. Each cell is the share of the cohort who ordered in that month, or, for net sales, what a customer of the cohort has spent so far, first order included. The same whatever dates are picked above."
+      help="Customers grouped by the month of their first purchase ever. Month 0 is that month itself (orders after the first one), month 1 the next calendar month, and so on. Each cell is the share of the cohort who ordered in that month, or, for net sales, what a customer of the cohort has spent so far, first order included. The same whatever dates are picked above."
       aside={
         <div className="flex flex-wrap items-center gap-2">
           {money && <ChartChoice label="Cohort figure" value={measure} options={[["rate", "Customers back"], ["value", "Net sales per customer"]]} onChange={setMeasure} />}

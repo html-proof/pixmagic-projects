@@ -39,7 +39,7 @@ export default function PortalSchedule() {
     <>
       <header>
         <h1 className="text-xl font-semibold">Schedule</h1>
-        <p className="mt-1 text-sm text-muted">Your shifts for the next four weeks{d ? ` (times in ${d.timezone})` : ""}. Your manager plans them in bizinsights.</p>
+        <p className="mt-1 text-sm text-muted">Your shifts for the next four weeks. Your manager plans them in bizinsights.</p>
       </header>
 
       {q.error && !d ? (

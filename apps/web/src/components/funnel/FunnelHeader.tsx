@@ -122,7 +122,6 @@ export function FunnelHeader({ s }: { s: FunnelState }) {
         {lastVisit && <span>Last tracked visit {lastVisit}</span>}
         {ordersAsOf && <span>Orders updated {ordersAsOf}</span>}
         {checked && <span>Checked {checked}</span>}
-        <span>Days in the store&apos;s time zone ({store?.timezone ?? "UTC"})</span>
       </p>
     </header>
   );

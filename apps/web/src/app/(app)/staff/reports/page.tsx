@@ -227,7 +227,7 @@ export default function StaffReports() {
         sub={
           k ? (
             <>
-              {RANGE_LABEL[range.preset]} · {fmtSpan(k.range.from, k.range.to)} · times in {k.timezone} · updated{" "}
+              {RANGE_LABEL[range.preset]} · {fmtSpan(k.range.from, k.range.to)} · updated{" "}
               {new Date(k.asOf).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
               {kpis.failing && " · can't reach bizinsights, showing the last update"}
             </>

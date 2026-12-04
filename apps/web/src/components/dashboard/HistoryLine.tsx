@@ -62,7 +62,7 @@ export function HistoryLine({
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
         <CalendarRange aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.8} />
         <span>
-          Showing <span className="font-medium text-text" data-testid="shown-dates">{fmtRange(range.from, range.to)}</span>, whole days in the store&apos;s time zone ({ov.store.timezone})
+          Showing <span className="font-medium text-text" data-testid="shown-dates">{fmtRange(range.from, range.to)}</span>
           {d?.createdDay ? <> · store created {fmtDay(d.createdDay)}</> : null}
         </span>
         {loading && (

@@ -182,7 +182,7 @@ export function AboutThisData({
             </p>
           )}
           <p>
-            Money in {store.currency}. Days and times follow the store&apos;s time zone ({store.timezone}). {store.shopDomain}
+            Money in {store.currency}. {store.shopDomain}
           </p>
           <p>
             This page asks for new numbers every {everySec} seconds. While it is open, bizinsights checks Shopify for new orders and refunds about every 5

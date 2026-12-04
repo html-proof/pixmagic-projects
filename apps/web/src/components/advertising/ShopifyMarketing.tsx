@@ -198,7 +198,7 @@ function SpendTiles({ m, ov }: { m: ShopifyMarketing; ov: Overview }) {
         })}
       </div>
       <p className="mt-2 text-xs text-muted" data-testid="marketing-spend-about">
-        Days in your store&apos;s time zone ({ov.store.timezone}) · {m.currency} · {m.sync.lastSyncedAt ? `last read from Shopify ${fmtDateTime(m.sync.lastSyncedAt, ov.store.timezone)}` : "not read from Shopify yet"}. Each figure is the
+        {m.currency} · {m.sync.lastSyncedAt ? `last read from Shopify ${fmtDateTime(m.sync.lastSyncedAt, ov.store.timezone)}` : "not read from Shopify yet"}. Each figure is the
         spend the channel itself reported to Shopify: never a budget, an estimate or your sales. The latest days can reach Shopify up to 24 hours late and be revised for a few days.
         {own.length > 0 && ` ${own.join(" and ")} ${own.length > 1 ? "are" : "is"} connected directly: ${own.length > 1 ? "their cards show their" : "its card shows its"} own API's figures, never added to these.`}
       </p>

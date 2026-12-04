@@ -154,7 +154,6 @@ export function SheetControls({ s, onAddEvent, onDownload }: { s: SheetState; on
 
       <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted" data-testid="sheet-freshness">
         {ordersAsOf && <span>Orders updated {ordersAsOf}</span>}
-        <span>Days in the store&apos;s time zone ({store?.timezone ?? "UTC"})</span>
         <span>Weeks run Monday to Sunday</span>
       </p>
     </section>

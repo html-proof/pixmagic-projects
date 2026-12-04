@@ -110,7 +110,7 @@ export function PaymentsTab({ employee, config }: { employee: EmployeeRow; confi
             </tbody>
           </Table>
           <Pagination page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPage={setPage} />
-          <p className="text-xs text-muted">&ldquo;Still owed&rdquo; is what remains unpaid on that pay period now, after every payment recorded against it. Dates are in {config.settings.timezone}.</p>
+          <p className="text-xs text-muted">&ldquo;Still owed&rdquo; is what remains unpaid on that pay period now, after every payment recorded against it.</p>
         </>
       )}
     </div>

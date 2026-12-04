@@ -57,7 +57,7 @@ test("with no ad account connected, Meta's spend comes from what its app reports
   const monthSpend = 25 + (day(-3).startsWith(thisMonth) ? 40 : 0) + (day(-2).startsWith(thisMonth) ? 60 : 0);
   await expect(tiles.getByTestId("marketing-spend-month-total")).toContainText(`$${monthSpend}.00`);
   await expect(tiles.getByTestId("marketing-spend-month-google")).toContainText("Not reported by Shopify");
-  await expect(tiles.getByTestId("marketing-spend-about")).toContainText("time zone (UTC)");
+  await expect(tiles.getByTestId("marketing-spend-about")).not.toContainText("time zone");
   await expect(card.getByTestId("marketing-spend-chart")).toBeVisible();
   await expect(card.getByTestId("marketing-total-value")).toHaveText("$100.00");
   await expect(card.getByTestId("marketing-total-meta")).toHaveAttribute("data-from", "marketing");

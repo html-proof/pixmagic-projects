@@ -112,11 +112,11 @@ function TimingDetail({ ov }: { ov: Overview }) {
               Most orders come on <B>{t.busiestDay}s</B>
               {t.busiestHour !== null ? <>, especially <B>{hourRange(t.busiestHour)}</B></> : null}. The quietest day is {days[quietest!]}.
             </p>
-            {weekend !== null && <p>Weekends bring {fmtPct(weekend)} of orders. Times are in the store&apos;s time zone ({ov.store.timezone}).</p>}
+            {weekend !== null && <p>Weekends bring {fmtPct(weekend)} of orders.</p>}
           </>
         )}
       </InShort>
-      <OrderTimingCard m={t} timezone={ov.store.timezone} />
+      <OrderTimingCard m={t} />
       {total > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel id="d-timing-days" title="Orders by day" help="Every order in these dates, by the day of the week it was placed.">

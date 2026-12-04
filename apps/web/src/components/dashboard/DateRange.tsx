@@ -333,7 +333,7 @@ function datesChoice(r: DateRangeState, shown: Shown) {
     text,
     /** A preset's name is followed by its dates, "(7 Oct – 5 Nov)": a custom range or a year already says them. */
     named: year === null && r.preset !== "custom",
-    title: shown ? `${fmtSpan(shown.range.from, shown.range.to)}. Days follow the store's time zone (${shown.timezone}); weeks run Monday to Sunday.` : undefined,
+    title: shown ? fmtSpan(shown.range.from, shown.range.to) : undefined,
     select: {
       value: year !== null ? yearId(year) : r.preset,
       options: PRESETS,

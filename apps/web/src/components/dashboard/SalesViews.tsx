@@ -264,7 +264,7 @@ function BusiestTimes({ ov, onOpen }: { ov: Overview; onOpen: (t: Topic) => void
               </li>
             ))}
           </ul>
-          <p className="mt-4 mb-1.5 text-xs text-muted">By hour of the day ({ov.store.timezone})</p>
+          <p className="mt-4 mb-1.5 text-xs text-muted">By hour of the day</p>
           <div aria-hidden className="grid grid-cols-24 gap-px" style={{ gridTemplateColumns: "repeat(24, minmax(0, 1fr))" }}>
             {t.byHour.map((n, h) => (
               <span key={h} title={`${hourRange(h)}: ${plural(n, "order")}`} className="h-6 rounded-[2px] bg-accent" style={{ opacity: maxHour ? 0.08 + 0.92 * (n / maxHour) : 0.08 }} />
@@ -667,7 +667,7 @@ function OrdersTable({
     <section aria-labelledby="recent-orders-h" aria-busy={busy || undefined} className="home-card animate-rise min-w-0 overflow-hidden" data-testid="sales-recent-orders">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 pb-4 sm:px-6">
         <h2 id="recent-orders-h" className="home-h2">{title}</h2>
-        <p className="text-xs text-muted">{note ?? <>The 10 latest placed in these dates · times in {timezone}</>}</p>
+        <p className="text-xs text-muted">{note ?? <>The 10 latest placed in these dates</>}</p>
       </div>
       {controls}
       {cancelledInRange !== undefined && cancelledInRange > 0 && (
@@ -851,7 +851,7 @@ function OrdersList({ ov, currency, recent, cancelledInRange }: { ov: Overview; 
       title="Orders"
       note={
         <span data-testid="orders-count">
-          {plural(shown.total, filtered ? "matching order" : "order")} placed in these dates · times in {ov.store.timezone}
+          {plural(shown.total, filtered ? "matching order" : "order")} placed in these dates
         </span>
       }
       controls={controls}
