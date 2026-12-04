@@ -224,12 +224,39 @@ export function ConfirmDialog({
  * outside. Focus goes to its first field (or its first button) and back where it was when it
  * closes. ConfirmDialog is the yes-or-no one.
  */
-export function Dialog({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({
+  open,
+  title,
+  onClose,
+  children,
+  wide = false,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** A long form: wider on a computer, so its fields sit side by side. */
+  wide?: boolean;
+}) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  // Closing plays a short animation first, showing what was there (the parent may have cleared it).
+  const [closing, setClosing] = useState(false);
+  const last = useRef({ title, children });
+  if (open) last.current = { title, children };
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    setClosing(!open);
+  }
+  useEffect(() => {
+    if (!closing) return;
+    const t = setTimeout(() => setClosing(false), 180);
+    return () => clearTimeout(t);
+  }, [closing]);
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
@@ -244,28 +271,31 @@ export function Dialog({ open, title, onClose, children }: { open: boolean; titl
       prev?.focus();
     };
   }, [open]);
-  if (!open) return null;
+  if (!open && !closing) return null;
+  const shown = open ? { title, children } : last.current;
   return overlay(
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 sm:items-center" onClick={onClose}>
+    <div className={`fixed inset-0 z-40 flex items-end justify-center p-4 sm:items-center ${open ? "" : "pointer-events-none"}`} onClick={onClose}>
+      <div className={`absolute inset-0 bg-black/45 backdrop-blur-[2px] ${open ? "animate-backdrop" : "animate-backdrop-out"}`} aria-hidden />
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
+        aria-hidden={open ? undefined : true}
         tabIndex={-1}
-        className="card animate-sheet max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto outline-none"
+        className={`card relative max-h-[calc(100dvh-2rem)] w-full overflow-y-auto outline-none ${wide ? "max-w-3xl sm:p-7" : "max-w-lg"} ${open ? "animate-dialog" : "animate-dialog-out"}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
-          <h2 id={id} className="text-lg font-semibold">
-            {title}
+          <h2 id={id} className={wide ? "text-xl font-semibold" : "text-lg font-semibold"}>
+            {shown.title}
           </h2>
           <button type="button" onClick={onClose} aria-label="Close" className="-m-1.5 grid size-9 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-bg hover:text-text">
             <X size={18} aria-hidden />
           </button>
         </div>
-        <div ref={body} className="mt-3">
-          {children}
+        <div ref={body} className={wide ? "mt-5" : "mt-3"}>
+          {shown.children}
         </div>
       </div>
     </div>,

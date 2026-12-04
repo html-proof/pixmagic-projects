@@ -647,6 +647,31 @@ body::before {
     animation-name: sheet-in-side;
   }
 }
+/* A centred dialog: rises and grows into place, and shrinks away when it closes; its backdrop fades. */
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dialog-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(8px) scale(0.97); }
+}
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@utility animate-dialog {
+  animation: dialog-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@utility animate-dialog-out {
+  animation: dialog-out 0.18s cubic-bezier(0.4, 0, 1, 1) both;
+}
+@utility animate-backdrop {
+  animation: fade 0.25s ease-out both;
+}
+@utility animate-backdrop-out {
+  animation: fade-out 0.18s ease-in both;
+}
 /* The navigation drawer on phones: slides in from the left edge. */
 @keyframes drawer-in {
   from { opacity: 0; transform: translateX(-32px); }
