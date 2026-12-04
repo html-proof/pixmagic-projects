@@ -101,7 +101,7 @@ export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
 export const EXPENSE_SECTIONS = ["advertising", "variable", "fixed", "non_operating"] as const;
 export type ExpenseSection = (typeof EXPENSE_SECTIONS)[number];
 
-export const EXPENSE_SECTION_LABEL: Record<ExpenseSection, string> = { advertising: "Advertising", variable: "Variable costs", fixed: "Fixed costs", non_operating: "Below operating profit" };
+export const EXPENSE_SECTION_LABEL: Record<ExpenseSection, string> = { advertising: "Advertising", variable: "Variable costs", fixed: "Fixed costs", non_operating: "Others" };
 
 export const EXPENSE_CATEGORY_SECTION: Record<ExpenseCategory, ExpenseSection> = {
   rent: "fixed",
