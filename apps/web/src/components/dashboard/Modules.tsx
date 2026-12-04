@@ -172,7 +172,7 @@ export function TrafficCard({ m, currency }: { m: TrafficModule; currency: strin
   );
 }
 
-export function OrderTimingCard({ m, timezone }: { m: OrderTimingModule; timezone: string }) {
+export function OrderTimingCard({ m }: { m: OrderTimingModule }) {
   const total = m.byWeekday.reduce((a, b) => a + b, 0);
   const days = weekdayNames("long");
   const busiestDay = m.byWeekday.indexOf(Math.max(...m.byWeekday));
@@ -181,7 +181,7 @@ export function OrderTimingCard({ m, timezone }: { m: OrderTimingModule; timezon
     <Panel
       id="order_timing"
       title="When customers buy"
-      help={`Orders by day and hour, in the store's time zone (${timezone}).`}
+      help={"Orders by day and hour."}
       aside={
         total > 0 && m.busiestHour !== null ? (
           <p className="text-xs text-muted">
@@ -314,7 +314,7 @@ export function RecentOrdersCard({ items, currency, timezone, shopDomain }: { it
   const showPayment = items.some((o) => o.financialStatus !== undefined || o.cancelled !== undefined);
   const showFulfillment = items.some((o) => o.fulfillmentStatus !== undefined);
   return (
-    <Panel id="recent_orders" title="Recent orders" help={`The 10 latest orders placed in these dates. Times are in the store's time zone (${timezone}).`}>
+    <Panel id="recent_orders" title="Recent orders" help={"The 10 latest orders placed in these dates."}>
       {items.length === 0 ? (
         <Empty>No orders have been imported yet. They appear here as soon as they arrive from Shopify.</Empty>
       ) : (

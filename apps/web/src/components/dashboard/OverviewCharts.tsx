@@ -174,7 +174,6 @@ function DailyPanel({ ov, currency }: { ov: Overview; currency: string }) {
   const clipped = periods?.filter((p) => p.clipped) ?? [];
   const notes = [
     view === "custom" && custom ? `Custom sales · ${custom.name}, not Shopify's figure` : null,
-    by === "week" ? "weeks run Monday to Sunday" : null,
     clipped.length === 1 ? `${fmtSpan(clipped[0]!.from, clipped[0]!.to)} is only part of its ${per}` : clipped.length ? `${listOf(clipped.map((p) => fmtSpan(p.from, p.to)))} are only part of their ${per}s` : null,
     hasToday && complete.length ? `${fmtSpan(complete[0]!.day, complete.at(-1)!.day)} complete` : null,
     quiet.length && quiet.length <= 3 ? `${listOf(quiet.map((d) => fmtDay(d.day, { year: false })))} ${none}` : quiet.length ? `${quiet.length} days with ${none}` : null,

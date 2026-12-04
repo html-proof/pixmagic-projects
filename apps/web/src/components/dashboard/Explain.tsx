@@ -104,7 +104,6 @@ const TERMS: Record<Topic, Terms> = {
   ],
   timing: [
     ["Busiest day and hour", "When the most orders were placed in these dates."],
-    ["Time zone", "Days and hours follow your store's time zone, not the viewer's."],
     ["By day / by hour", "Every order in these dates, counted by the day of the week and the hour it was placed."],
   ],
   channels: [

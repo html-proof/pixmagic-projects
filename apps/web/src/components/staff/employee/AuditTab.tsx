@@ -167,7 +167,7 @@ export function AuditTab({ employee, config }: { employee: EmployeeRow; config: 
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted">
-        Every change to {employee.fullName}&apos;s record{can("pay:view") ? " and pay" : ""}, newest first, with who made it. Times are in {config.settings.timezone}.
+        Every change to {employee.fullName}&apos;s record{can("pay:view") ? " and pay" : ""}, newest first, with who made it.
       </p>
       {audit.data.items.length === 0 ? <p className="text-sm text-muted">Nothing recorded yet.</p> : <AuditList items={audit.data.items} tz={config.settings.timezone} />}
       {audit.data.items.length >= 200 && <p className="text-xs text-muted">Showing the latest 200 entries.</p>}

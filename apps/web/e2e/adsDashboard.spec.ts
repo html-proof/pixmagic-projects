@@ -245,7 +245,6 @@ test("trend charts group by week and month, the week presets run Monday to Sunda
   const group = page.getByRole("combobox", { name: "Ad charts group" });
   await group.selectOption("week");
   await expect(money).toContainText("Ad spend and purchase value per week");
-  await expect(money).toContainText("Weeks run Monday to Sunday");
   await expect(money.locator("[aria-label*='Ad spend and purchase value per week']")).toBeVisible();
   await expect(money.locator("[aria-label*='ROAS per week']")).toBeVisible();
   await group.selectOption("month");
@@ -266,7 +265,6 @@ test("trend charts group by week and month, the week presets run Monday to Sunda
   const salesGroup = page.getByRole("combobox", { name: "Sales chart groups" });
   await salesGroup.selectOption("week");
   await expect(sales.getByRole("heading")).toContainText("weekly");
-  await expect(sales).toContainText("weeks run Monday to Sunday");
   await salesGroup.selectOption("month");
   await expect(sales.getByRole("heading")).toContainText("monthly");
 

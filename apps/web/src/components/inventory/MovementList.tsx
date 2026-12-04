@@ -60,7 +60,6 @@ export function MovementList({ rows, compact = false, heading = "h2" }: { rows: 
           </ul>
         </section>
       ))}
-      <p className="text-xs text-muted">Times in the store&apos;s time zone ({timeZone}).</p>
     </div>
   );
 }

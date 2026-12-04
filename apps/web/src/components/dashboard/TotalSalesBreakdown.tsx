@@ -358,8 +358,8 @@ function BreakdownCard({ ov, currency, saved }: { ov: Overview; currency: string
             </p>
           )}
           <p className="text-muted">
-            Every amount is added up, to the cent, from Shopify&apos;s own sales records for {fmtRange(ov.range.from, ov.range.to)} in the store&apos;s time zone (
-            {ov.store.timezone}) and currency ({currency}), the way Shopify&apos;s sales reports add them up: refunds, returns, cancellations and order edits count on the
+            Every amount is added up, to the cent, from Shopify&apos;s own sales records for {fmtRange(ov.range.from, ov.range.to)} in {currency},
+            the way Shopify&apos;s sales reports add them up: refunds, returns, cancellations and order edits count on the
             day they were made, discounts before tax, shipping after shipping discounts and refunds, and tax once, whether it was on items, shipping, duties or fees. Test
             orders, gift card sales and tips aren&apos;t in any line, as in Shopify. Custom sales is only ever shown beside Shopify&apos;s figures, named, and never
             replaces them.
