@@ -263,7 +263,7 @@ export function KeyInsights({ a, events, onAddEvent }: { a: StatementAnswer; /**
               {i.tip && (
                 <p className="mt-1.5 flex gap-1.5 text-xs text-text" data-testid={`pl-tip-${i.key}`}>
                   <ArrowRight aria-hidden className="mt-0.5 h-3 w-3 shrink-0 text-accent" />
-                  {i.tip}
+                  <span className="min-w-0">{i.tip}</span>
                 </p>
               )}
             </div>
