@@ -29,7 +29,7 @@ test("any calendar year of the store, 12 months at a time, with where its orders
   await page.goto("/dashboard");
   const line = page.getByTestId("history-line");
   await expect(line).toContainText("Showing");
-  await expect(line).toContainText("UTC");
+  await expect(line).not.toContainText("time zone");
   await expect(page.getByTestId("history-availability")).toContainText("Shopify shares only the last 60 days of orders");
   // Nothing the merchant can turn on until Shopify approves bizinsights for it: no button.
   await expect(page.getByTestId("history-availability")).toContainText("Shopify has to approve bizinsights for full order history");
