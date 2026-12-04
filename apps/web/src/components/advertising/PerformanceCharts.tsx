@@ -67,7 +67,7 @@ export function PerformanceOverview({ a, ov }: { a: AdsModule; ov: Overview }) {
     <AdCard
       id="ads-money-chart"
       title="Performance overview"
-      sub={`${title}, ${span}, in ${a.currency}.${whose}${by === "week" ? " Weeks run Monday to Sunday." : ""}${gaps}`}
+      sub={`${title}, ${span}, in ${a.currency}.${whose}${gaps}`}
       icon={BarChart3}
       action={choices.length > 1 ? <ChartChoice<PeriodGranularity> label="Ad charts group" value={by} onChange={setBy} options={choices} /> : undefined}
     >

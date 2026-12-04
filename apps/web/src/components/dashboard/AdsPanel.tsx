@@ -320,7 +320,7 @@ function PerformanceTrend({ a, ov }: { a: AdsModule; ov: Overview }) {
     <Panel
       id="d-ads-trend"
       title="Over the days"
-      help={`${fmtSpan(ov.range.from, ov.range.to)}, by platform${by === "week" ? ", in weeks from Monday to Sunday" : by === "month" ? ", in calendar months" : ""}. ${by === "day" ? "Days" : `A ${per} with any day`} a platform has no figures for ${by === "day" ? "are" : "is"} left blank, not drawn as 0${kind === "money" || kind === "count" ? "" : `; so is a rate on a ${per} its ads didn't run`}.`}
+      help={`${fmtSpan(ov.range.from, ov.range.to)}, by platform${by === "week" ? ", per week" : by === "month" ? ", in calendar months" : ""}. ${by === "day" ? "Days" : `A ${per} with any day`} a platform has no figures for ${by === "day" ? "are" : "is"} left blank, not drawn as 0${kind === "money" || kind === "count" ? "" : `; so is a rate on a ${per} its ads didn't run`}.`}
       aside={
         <div className="flex flex-wrap gap-2">
           {choices.length > 1 && <ChartChoice<PeriodGranularity> label="Trend groups" value={by} onChange={setBy} options={choices} />}
