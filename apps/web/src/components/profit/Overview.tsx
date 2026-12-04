@@ -29,6 +29,19 @@ const dayWords = (day: string) => `${fmtWeekday(day)} ${fmtDay(day, { year: fals
 /** Why profit can't be given for the dates, in a sentence; null when it can. */
 export const whyNoProfit = (t: ProfitLoss): string | null => (t.gaps.length ? PROFIT_LOSS_GAP_WORDS[t.gaps[0]!] : null);
 
+/** An amount that is only part of its costs (some products sold have no cost per item): marked "so far", linked to the checklist. */
+function SoFar({ partial, children }: { partial?: boolean; children: ReactNode }) {
+  if (!partial) return <>{children}</>;
+  return (
+    <span className="inline-flex items-baseline gap-1.5">
+      {children}
+      <a href="#pl-checklist" className="text-[11px] font-medium text-warn hover:underline" title="Some products you sold have no cost per item in Shopify, so this is only part of it" data-testid="pl-so-far">
+        so far
+      </a>
+    </span>
+  );
+}
+
 /** The four kinds of cost the owner asked for, always; interest, tax and other only when there is some. */
 const shownGroups = (t: ProfitLoss) => costGroups(t).filter((g) => g.key !== "other" || g.amount !== 0);
 
@@ -42,7 +55,7 @@ export function ProfitCalculation({ a, className = "" }: { a: StatementAnswer; c
   const width = (n: number | null) => (scale === null || n === null ? 0 : Math.min(100, (Math.abs(n) / scale) * 100));
   const profitTone = toneOf(t.netProfit);
   const why = whyNoProfit(t);
-  const row = ({ sign, label, amount, color, strong, testid, help }: { sign?: string; label: string; amount: number | null; color: string; strong?: boolean; testid: string; help?: string }) => (
+  const row = ({ sign, label, amount, partial, color, strong, testid, help }: { sign?: string; label: string; amount: number | null; partial?: boolean; color: string; strong?: boolean; testid: string; help?: string }) => (
     <li key={testid} className={`grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 py-2 ${strong ? "border-t border-home-line pt-3" : ""}`} data-testid={testid}>
       <span aria-hidden className="text-center text-base font-semibold text-muted">
         {sign}
@@ -52,7 +65,7 @@ export function ProfitCalculation({ a, className = "" }: { a: StatementAnswer; c
         {help && <HelpTip label={label}>{help}</HelpTip>}
       </span>
       <span className={`text-right tabular-nums ${strong ? "text-base font-bold" : "font-semibold"} ${strong && profitTone ? (TONE_TEXT[profitTone] ?? "") : ""}`} data-testid={`${testid}-value`}>
-        {amount === null ? <span className="text-xs font-medium text-warn">{MISSING}</span> : money(amount)}
+        {amount === null ? <span className="text-xs font-medium text-warn">{MISSING}</span> : <SoFar partial={partial}>{money(amount)}</SoFar>}
       </span>
       <span aria-hidden className="col-start-2 col-end-4 h-2 overflow-hidden rounded-full bg-home-soft">
         <span className="block h-full rounded-full transition-[width] duration-500" style={{ width: `${width(amount)}%`, background: color }} />
@@ -64,7 +77,7 @@ export function ProfitCalculation({ a, className = "" }: { a: StatementAnswer; c
       <ol className="space-y-0.5" aria-label="Profit calculation">
         {row({ label: "Revenue", amount: t.revenue, color: "var(--good)", testid: "pl-calc-revenue", help: "Your sales after discounts and returns, plus the shipping you charged, without the tax you collected." })}
         {shownGroups(t).map((g) => (
-          row({ sign: "−", label: g.label, amount: g.amount, color: g.color, testid: `pl-calc-${g.key}`, help: g.help })
+          row({ sign: "−", label: g.label, amount: g.amount, partial: g.partial, color: g.color, testid: `pl-calc-${g.key}`, help: g.help })
         ))}
         {row({ sign: "=", label: t.netProfit !== null && t.netProfit < 0 ? "Net loss" : "Net profit", amount: t.netProfit, color: t.netProfit !== null && t.netProfit < 0 ? "var(--danger)" : "var(--good)", strong: true, testid: "pl-calc-profit" })}
       </ol>
@@ -143,7 +156,7 @@ export function ExpenseDonut({ a }: { a: StatementAnswer }) {
                   <span className="truncate">{g.label}</span>
                   <HelpTip label={g.label}>{g.help}</HelpTip>
                 </span>
-                <span className="shrink-0 font-semibold tabular-nums">{g.amount === null ? <a href="#pl-checklist" className="text-xs font-medium text-warn hover:underline">{MISSING}</a> : money(g.amount)}</span>
+                <span className="shrink-0 font-semibold tabular-nums">{g.amount === null ? <a href="#pl-checklist" className="text-xs font-medium text-warn hover:underline">{MISSING}</a> : <SoFar partial={g.partial}>{money(g.amount)}</SoFar>}</span>
                 <span className="w-12 shrink-0 text-right text-xs text-muted tabular-nums">{g.amount === null ? "" : share(g.amount)}</span>
               </li>
             ))}
@@ -197,8 +210,16 @@ function insightsOf(a: StatementAnswer, events: number | null, addEvent: ReactNo
     .filter((g): g is typeof g & { amount: number } => g.amount !== null && g.amount > 0)
     .sort((x, y) => y.amount - x.amount)[0];
   if (biggest) {
-    const ofRevenue = t.revenue && t.revenue > 0 ? ` That is ${fmtPct(biggest.amount / t.revenue)} of your revenue.` : "";
-    out.push({ key: "largest", tone: "var(--rose)", icon: <ShoppingCart className="h-4 w-4" />, title: `${biggest.label} ${biggest.key === "advertising" ? "is" : "are"} your largest expense`, sub: `${money(biggest.amount)}.${ofRevenue}`, tip: LARGEST_TIP[biggest.key] });
+    const least = biggest.partial ? "at least " : "";
+    const ofRevenue = t.revenue && t.revenue > 0 ? ` That is ${least}${fmtPct(biggest.amount / t.revenue)} of your revenue.` : "";
+    out.push({
+      key: "largest",
+      tone: "var(--rose)",
+      icon: <ShoppingCart className="h-4 w-4" />,
+      title: `${biggest.label} ${biggest.key === "advertising" ? "is" : "are"} your largest expense`,
+      sub: biggest.partial ? `${money(biggest.amount)} so far, without the products that have no cost.${ofRevenue}` : `${money(biggest.amount)}.${ofRevenue}`,
+      tip: LARGEST_TIP[biggest.key],
+    });
   } else {
     out.push({ key: "largest", tone: "var(--rose)", icon: <ShoppingCart className="h-4 w-4" />, title: "No expenses in these dates yet", tip: "Add your running costs (rent, software, shipping) under Expenses, so your profit is real." });
   }
