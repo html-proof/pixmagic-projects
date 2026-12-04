@@ -42,3 +42,22 @@ test("no product cost can be given: not known, never 0", () => {
   // Recorded costs of 0 with products missing theirs are nothing known.
   assert.deepEqual(ui.productCostsKnown(totals({ grossGaps: ["uncosted_sales"], productCosts: 0 })), { amount: null, partial: false });
 });
+
+test("revenue periods: best of all, quietest and average of the finished ones only", () => {
+  const cols = [
+    { from: "2026-12-01", to: "2026-12-01", revenue: 100 },
+    { from: "2026-12-02", to: "2026-12-02", revenue: 40 },
+    { from: "2026-12-03", to: "2026-12-03", revenue: null },
+    { from: "2026-12-04", to: "2026-12-04", revenue: 10 },
+  ];
+  const p = ui.revenuePeriods(cols, "2026-12-04");
+  assert.equal(p.best.from, "2026-12-01");
+  // Today's 10 isn't over, so it is never the quietest; the day not known is left out.
+  assert.equal(p.quietest.from, "2026-12-02");
+  assert.equal(p.average, 70);
+});
+
+test("revenue periods: one finished period has no quietest; none known gives nothing", () => {
+  assert.equal(ui.revenuePeriods([{ to: "2026-12-01", revenue: 5 }, { to: "2026-12-04", revenue: 9 }], "2026-12-04").quietest, null);
+  assert.deepEqual(ui.revenuePeriods([{ to: "2026-12-01", revenue: null }], "2026-12-04"), { best: null, quietest: null, average: null });
+});

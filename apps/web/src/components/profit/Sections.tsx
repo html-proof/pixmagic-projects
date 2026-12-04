@@ -1,17 +1,18 @@
 "use client";
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { CalendarRange, ChartColumn, ChartLine, FolderCog, Scale, Sigma, Wallet } from "lucide-react";
+import { BadgePercent, CalendarRange, ChartColumn, ChartLine, FolderCog, Scale, ShoppingBag, Sigma, Trophy, Undo2, Wallet } from "lucide-react";
 import { categoryLabel, EXPENSE_SECTION_LABEL } from "@app/shared/expenses";
 import type { ProfitLoss } from "@app/shared/profit";
 import { useAction } from "@/components/AppUi";
 import { BarRow } from "@/components/dashboard/Charts";
 import { LineChart } from "@/components/dashboard/LineChart";
 import { adsNotUsableWords } from "@/components/dashboard/profitFigures";
-import { fmtMoneyCompact, fmtTimes, weekdayNames } from "@/components/dashboard/format";
+import { fmtDay, fmtMoneyCompact, fmtTimes, fmtWeekday, plural, weekdayNames } from "@/components/dashboard/format";
 import { api, fmtMoney, fmtNum, fmtPct } from "@/lib/api";
-import { ProfitAnalysisCard, whyNoProfit } from "./Overview";
+import { InsightsCard, ProfitAnalysisCard, whyNoProfit, type Insight } from "./Overview";
 import { MiniTile, MISSING, PlCard, Steps } from "./PlKit";
-import { PLATFORM_NAME } from "./profitUi";
+import { PLATFORM_NAME, revenuePeriods } from "./profitUi";
 import { WaterfallCard } from "./Waterfall";
 import { periodLabel } from "./Statement";
 import type { StatementAnswer, StatementState } from "./useStatement";
@@ -28,57 +29,200 @@ const periodsOf = (a: StatementAnswer) => (a.grain === "day" ? undefined : a.col
 
 // ---- Revenue ---------------------------------------------------------------------------------------------
 
+/** A period's name in a sentence: "Thu 26 Nov" for a day, the column's own label for a week, month or year. */
+const periodWords = (a: StatementAnswer, c: StatementAnswer["columns"][number]) => (a.grain === "day" ? `${fmtWeekday(c.from)} ${fmtDay(c.from, { year: false })}` : periodLabel(c, a.grain));
+
+/** "1.9": a ratio to one decimal, for items an order. */
+const oneDecimal = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 1 });
+
+
+/**
+ * The Revenue tab (the owner's brief, 4 Dec 2026: understood in five seconds): how the store sold,
+ * in figures the four cards above don't already give (orders, the average order, what was given
+ * away in discounts and returns, the shipping charged); revenue over the dates with its best,
+ * average and quietest period; full price to revenue a bar a step; and what it means, with what to
+ * do about it. Every figure is the server's (docs/kpis.md "Profit and loss").
+ */
 export function RevenueTab({ a }: { a: StatementAnswer }) {
   const t = a.total;
   const money = (n: number | null | undefined) => (n === null || n === undefined ? null : fmtMoney(n, a.currency));
-  const count = (n: number | null) => (n === null ? null : fmtNum(n));
   const word = GRAIN_WORD[a.grain];
   const empty = a.columns.every((x) => x.revenue === null);
+  const p = revenuePeriods(a.columns, a.today);
+  const itemsPerOrder = t.orders && t.units !== null ? t.units / t.orders : null;
+  // What was taken off the full price: discounts, and returns when they are shown to this member.
+  const showsReturns = t.returns !== undefined;
+  const givenAway = t.discounts === null || (showsReturns && t.returns === null) ? null : Math.round((Math.abs(t.discounts) + Math.abs(t.returns ?? 0)) * 100) / 100;
+  const ofGross = (n: number | null) => (n === null || !t.grossSales || t.grossSales <= 0 ? null : Math.abs(n) / t.grossSales);
   return (
     <>
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label="Revenue figures">
-        <MiniTile label="Revenue (tax included)" value={money(t.totalSales)} help="Everything customers paid, tax and duties included: Shopify's total sales." testid="pl-rev-total" />
-        <MiniTile label="Revenue before tax" value={money(t.revenue)} help="What the business keeps from its sales before any cost: net sales plus the shipping and fees charged. Profit is worked out from this." testid="pl-rev-before-tax" />
-        <MiniTile label="Tax collected" value={money(t.taxes)} help="Sales tax and duties collected from customers. It is passed on to the government, so it is never the store's income." testid="pl-rev-tax" />
-        <MiniTile label="Orders" value={count(t.orders)} testid="pl-rev-orders" />
-        <MiniTile label="Items sold" value={count(t.units)} testid="pl-rev-units" />
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Revenue figures">
+        <MiniTile label="Orders" value={t.orders === null ? null : fmtNum(t.orders)} note={t.units === null ? undefined : `${fmtNum(t.units)} items sold.`} testid="pl-rev-orders" />
+        <MiniTile
+          label="Average order"
+          value={money(t.perOrder.revenue)}
+          help="Revenue before tax ÷ orders: what an order brings in on average."
+          note={itemsPerOrder === null ? undefined : `${oneDecimal(itemsPerOrder)} items an order.`}
+          testid="pl-rev-aov"
+        />
+        <MiniTile
+          label={showsReturns ? "Discounts & returns" : "Discounts given"}
+          value={money(givenAway)}
+          help="What came off the full price: discount codes and automatic discounts, and the sales refunded or returned."
+          note={ofGross(givenAway) === null ? undefined : `${fmtPct(ofGross(givenAway)!)} of your full-price sales.`}
+          testid="pl-rev-given"
+        />
+        <MiniTile label="Shipping & fees charged" value={money(t.shippingAndFees)} help="What customers paid you for shipping and other fees. It is part of your revenue." note="Counted in your revenue." testid="pl-rev-shipping" />
       </section>
-      <div className="grid gap-4 xl:grid-cols-3">
-        <PlCard id="pl-chart-revenue" icon={<ChartColumn className="h-5 w-5" />} tone="var(--viz-cat-1)" title="Revenue Trend" sub={`Revenue before tax, ${word} by ${word}.`} className="xl:col-span-2">
+      <div className="grid gap-4 xl:grid-cols-5">
+        <PlCard id="pl-chart-revenue" icon={<ChartColumn className="h-5 w-5" />} tone="var(--viz-cat-1)" title="Revenue Trend" sub={`Revenue before tax, ${word} by ${word}.`} className="xl:col-span-3">
           {empty ? (
-            <p className="rounded-lg border border-dashed border-border px-3 py-10 text-center text-sm text-muted">Missing data: nothing to draw until these dates&apos; sales are known.</p>
+            <p className="rounded-lg border border-dashed border-border px-3 py-10 text-center text-sm text-muted">Nothing to draw yet: these dates&apos; sales aren&apos;t imported.</p>
           ) : (
-            <LineChart
-              days={a.columns.map((x) => x.from)}
-              periods={periodsOf(a)}
-              series={[{ key: "revenue", label: "Revenue (before tax)", color: "var(--viz-cat-1)", values: a.columns.map((x) => x.revenue) }]}
-              format={(n) => fmtMoney(n, a.currency)}
-              fmtAxis={(v) => fmtMoneyCompact(v, a.currency)}
-              label="Revenue before tax"
-              today={a.today}
-              bars
-              height={260}
-            />
+            <>
+              <LineChart
+                days={a.columns.map((x) => x.from)}
+                periods={periodsOf(a)}
+                series={[{ key: "revenue", label: "Revenue (before tax)", color: "var(--viz-cat-1)", values: a.columns.map((x) => x.revenue) }]}
+                format={(n) => fmtMoney(n, a.currency)}
+                fmtAxis={(v) => fmtMoneyCompact(v, a.currency)}
+                label="Revenue before tax"
+                today={a.today}
+                bars
+                height={260}
+              />
+              {a.columns.length > 1 && (
+                <dl className="mt-4 grid grid-cols-1 gap-2 border-t border-home-line pt-4 text-sm sm:grid-cols-3" data-testid="pl-rev-periods">
+                  <PeriodFigure label={`Best ${word}`} value={p.best ? money(p.best.revenue) : null} note={p.best ? periodWords(a, p.best) : undefined} tone="text-good" testid="pl-rev-best" />
+                  <PeriodFigure label={`Average ${word}`} value={money(p.average)} note={p.average === null ? undefined : `Over the finished ${word}s.`} testid="pl-rev-average" />
+                  <PeriodFigure label={`Quietest ${word}`} value={p.quietest ? money(p.quietest.revenue) : null} note={p.quietest ? periodWords(a, p.quietest) : undefined} testid="pl-rev-quietest" />
+                </dl>
+              )}
+            </>
           )}
         </PlCard>
-        <PlCard id="pl-revenue-steps" icon={<Sigma className="h-5 w-5" />} tone="var(--good)" title="How Revenue Is Worked Out" sub="From the price of what was sold to what customers paid.">
-          <Steps
-            testid="pl-revenue-sum"
-            steps={[
-              { label: "Gross sales", value: money(t.grossSales), note: "Items at full price, before discounts" },
-              { sign: "−", label: "Discounts", value: money(t.discounts) },
-              ...(t.returns !== undefined ? [{ sign: "−" as const, label: "Returns and refunds", value: money(t.returns) }] : []),
-              { sign: "=", label: "Net sales", value: money(t.netSales), strong: true },
-              { sign: "+", label: "Shipping and fees charged", value: money(t.shippingAndFees) },
-              { sign: "=", label: "Revenue before tax", value: money(t.revenue), strong: true, note: "What profit is worked out from" },
-              { sign: "+", label: "Tax collected", value: money(t.taxes), note: "Passed on to the government" },
-              { sign: "=", label: "Revenue (tax included)", value: money(t.totalSales), strong: true },
-            ]}
-          />
-        </PlCard>
+        <RevenueFlow a={a} className="xl:col-span-2" />
       </div>
+      <InsightsCard id="pl-revenue-insights" sub="What your sales say, and what to do next." list={revenueInsights(a, p, itemsPerOrder)} wide />
     </>
   );
+}
+
+function PeriodFigure({ label, value, note, tone = "", testid }: { label: string; value: string | null; note?: string; tone?: string; testid: string }) {
+  return (
+    <div className="min-w-0 rounded-lg bg-home-soft px-3 py-2.5" data-testid={testid}>
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className={`mt-0.5 font-semibold tabular-nums ${value ? tone : ""}`}>{value ?? <span className="text-muted">—</span>}</dd>
+      {note && <dd className="truncate text-xs text-muted">{note}</dd>}
+    </div>
+  );
+}
+
+/** Full price to revenue, a bar a step, each as a share of the full-price sales; the tax customers also paid under it. */
+function RevenueFlow({ a, className = "" }: { a: StatementAnswer; className?: string }) {
+  const t = a.total;
+  const money = (n: number) => fmtMoney(n, a.currency);
+  const scale = t.grossSales !== null && t.grossSales > 0 ? Math.max(t.grossSales, t.revenue ?? 0) : null;
+  const width = (n: number | null) => (scale === null || n === null ? 0 : Math.min(100, (Math.abs(n) / scale) * 100));
+  const row = ({ sign, label, amount, color, strong, note, testid }: { sign?: string; label: string; amount: number | null; color: string; strong?: boolean; note?: string; testid: string }) => (
+    <li key={testid} className={`grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 py-2 ${strong ? "border-t border-home-line pt-3" : ""}`} data-testid={testid}>
+      <span aria-hidden className="text-center text-base font-semibold text-muted">
+        {sign}
+      </span>
+      <span className={`min-w-0 text-sm ${strong ? "font-semibold" : ""}`}>
+        <span className="block truncate">{label}</span>
+        {note && <span className="block truncate text-xs font-normal text-muted">{note}</span>}
+      </span>
+      <span className={`text-right tabular-nums ${strong ? "text-base font-bold" : "font-semibold"}`} data-testid={`${testid}-value`}>
+        {amount === null ? <span className="text-xs font-medium text-warn">{MISSING}</span> : money(Math.abs(amount))}
+      </span>
+      <span aria-hidden className="col-start-2 col-end-4 h-2 overflow-hidden rounded-full bg-home-soft">
+        <span className="block h-full rounded-full transition-[width] duration-500" style={{ width: `${width(amount)}%`, background: color }} />
+      </span>
+    </li>
+  );
+  return (
+    <PlCard id="pl-revenue-steps" icon={<Sigma className="h-5 w-5" />} tone="var(--good)" title="From Full Price to Revenue" sub="What you sold at full price, and what you kept of it." className={className}>
+      <ol aria-label="How revenue is worked out" data-testid="pl-revenue-sum">
+        {row({ label: "Gross sales", note: "Items at full price", amount: t.grossSales, color: "var(--viz-cat-1)", testid: "pl-rev-gross" })}
+        {row({ sign: "−", label: "Discounts", amount: t.discounts, color: "var(--rose)", testid: "pl-rev-discounts" })}
+        {t.returns !== undefined && row({ sign: "−", label: "Returns and refunds", amount: t.returns, color: "var(--warn)", testid: "pl-rev-returns" })}
+        {row({ sign: "+", label: "Shipping and fees charged", amount: t.shippingAndFees, color: "var(--viz-cat-1)", testid: "pl-rev-shipping-row" })}
+        {row({ sign: "=", label: "Revenue", note: "Before tax: what profit is worked out from", amount: t.revenue, color: "var(--good)", strong: true, testid: "pl-rev-revenue" })}
+      </ol>
+      {t.taxes !== null && t.totalSales !== null && (
+        <p className="mt-3 rounded-lg bg-home-soft p-3 text-xs text-muted" data-testid="pl-rev-tax-note">
+          Customers also paid <b className="font-medium text-text tabular-nums">{money(t.taxes)}</b> of tax, passed on to the government: <b className="font-medium text-text tabular-nums">{money(t.totalSales)}</b> in all.
+        </p>
+      )}
+    </PlCard>
+  );
+}
+
+/** What the dates' sales say, a sentence a figure on the tab backs, and what to do where there is something worth doing. */
+function revenueInsights(a: StatementAnswer, p: ReturnType<typeof revenuePeriods<StatementAnswer["columns"][number]>>, itemsPerOrder: number | null): Insight[] {
+  const t = a.total;
+  const money = (n: number) => fmtMoney(n, a.currency);
+  const word = GRAIN_WORD[a.grain];
+  const gross = t.grossSales !== null && t.grossSales > 0 ? t.grossSales : null;
+  const out: Insight[] = [];
+
+  if (gross !== null && t.discounts !== null) {
+    const share = Math.abs(t.discounts) / gross;
+    out.push(
+      share === 0
+        ? { key: "discounts", tone: "var(--rose)", icon: <BadgePercent className="h-4 w-4" />, title: "No discounts given in these dates" }
+        : {
+            key: "discounts",
+            tone: "var(--rose)",
+            icon: <BadgePercent className="h-4 w-4" />,
+            title: `You gave ${fmtPct(share)} of your full-price sales in discounts`,
+            sub: `${money(Math.abs(t.discounts))} off ${money(gross)}.`,
+            tip:
+              share >= 0.1 ? (
+                <>
+                  That is a lot to give away. See which codes are used most on the{" "}
+                  <Link href="/dashboard?view=discounts" className="font-medium text-accent hover:underline">
+                    Discounts page
+                  </Link>
+                  , and end the ones that don&apos;t bring new customers.
+                </>
+              ) : undefined,
+          },
+    );
+  }
+
+  if (gross !== null && t.returns !== undefined && t.returns !== null && t.returns !== 0) {
+    const share = Math.abs(t.returns) / gross;
+    out.push({
+      key: "returns",
+      tone: "var(--warn)",
+      icon: <Undo2 className="h-4 w-4" />,
+      title: `${fmtPct(share)} of your sales came back as returns and refunds`,
+      sub: `${money(Math.abs(t.returns))} in these dates.`,
+      tip: share >= 0.05 ? "Check which products come back most: a clearer description, better photos or a size guide often cuts returns." : undefined,
+    });
+  }
+
+  if (t.perOrder.revenue !== null)
+    out.push({
+      key: "aov",
+      tone: "var(--info)",
+      icon: <ShoppingBag className="h-4 w-4" />,
+      title: `Your average order is ${money(t.perOrder.revenue)}`,
+      sub: itemsPerOrder === null ? undefined : `${oneDecimal(itemsPerOrder)} items an order, over ${plural(t.orders ?? 0, "order")}.`,
+      tip: "A free-shipping minimum or a bundle a little above this nudges customers to add one more item.",
+    });
+
+  if (p.best && a.columns.length > 1)
+    out.push({
+      key: "best",
+      tone: "var(--good)",
+      icon: <Trophy className="h-4 w-4" />,
+      title: `Your best ${word} was ${periodWords(a, p.best)}`,
+      sub: `${money(p.best.revenue)} of revenue${p.average !== null ? `, against ${money(p.average)} on an average ${word}` : ""}. Mark what happened then as a business event, to do it again.`,
+    });
+  return out;
 }
 
 // ---- Expenses --------------------------------------------------------------------------------------------

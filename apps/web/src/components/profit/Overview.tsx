@@ -171,7 +171,7 @@ export function ExpenseDonut({ a }: { a: StatementAnswer }) {
 
 // ---- What the figures say --------------------------------------------------------------------------------
 
-interface Insight {
+export interface Insight {
   key: string;
   tone: string;
   icon: ReactNode;
@@ -262,10 +262,14 @@ export function KeyInsights({ a, events, onAddEvent }: { a: StatementAnswer; /**
       Add one
     </button>
   );
-  const list = insightsOf(a, events, add);
+  return <InsightsCard id="pl-insights" sub="Your figures in plain words, and what to do next." list={insightsOf(a, events, add)} />;
+}
+
+/** "What This Means": a sentence a figure on the page backs, each with what to do where there is something to do. */
+export function InsightsCard({ id, sub, list, wide = false, className = "" }: { id: string; sub: string; list: Insight[]; /** Full width: two columns on a wide screen. */ wide?: boolean; className?: string }) {
   return (
-    <PlCard id="pl-insights" icon={<Lightbulb className="h-5 w-5" />} tone="var(--violet)" title="What This Means" sub="Your figures in plain words, and what to do next.">
-      <ul className="space-y-2.5">
+    <PlCard id={id} icon={<Lightbulb className="h-5 w-5" />} tone="var(--violet)" title="What This Means" sub={sub} className={className}>
+      <ul className={wide ? "grid gap-2.5 lg:grid-cols-2" : "space-y-2.5"}>
         {list.map((i) => (
           <li key={i.key} className="flex items-start gap-3 rounded-lg border border-home-line p-3" data-testid={`pl-insight-${i.key}`}>
             <IconTile tone={i.tone} size="sm">
