@@ -94,10 +94,6 @@ async function check(page: Page, path: string, heading: RegExp) {
     if (m.type() === "error" && !RECORDER_REFUSED.test(m.text())) errors.push(`${page.url()}: ${m.text()} (${m.location().url})`);
   });
   page.on("pageerror", (e) => errors.push(`${page.url()}: uncaught ${e.message}`));
-  // The tests' PostHog token is made up: PostHog's own servers answer it 404, an error the app didn't cause.
-  await page.route(/^https:\/\/[^/]*\.posthog\.com\//, (route) =>
-    route.fulfill({ status: route.request().method() === "OPTIONS" ? 204 : 200, headers: { "access-control-allow-origin": "*" }, contentType: route.request().url().endsWith(".js") ? "text/javascript" : "application/json", body: "{}" }),
-  );
   await page.addInitScript(() => {
     const w = window as unknown as { cspViolations: string[] };
     w.cspViolations = [];
