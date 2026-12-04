@@ -4,10 +4,10 @@ import { E2E_ENV } from "../playwright.config";
 import { createWorkspace, insertStore, signUp, uniqueEmail } from "./helpers";
 
 /**
- * Profit & Loss (/profit): its four figures and its Overview (what stands out, the statement against
- * the dates compared with); then the owner adds an expense, sees it in the expenses table and in the
- * statement's own row (the Detailed Table), copies it, removes both at once, adds a recurring cost
- * and a category of the store's own, and the statement follows each change.
+ * Profit & Loss (/profit): its four figures, the setup checklist and the Overview (the calculation a
+ * step a line, what it means, the latest expenses), and the detailed report as a page of its own; then
+ * the owner adds an expense, sees it in the expenses table and on the Overview, copies it, removes
+ * both at once, adds a recurring cost and a category of the store's own, and the figures follow.
  */
 
 const db = new pg.Pool({ connectionString: E2E_ENV.OWNER_DATABASE_URL });
@@ -29,28 +29,32 @@ test("the owner manages the store's expenses on Profit & Loss, and the statement
     [ws, storeId, today()],
   );
 
-  const tab = (id: "overview" | "revenue" | "expenses" | "analysis" | "table") => page.getByTestId(`pl-tab-${id}`).click();
-  /** The statement's own row for a category, in the Detailed Table. */
-  const packaging = page.getByTestId("pl-row-cat-packaging");
+  const tab = (id: "overview" | "revenue" | "expenses" | "analysis") => page.getByTestId(`pl-tab-${id}`).click();
+  /** The other variable costs on the Overview's step-by-step calculation. */
+  const variable = page.getByTestId("pl-calc-variable-value");
 
   await page.goto("/profit?preset=today");
   await expect(page.getByRole("heading", { name: "Profit & Loss", exact: true })).toBeVisible();
-  await expect(page.getByTestId("pl-card-total-sales-value")).toHaveText("$550.00");
+  // Revenue is before tax; what customers paid, tax included, is the line under it.
   await expect(page.getByTestId("pl-card-revenue-value")).toHaveText("$500.00");
-  // No costs list marked complete yet: profit isn't held back for it, and the page asks the owner to check the list.
+  await expect(page.getByTestId("pl-card-total-sales-value")).toHaveText("$550.00");
+  // What is missing is one checklist: here no running costs added and the list not confirmed.
+  await expect(page.getByTestId("pl-checklist")).toBeVisible();
+  await expect(page.getByTestId("pl-step-costs")).toHaveAttribute("data-done", "false");
   await expect(page.getByTestId("pl-complete")).toBeVisible();
   await expect(page.getByText("isn't marked complete")).toHaveCount(0);
-  // The Overview: what stands out, and the statement against the dates compared with.
+  // The Overview: the calculation a step a line, what it means, and no statement repeating the cards.
   await expect(page.getByTestId("pl-tab-overview")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("pl-calc-revenue-value")).toHaveText("$500.00");
   await expect(page.getByTestId("pl-insight-ads")).toContainText("No advertising spend in this period.");
-  await expect(page.getByTestId("pl-sum-total_sales").getByTestId("pl-sum-now")).toHaveText("$550.00");
-  await expect(page.getByTestId("pl-sum-taxes").getByTestId("pl-sum-now")).toHaveText("$50.00");
-  await expect(page.getByTestId("pl-sum-orders").getByTestId("pl-sum-now")).toHaveText("2");
-  // "View Details" opens the Detailed Table: the statement period by period, then the day-by-day sheet.
-  await page.getByTestId("pl-view-details").click();
-  await expect(page).toHaveURL(/tab=table/);
+  await expect(page.getByTestId("pl-summary")).toHaveCount(0);
+  // The detailed report is a page of its own: the statement period by period, then the day-by-day sheet.
+  await page.getByTestId("pl-open-report").click();
+  await expect(page).toHaveURL(/\/profit\/report\?.*preset=today/);
   await expect(page.getByTestId("pl-row-revenue").getByTestId("pl-total-cell")).toHaveText("$500.00");
   await expect(page.getByTestId("sheet-row-orders").getByTestId("sheet-total-cell")).toHaveText("2");
+  await page.getByTestId("pl-back").click();
+  await expect(page).toHaveURL(/\/profit\?/);
 
   await tab("expenses");
   await expect(page.getByTestId("pl-expenses-empty")).toBeVisible();
@@ -68,25 +72,27 @@ test("the owner manages the store's expenses on Profit & Loss, and the statement
   await expect(form).toBeHidden();
   const tape = page.getByTestId("pl-expense-row").filter({ hasText: "Packing tape" });
   await expect(tape).toContainText("$25.00");
-  await tab("table");
-  await expect(packaging.getByTestId("pl-total-cell")).toHaveText("$25.00");
-  await tab("expenses");
+  await tab("overview");
+  await expect(variable).toHaveText("$25.00");
+  await expect(page.getByTestId("pl-recent-row")).toHaveCount(1);
+  await expect(page.getByTestId("pl-step-costs")).toHaveAttribute("data-done", "true");
+  await page.getByTestId("pl-expenses-view-all").click();
+  await expect(page.getByTestId("pl-tab-expenses")).toHaveAttribute("aria-selected", "true");
 
   // Copied: a second one, then both removed at once.
   await tape.getByTestId("pl-expense-duplicate").click();
   await expect(form.getByLabel("Expense name")).toHaveValue("Packing tape (copy)");
   await form.getByTestId("pl-expense-save").click();
   await expect(form).toBeHidden();
-  await tab("table");
-  await expect(packaging.getByTestId("pl-total-cell")).toHaveText("$50.00");
+  await tab("overview");
+  await expect(variable).toHaveText("$50.00");
   await tab("expenses");
   await page.getByRole("checkbox", { name: "Select every expense shown" }).check();
   await page.getByTestId("pl-expenses-bulk-delete").click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
   await expect(page.getByTestId("pl-expenses-empty")).toBeVisible();
-  await tab("table");
-  await expect(page.getByTestId("pl-statement")).toBeVisible();
-  await expect(packaging).toHaveCount(0);
+  await tab("overview");
+  await expect(variable).toHaveText("$0.00");
   await tab("expenses");
 
   // A category of the store's own, and a monthly cost in it: it shows among the recurring expenses.
@@ -107,6 +113,8 @@ test("the owner manages the store's expenses on Profit & Loss, and the statement
   const storage = page.getByTestId("pl-recurring-row").filter({ hasText: "Storage unit" });
   await expect(storage).toContainText("$300.00 every month");
   await expect(storage).toContainText("Active");
-  await tab("table");
+  // The detailed report's statement has the new category's own row; an old Detailed Table link lands there too.
+  await page.goto("/profit?preset=today&tab=table");
+  await expect(page).toHaveURL(/\/profit\/report\?/);
   await expect(page.locator('[data-testid^="pl-row-cat-custom:"]')).toHaveCount(1);
 });

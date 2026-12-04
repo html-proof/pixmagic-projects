@@ -45,6 +45,15 @@ export function costGroups(t: ProfitLoss): CostGroup[] {
   ];
 }
 
+/** How healthy a profit margin is, in a word: 20% and over healthy, 10% ok, above 0 thin, below 0 a loss. */
+export type MarginHealth = "healthy" | "ok" | "thin" | "loss";
+export function marginHealth(margin: number | null): MarginHealth | null {
+  if (margin === null || !Number.isFinite(margin)) return null;
+  if (margin < 0) return "loss";
+  if (margin < 0.1) return "thin";
+  return margin < 0.2 ? "ok" : "healthy";
+}
+
 /** The best and the worst day of the dates by profit, and the average a day; null where a day's profit isn't known. */
 export function profitDays(daily: ReadonlyArray<{ day: string; netProfit: number | null }>, total: number | null) {
   const known = daily.filter((d): d is { day: string; netProfit: number } => d.netProfit !== null);

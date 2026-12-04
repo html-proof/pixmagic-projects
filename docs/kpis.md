@@ -956,32 +956,41 @@ coarser when the dates need more). Every figure is `profitAndLoss`'s
 (`packages/shared/src/profit.ts`), worked out on the server; the page formats it. The answer is the
 dates' own statement: nothing of the period before them is read or sent.
 
-**Layout (the owner's design, 2026-11-13).** One page for the profit and loss and the Profit sheet.
-The header has the dates, Daily / Weekly / Monthly / Yearly (`?grain=`: the charts' periods, the
-statement's columns and the sheet's) and Export (the statement as CSV). Under it four figures, each
-with what it means behind its "i": Revenue (Tax Incl.),
-Total Expenses, Profit (After Tax) (revenue before tax − total expenses: the tax collected is taken
-out first) and Profit Margin. Then five sections (`?tab=`), with
-the quick actions Add Expense and Add Business Event beside them:
+**Layout (the owner's brief, 2026-12-04: "understand how much money they made, how much they spent,
+and whether the business is healthy within 5 seconds").** The header has the dates, Daily / Weekly /
+Monthly / Yearly (`?grain=`: the charts' periods, the statement's columns and the sheet's), Export
+(the statement as CSV) and Detailed report. Under it four figures, the page's one source for each:
+Revenue (revenue before tax, with what customers paid and the tax under it), Expenses, Net Profit
+(revenue − expenses) and Profit Margin with a word for its health (20% and over Healthy, 10% OK,
+above 0 Thin, below 0 Loss). A figure that can't be given says what is missing and links to the
+checklist. Then four sections (`?tab=`), with the quick actions Add Expense and Add Business Event:
 
 | Section | What it shows |
 | --- | --- |
-| Overview (default) | Revenue and expenses as columns with profit as a line, per period; Key Insights; Expense Breakdown (a ring); Profit Analysis; the statement for the dates as a whole (two columns: Metric, This Period), with Download CSV and View Details |
+| Overview (default) | The setup checklist (below); How Your Profit Is Worked Out (revenue, − product costs, − other variable costs, − fixed costs, − advertising, − interest, tax and other when there is some, = net profit, each with a bar as a share of revenue); Revenue & Profit (revenue as columns, net profit as a line, per period); Where Your Money Went (a ring); What This Means; Recent Expenses (the latest five of the owner's own, View all → Expenses) |
 | Revenue (`revenue`) | Revenue with and without tax, tax collected, orders, items sold; revenue per period; the sum from gross sales to revenue with tax, a step a line |
-| Expenses (`expenses`) | Total, advertising, variable and fixed costs; Expense Breakdown (the ring); every cost biggest first, with what the connected ad accounts add; the expenses table; the recurring expenses; how fixed costs are spread (every day, or the days the store is open) |
-| Profit Analysis (`analysis`) | Profit Analysis; the sum from revenue before tax to profit, a step a line; profit day by day; margin, MER, ROAS, VCR and FCR each with a line of plain words; the cash-flow note |
-| Detailed Table (`table`) | The statement, a column per period (the table below); then the day-by-day sheet with the business events ("Profit sheet" above) |
+| Expenses (`expenses`) | The setup checklist; advertising, variable and fixed costs; every cost biggest first, with what the connected ad accounts add; the expenses table; the recurring expenses; how fixed costs are spread (every day, or the days the store is open) |
+| Profit & Loss (`analysis`, the Profit Analysis tab's id kept for old links) | Your Days (average, best and weakest day); every step from revenue before tax to operating and net profit; profit day by day; MER, ROAS, VCR and FCR for advanced users; the link to the detailed report; the cash-flow note |
 
-- **Key Insights** are sentences a figure on the page backs, never a guess: the profit or the loss
-  made, or that the store broke even (or why it can't be given); the largest of the five cost
-  groups and its share of total expenses; the advertising spend and its share of revenue (or "No advertising spend in this
-  period."); the best day by profit; how many business events fall in the dates (or a prompt to add one).
-- **Expense Breakdown** groups every cost five ways that add up to total expenses: product costs,
-  other variable costs (your variable categories), fixed costs, advertising, and interest, tax and
-  other (below operating profit). A group that isn't known says "Missing data"; the ring's centre is
-  then "Costs known", not the total.
-- **Profit Analysis**: the average profit a day (total ÷ days), the highest and the lowest day with
-  their dates, and the total; "Missing data" while any day's profit isn't known.
+The **detailed report** is a page of its own, `/profit/report`, with the same dates and grain: the
+statement a column per period (the table below), then the day-by-day sheet with the business events
+("Profit sheet" above). `/sheet` and an old `/profit?tab=table` link land there.
+
+- **The setup checklist** replaces a "Missing data" on every card and the "Is your expenses list
+  complete?" banner: one step each, from the statement's gaps and setup, saying what is missing, why
+  it matters and the one action that fixes it: sales before the imported orders (pick later dates);
+  product costs (allow them under Stores, or add "Cost per item" in Shopify, linked); ad spend
+  (connect ads, optional when ads are paid elsewhere; reconnect when a day's spend is missing); the
+  owner's running costs (Add expense); confirming the costs list complete (a date and Confirm). It
+  shows "n of m done" with a bar and is gone once every step is done.
+- **What This Means** are sentences a figure on the page backs, never a guess, each with what to do
+  where there is something worth doing: the profit or loss and its margin (a loss or a thin margin
+  says to start with the largest expense); the largest cost group and its share of revenue, with a
+  tip for that kind of cost; the advertising spend and its return (a warning above 30% of sales);
+  the best day by profit; how many business events fall in the dates (or a prompt to add one).
+- **Where Your Money Went** lists product costs, other variable costs, fixed costs and advertising
+  always, and interest, tax and other when there is some. A group that isn't known says "Missing
+  data" (linked to the checklist); the ring's centre is then "Known so far", not the total.
 - A member with "View sales and revenue" but not the breakdown gets the day-by-day sheet alone, with
   a line saying what to ask for.
 - Not in the design and so not built: recording revenue by hand ("Add Revenue"). Revenue is only
