@@ -227,7 +227,6 @@ function Header({ s, onDownload }: { s: StatementState; onDownload: (() => void)
           </span>
           <div className="min-w-0">
             <h1 className="page-title">Profit &amp; Loss</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted">Understand your revenue, expenses and actual profit, all in one place.</p>
             {shown && (
               <p className="mt-1 hidden text-sm print:block">
                 {store?.name ?? store?.shopDomain} · {fmtRange(shown.range.from, shown.range.to)}
@@ -267,12 +266,7 @@ function Header({ s, onDownload }: { s: StatementState; onDownload: (() => void)
       <div className="flex flex-wrap gap-2 empty:hidden" data-print-hide>
         {dates.preset === "custom" && <CustomDates r={dates} />}
       </div>
-      {data && (
-        <p className="text-xs text-muted">
-          Days in the store&apos;s time zone ({data.timezone}), in {data.currency}; weeks run Monday to Sunday.
-          {data.grain !== s.picked && s.picked ? " Too many columns for those dates: shown a period coarser." : ""}
-        </p>
-      )}
+      {data && s.picked && data.grain !== s.picked && <p className="text-xs text-muted">Too many columns for those dates: shown a period coarser.</p>}
     </header>
   );
 }
