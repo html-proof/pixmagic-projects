@@ -118,7 +118,7 @@ function EmployeeDetail() {
           {tab === "attendance" && <AttendanceTab employee={employee} config={cfg} />}
           {tab === "timesheets" && <TimesheetsTab employee={employee} config={cfg} />}
           {tab === "payroll" && <PayrollTab employee={employee} config={cfg} />}
-          {tab === "payments" && <PaymentsTab employee={employee} config={cfg} />}
+          {tab === "payments" && <PaymentsTab employee={employee} />}
           {tab === "schedule" && <ScheduleTab employee={employee} config={cfg} />}
           {tab === "audit" && <AuditTab key={version} employee={employee} config={cfg} />}
         </div>

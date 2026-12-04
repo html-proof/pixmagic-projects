@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { CalendarPlus, Download, RefreshCw, Sheet, X } from "lucide-react";
 import { BUSINESS_EVENT_KINDS, BUSINESS_EVENT_KIND_LABEL } from "@app/shared/businessEvents";
 import { WEEKDAY_SETS, type EventFilter } from "@app/shared/sheet";
-import { useApp } from "@/components/AppContext";
 import { fmtRelative, fmtSpan, weekdayNames } from "@/components/dashboard/format";
 import type { SheetState } from "./useSheet";
 
@@ -20,7 +19,6 @@ function weekdayChoice(days: readonly number[]): "all" | "weekdays" | "weekends"
  * events on them). Its dates and its columns (days, weeks or months) are the page's own, at the top.
  */
 export function SheetControls({ s, onAddEvent, onDownload }: { s: SheetState; onAddEvent: () => void; onDownload: (() => void) | null }) {
-  const { store } = useApp();
   const [now, setNow] = useState(() => Date.now());
   const [picking, setPicking] = useState(false);
   useEffect(() => {

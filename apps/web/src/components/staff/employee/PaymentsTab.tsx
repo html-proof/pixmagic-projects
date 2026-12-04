@@ -6,7 +6,7 @@ import { LoadError } from "@/components/LoadError";
 import { useAction } from "@/components/AppUi";
 import { Figure, Pagination, PaymentBadge, Table, Td, Th } from "@/components/staff/ui";
 import { useApi } from "@/lib/api";
-import { exportFile, fmtDay, fmtMoney, fmtSpan, useStaff, type EmployeeRow, type StaffConfig } from "@/lib/staff";
+import { exportFile, fmtDay, fmtMoney, fmtSpan, useStaff, type EmployeeRow } from "@/lib/staff";
 
 const enc = encodeURIComponent;
 
@@ -33,7 +33,7 @@ interface PaymentList {
 
 const PAYMENTS_PAGE = 100;
 
-export function PaymentsTab({ employee, config }: { employee: EmployeeRow; config: StaffConfig }) {
+export function PaymentsTab({ employee }: { employee: EmployeeRow }) {
   const { base, can } = useStaff();
   const { busy, run } = useAction();
   const [page, setPage] = useState(1);
