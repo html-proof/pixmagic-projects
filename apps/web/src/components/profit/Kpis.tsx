@@ -88,7 +88,24 @@ export function KpiCards({ a }: { a: StatementAnswer }) {
         help="What is left for you: revenue less expenses."
         value={t.netProfit === null ? <NeedsAttention what="Can't work out yet" /> : money(t.netProfit)}
         valueTone={profitTone ? TONE_TEXT[profitTone] : undefined}
-        note={t.netProfit === null ? "The checklist below says what is missing." : t.netProfit < 0 ? "You spent more than you made." : t.netProfit === 0 ? "You broke even." : "What you kept after every cost."}
+        note={
+          t.netProfit === null ? (
+            t.afterKnownCosts !== null ? (
+              // The server's "left after the costs known so far": the most the profit can be, never called profit.
+              <span data-testid="pl-card-profit-known">
+                <span className="font-medium text-text tabular-nums">{money(t.afterKnownCosts)}</span> left after the costs known so far.
+              </span>
+            ) : (
+              "The checklist below says what is missing."
+            )
+          ) : t.netProfit < 0 ? (
+            "You spent more than you made."
+          ) : t.netProfit === 0 ? (
+            "You broke even."
+          ) : (
+            "What you kept after every cost."
+          )
+        }
         testid="pl-card-profit"
       />
       <Kpi

@@ -22,9 +22,22 @@ export interface CostGroup {
   label: string;
   /** null when the figure isn't known (the statement's gaps say why). */
   amount: number | null;
+  /** The amount is only part of the group's costs (products sold with no cost per item): shown as "so far", never as the whole. */
+  partial?: boolean;
   color: string;
   /** What the group holds, in plain words. */
   help: string;
+}
+
+/**
+ * The product costs as far as they are known: the whole when every product sold has its cost, the
+ * recorded part when only some lack one (`uncosted_sales`, the same part the Expenses card and
+ * "left after the costs known so far" count), and null when none can be given.
+ */
+export function productCostsKnown(t: ProfitLoss): { amount: number | null; partial: boolean } {
+  if (!t.grossGaps.length) return { amount: t.productCosts, partial: false };
+  if (t.productCosts !== null && t.productCosts > 0 && t.grossGaps.every((g) => g === "uncosted_sales")) return { amount: t.productCosts, partial: true };
+  return { amount: null, partial: false };
 }
 
 /**
@@ -33,8 +46,9 @@ export interface CostGroup {
  * advertising, and what sits below operating profit.
  */
 export function costGroups(t: ProfitLoss): CostGroup[] {
+  const products = productCostsKnown(t);
   return [
-    { key: "products", label: "Product costs", amount: t.grossGaps.length ? null : t.productCosts, color: "var(--violet)", help: "What the items you sold cost you: each item at its cost per item in Shopify." },
+    { key: "products", label: "Product costs", amount: products.amount, partial: products.partial, color: "var(--violet)", help: "What the items you sold cost you: each item at its cost per item in Shopify." },
     { key: "variable", label: "Other variable costs", amount: t.yours.bySection.variable, color: "var(--viz-day-strong)", help: "Your costs that rise and fall with sales: shipping, packaging, payment fees and the like." },
     { key: "fixed", label: "Fixed costs", amount: t.fixedCosts, color: "var(--rose)", help: "Costs you pay whatever you sell (rent, salaries, software), each day carrying its share." },
     { key: "advertising", label: "Advertising", amount: t.advertising, color: "var(--viz-day)", help: "Your connected ad accounts' spend, plus the advertising you added yourself." },
