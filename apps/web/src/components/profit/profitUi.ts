@@ -68,6 +68,16 @@ export function marginHealth(margin: number | null): MarginHealth | null {
   return margin < 0.2 ? "ok" : "healthy";
 }
 
+/**
+ * The costs known so far: what the backend's afterKnownCosts leaves out of revenue, so a group only partly known
+ * (some products without a cost, ad spend in another currency) still counts the part that is known. Null when the
+ * whole is known (use totalExpenses) or nothing can be said.
+ */
+export function knownCostsOf(t: { revenue: number | null; afterKnownCosts: number | null; totalExpenses: number | null }): number | null {
+  if (t.totalExpenses !== null || t.afterKnownCosts === null || t.revenue === null) return null;
+  return Math.max(0, Math.round((t.revenue - t.afterKnownCosts) * 100) / 100);
+}
+
 /** The best and the worst day of the dates by profit, and the average a day; null where a day's profit isn't known. */
 export function profitDays(daily: ReadonlyArray<{ day: string; netProfit: number | null }>, total: number | null) {
   const known = daily.filter((d): d is { day: string; netProfit: number } => d.netProfit !== null);

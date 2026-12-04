@@ -9,7 +9,7 @@ import { fmtDay, fmtMoneyCompact, fmtWeekday, plural } from "@/components/dashbo
 import { HelpTip } from "@/components/PageKit";
 import { fmtMoney, fmtPct } from "@/lib/api";
 import { IconTile, MISSING, PlCard } from "./PlKit";
-import { costGroups, marginHealth, profitDays, toneOf, TONE_TEXT } from "./profitUi";
+import { costGroups, knownCostsOf, marginHealth, profitDays, toneOf, TONE_TEXT } from "./profitUi";
 import { periodLabel } from "./Statement";
 import type { StatementAnswer } from "./useStatement";
 
@@ -136,7 +136,9 @@ export function ExpenseDonut({ a }: { a: StatementAnswer }) {
   const t = a.total;
   const money = (n: number) => fmtMoney(n, a.currency);
   const groups = shownGroups(t);
-  const known = groups.reduce((n, g) => n + Math.round((g.amount ?? 0) * 100), 0) / 100;
+  // The costs known so far, as on the Expenses card: a group only partly known counts its known part
+  // (product costs show it "so far"; ad spend in another currency shows as missing).
+  const known = knownCostsOf(t) ?? groups.reduce((n, g) => n + Math.round((g.amount ?? 0) * 100), 0) / 100;
   const total = t.totalExpenses;
   const whole = total ?? known;
   const share = (n: number) => (whole > 0 ? fmtPct(n / whole) : "—");
@@ -206,20 +208,31 @@ function insightsOf(a: StatementAnswer, events: number | null, addEvent: ReactNo
     });
   }
 
+  const known = knownCostsOf(t);
   const biggest = costGroups(t)
     .filter((g): g is typeof g & { amount: number } => g.amount !== null && g.amount > 0)
     .sort((x, y) => y.amount - x.amount)[0];
-  if (biggest) {
-    const least = biggest.partial ? "at least " : "";
-    const ofRevenue = t.revenue && t.revenue > 0 ? ` That is ${least}${fmtPct(biggest.amount / t.revenue)} of your revenue.` : "";
+  if (t.totalExpenses === null) {
+    // Some costs are missing: naming a largest one, or saying there are none, could be wrong.
     out.push({
       key: "largest",
-      tone: "var(--rose)",
+      tone: "var(--warn)",
       icon: <ShoppingCart className="h-4 w-4" />,
-      title: `${biggest.label} ${biggest.key === "advertising" ? "is" : "are"} your largest expense`,
-      sub: biggest.partial ? `${money(biggest.amount)} so far, without the products that have no cost.${ofRevenue}` : `${money(biggest.amount)}.${ofRevenue}`,
-      tip: LARGEST_TIP[biggest.key],
+      title: "Some of your costs are still missing",
+      sub: known !== null ? `${money(known)} of costs known so far. ${whyNoProfit(t) ?? ""}`.trim() : (whyNoProfit(t) ?? undefined),
+      tip: (
+        <>
+          Finish the steps in{" "}
+          <a href="#pl-checklist" className="font-medium text-accent hover:underline">
+            Finish Setting Up Your Profit
+          </a>{" "}
+          to see where your money goes.
+        </>
+      ),
     });
+  } else if (biggest) {
+    const ofRevenue = t.revenue && t.revenue > 0 ? ` That is ${fmtPct(biggest.amount / t.revenue)} of your revenue.` : "";
+    out.push({ key: "largest", tone: "var(--rose)", icon: <ShoppingCart className="h-4 w-4" />, title: `${biggest.label} ${biggest.key === "advertising" ? "is" : "are"} your largest expense`, sub: `${money(biggest.amount)}.${ofRevenue}`, tip: LARGEST_TIP[biggest.key] });
   } else {
     out.push({ key: "largest", tone: "var(--rose)", icon: <ShoppingCart className="h-4 w-4" />, title: "No expenses in these dates yet", tip: "Add your running costs (rent, software, shipping) under Expenses, so your profit is real." });
   }

@@ -4,7 +4,7 @@ import { Coins, Percent, ShoppingCart, Wallet } from "lucide-react";
 import { HelpTip } from "@/components/PageKit";
 import { fmtMoney, fmtPct } from "@/lib/api";
 import { IconTile } from "./PlKit";
-import { marginHealth, toneOf, TONE_TEXT } from "./profitUi";
+import { knownCostsOf, marginHealth, toneOf, TONE_TEXT } from "./profitUi";
 import type { StatementAnswer } from "./useStatement";
 
 // ---------------------------------------------------------------------------
@@ -78,7 +78,7 @@ export function KpiCards({ a }: { a: StatementAnswer }) {
         label="Expenses"
         help="Everything you spent in these dates, each counted once: what your products cost you, advertising, your other costs and your fixed costs' share."
         value={t.totalExpenses === null ? <NeedsAttention what="A cost is missing" /> : money(t.totalExpenses)}
-        note={t.totalExpenses === null && t.afterKnownCosts !== null && t.revenue !== null ? `${money(Math.max(0, Math.round((t.revenue - t.afterKnownCosts) * 100) / 100))} of costs known so far.` : "Product costs, advertising and your own costs."}
+        note={knownCostsOf(t) !== null ? `${money(knownCostsOf(t)!)} of costs known so far.` : "Product costs, advertising and your own costs."}
         testid="pl-card-expenses"
       />
       <Kpi
