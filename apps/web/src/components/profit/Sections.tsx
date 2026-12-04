@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CalendarRange, ChartColumn, ChartLine, FolderCog, Scale, Sigma, Wallet } from "lucide-react";
 import { categoryLabel, EXPENSE_SECTION_LABEL } from "@app/shared/expenses";
 import type { ProfitLoss } from "@app/shared/profit";
@@ -9,7 +9,7 @@ import { LineChart } from "@/components/dashboard/LineChart";
 import { adsNotUsableWords } from "@/components/dashboard/profitFigures";
 import { fmtMoneyCompact, fmtTimes, weekdayNames } from "@/components/dashboard/format";
 import { api, fmtMoney, fmtNum, fmtPct } from "@/lib/api";
-import { ExpenseDonut, ProfitAnalysisCard, whyNoProfit } from "./Overview";
+import { ProfitAnalysisCard, whyNoProfit } from "./Overview";
 import { MiniTile, MISSING, PlCard, Steps } from "./PlKit";
 import { PLATFORM_NAME } from "./profitUi";
 import { WaterfallCard } from "./Waterfall";
@@ -116,14 +116,12 @@ export function ExpensesSummary({ a, s, onCategories }: { a: StatementAnswer; s:
     .map(([p]) => PLATFORM_NAME[p] ?? p);
   return (
     <>
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Expense figures">
-        <MiniTile label="Total expenses" value={orNull(t.totalExpenses)} help="Advertising + variable costs + fixed costs (+ interest, tax and the like): each counted once." testid="pl-card-total-expenses" />
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Expense figures">
         <MiniTile label="Advertising" value={orNull(t.advertising)} help="Your connected ad accounts' spend, plus the advertising you added yourself." testid="pl-card-advertising" />
         <MiniTile label="Variable costs" value={orNull(t.variableExAds)} help="Costs that rise and fall with sales: what the items sold cost you, shipping, packaging, payment fees." testid="pl-card-variable" />
         <MiniTile label="Fixed costs" value={money(t.fixedCosts)} help="Costs you pay whatever you sell (rent, salaries, software). A monthly cost is spread over its month's days, so these dates carry only their share." testid="pl-card-fixed" />
       </section>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ExpenseDonut a={a} />
+      <div>
         <PlCard
           id="pl-cost-ranking-card"
           icon={<Wallet className="h-5 w-5" />}
@@ -230,7 +228,7 @@ export function OperatingDays({ a, s }: { a: StatementAnswer; s: StatementState 
 
 // ---- Profit analysis -------------------------------------------------------------------------------------
 
-export function AnalysisTab({ a }: { a: StatementAnswer }) {
+export function AnalysisTab({ a, report }: { a: StatementAnswer; /** The link to the detailed report. */ report: ReactNode }) {
   const t = a.total;
   const money = (n: number | null) => (n === null ? null : fmtMoney(n, a.currency));
   const pct = (n: number | null) => (n === null ? null : fmtPct(n));
@@ -240,7 +238,7 @@ export function AnalysisTab({ a }: { a: StatementAnswer }) {
     <>
       <div className="grid gap-4 lg:grid-cols-2">
         <ProfitAnalysisCard a={a} />
-        <PlCard id="pl-profit-steps" icon={<Scale className="h-5 w-5" />} tone="var(--good)" title="How Profit Is Worked Out" sub="Revenue before tax, less every cost.">
+        <PlCard id="pl-profit-steps" icon={<Scale className="h-5 w-5" />} tone="var(--good)" title="Profit & Loss, Step by Step" sub="Revenue less each kind of cost, with the profit at each step.">
           <Steps
             testid="pl-profit-sum"
             steps={[
@@ -298,16 +296,16 @@ export function AnalysisTab({ a }: { a: StatementAnswer }) {
       </PlCard>
       <section aria-labelledby="pl-ratios-h">
         <h2 id="pl-ratios-h" className="home-h2 mb-3">
-          Ratios, in Plain Words
+          For Advanced Users: Ratios
         </h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          <MiniTile label="Profit margin" value={pct(t.netMargin)} signed={t.netMargin} note="Of every 100 of revenue before tax, this much is profit." testid="pl-ratio-margin" />
-          <MiniTile label="MER" value={pct(t.mer)} note="Marketing expense ratio: advertising as a share of revenue (tax included). Lower is better." testid="pl-card-mer" />
+            <MiniTile label="MER" value={pct(t.mer)} note="Marketing expense ratio: advertising as a share of revenue (tax included). Lower is better." testid="pl-card-mer" />
           <MiniTile label="Sitewide ROAS" value={t.roas === null ? null : fmtTimes(t.roas)} note="Revenue (tax included) for every 1 spent on advertising. Higher is better." testid="pl-card-roas" />
           <MiniTile label="VCR" value={pct(t.vcr)} note="Variable cost ratio: variable costs as a share of revenue before tax." testid="pl-card-vcr" />
           <MiniTile label="FCR" value={pct(t.fcr)} note="Fixed cost ratio: fixed costs as a share of revenue before tax." testid="pl-card-fcr" />
         </div>
       </section>
+      {report}
       <p className="px-1 text-xs text-muted" data-testid="pl-cash-flow">
         <b className="font-medium text-text">Cash flow: Not connected.</b> Cash flow is the money in and out of your bank account (payouts, bills paid, stock bought), which bizinsights doesn&apos;t read. It isn&apos;t the profit above.
       </p>

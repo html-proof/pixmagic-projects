@@ -60,11 +60,10 @@ test("lays the store out day by day, and marks, filters and compares business ev
   const storeId = await insertStore(db, ws, `sheet-${Date.now()}.myshopify.com`, ["read_orders", "read_products", "read_customers", "write_pixels", "read_customer_events"]);
   await seed(ws, storeId);
 
-  // The old address opens Profit & Loss on its Detailed Table, with the dates it carried.
+  // The old address opens Profit & Loss's detailed report, with the dates it carried.
   await page.goto(`/sheet?preset=custom&from=${day(-6)}&to=${day(-1)}`);
-  await expect(page).toHaveURL(/\/profit\?.*tab=table/);
-  await expect(page.getByRole("heading", { name: "Profit & Loss", exact: true })).toBeVisible();
-  await expect(page.getByTestId("pl-tab-table")).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\/profit\/report\?.*preset=custom/);
+  await expect(page.getByRole("heading", { name: "Profit & Loss: Detailed Report", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Day-by-Day Sheet" })).toBeVisible();
   const cols = page.getByTestId("sheet-col");
   // Six days: a column each (days are the columns for dates this short), the six added up first.
@@ -84,15 +83,17 @@ test("lays the store out day by day, and marks, filters and compares business ev
   await expect(page.getByTestId("sheet-no-events")).toBeVisible();
 
   // Profit and loss: revenue on the sheet's own rows. No costs list marked complete yet: that never
-  // holds profit back on its own, it is only asked about (above Profit Analysis, not the table).
+  // holds profit back on its own, it is only asked about (the overview's checklist, not the report).
   await expect(totalOf(page, "revenue")).toHaveText("$2,100.00");
   await expect(page.getByText("isn't marked complete")).toHaveCount(0);
-  // Profit Analysis asks about the list, and says cash flow isn't read.
-  await page.getByTestId("pl-tab-analysis").click();
+  await expect(page.getByTestId("pl-complete")).toHaveCount(0);
+  // The overview's checklist asks about the list; its Profit & Loss tab says cash flow isn't read.
+  await page.getByTestId("pl-back").click();
   await expect(page.getByTestId("pl-complete")).toBeVisible();
-  await expect(page.getByText("isn't marked complete")).toHaveCount(0);
+  await page.getByTestId("pl-tab-analysis").click();
   await expect(page.getByTestId("pl-cash-flow")).toContainText("Not connected");
-  await page.getByTestId("pl-tab-table").click();
+  await page.getByTestId("pl-view-details").click();
+  await expect(page).toHaveURL(/\/profit\/report\?.*preset=custom/);
 
   // A sale over the last two days, marked with the pencil on the first of them.
   await page.locator(`[data-testid="sheet-col"][data-key="${day(-2)}"]`).getByTestId("sheet-add-event").click();
