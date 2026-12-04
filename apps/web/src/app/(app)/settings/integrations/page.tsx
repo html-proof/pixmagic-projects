@@ -12,8 +12,6 @@ import { AD_PLATFORMS } from "@/components/integrations/adPlatforms";
 import { GoogleAdsDemoDialog } from "@/components/integrations/GoogleAdsDemoDialog";
 import { ConnectButton, IntegrationRow, ManageLink, OneClickSetup, RowPill } from "@/components/integrations/IntegrationRow";
 import { useAdConnections } from "@/components/integrations/useAdConnections";
-import { ZapierCard } from "@/components/integrations/ZapierCard";
-import { ZAPIER_CARD } from "@/lib/features";
 import { waHref, WA_PAGE, WhatsappIcon } from "@/components/whatsapp/WaUi";
 import type { WaOverview } from "@/components/whatsapp/types";
 import { stateInfo, type AdProvider, type StateTone } from "@/lib/adConnections";
@@ -22,11 +20,11 @@ import { friendlyError, useApi } from "@/lib/api";
 // ---------------------------------------------------------------------------
 // Settings → Integrations, as the owner's approved Stitch design draws its Connections screen
 // (prototype v2, screen 30): the "One Click Setup" line, then one card per connection, two to a row,
-// in the design's order (Shopify, Meta Ads, Google Ads, AdSense, WhatsApp, Zapier). Each
+// in the design's order (Shopify, Meta Ads, Google Ads, AdSense, WhatsApp). Each
 // says where it stands (its own state, and the same on the one scale of six every page shares,
 // @app/shared/integrations), what it does and brings, and has one button that opens the platform's
-// own sign-in (Manage once connected): components/integrations/IntegrationRow.tsx, AdRow.tsx,
-// ZapierCard.tsx. Nothing here asks for an app id, a key or a token: bizinsights'
+// own sign-in (Manage once connected): components/integrations/IntegrationRow.tsx, AdRow.tsx.
+// Nothing here asks for an app id, a key or a token: bizinsights'
 // own Shopify, Google and Meta apps do that part. Accounts are managed in depth on Settings → Shopify,
 // Settings → Advertising and WhatsApp Automation (/dashboard/whatsapp-automation); signing in with
 // Google is on Settings → Security.
@@ -236,7 +234,6 @@ export default function IntegrationsPage() {
           </IntegrationRow>
         )}
 
-        {ZAPIER_CARD && offers("zapier") && allowed("integrations.status") && <ZapierCard workspaceId={workspace.id} store={store} manage={manage} full={manageStores} />}
       </div>
 
       <p className="text-center text-xs text-muted">Manage opens the page where that connection is looked after in full.</p>

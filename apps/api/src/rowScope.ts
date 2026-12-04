@@ -26,9 +26,8 @@ const PATHS: Array<[RegExp, PathScope]> = [
   // Providers and the links customers follow: the workspace comes from what they carry.
   [/^\/(webhooks|pixel)(\/|$)/, { reason: "webhooks" }],
   [/^\/(meta\/data-deletion|staff\/exports)\//, { reason: "webhooks" }],
-  // Returns from signing in to a provider, and Zapier's API (by its token).
+  // Returns from signing in to a provider.
   [/^\/ads\/[^/]+\/(callback|oauth-callback)$/, { reason: "integrations_oauth" }],
-  [/^\/(oauth|zapier)\//, { reason: "integrations_oauth" }],
   // A connect link's page (routes/adLinks.ts): the store comes from the link.
   [/^\/ads\/links\//, { reason: "integrations_oauth" }],
 ];

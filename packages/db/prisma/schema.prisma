@@ -2735,11 +2735,9 @@ model DataRequest {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Zapier (docs/zapier.md): the "bizinsights" app on Zapier's Developer Platform. bizinsights is the
-// OAuth provider: a member who may manage integrations allows Zapier to reach one store, and Zapier
-// subscribes REST hooks for its triggers. No Prisma relation to users, workspaces or stores: like
-// ad_connections, the rows are removed by the code that removes those (member removal, account
-// deletion, store purge). Added by migration 20261028120000_zapier_integration.
+// Zapier: REMOVED from the app on 2026-12-04. Nothing reads or writes these tables any more; they
+// are dropped by a later migration once the release that removed the code is the one running.
+// Added by migration 20261028120000_zapier_integration.
 // ---------------------------------------------------------------------------------------------------
 
 /// One "Connect bizinsights" in a merchant's Zapier account: Zapier may reach this store, for as long as

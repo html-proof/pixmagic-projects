@@ -134,7 +134,7 @@ export function DeleteWorkspaceCard() {
                     : "Its settings and records (it has no store)."}
                 </li>
                 <li>Everything set up here: costs, business events, alerts, WhatsApp automations and messaging, staff records.</li>
-                <li>Its connections: Meta, Google, WhatsApp, email accounts, Zapier and API keys stop working.</li>
+                <li>Its connections: Meta, Google, WhatsApp, email accounts and API keys stop working.</li>
                 <li>{plan.members > 1 ? `Access for ${plan.members} people, you included.` : "Your access to it."}</li>
               </ul>
               {plan.stores.length > 0 && <p>bizinsights stays installed in Shopify until you remove it there (Shopify admin → Settings → Apps).</p>}

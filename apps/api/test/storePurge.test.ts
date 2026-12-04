@@ -64,7 +64,7 @@ describe("a store's data when its row stays", () => {
         { workspaceId: old, storeId: store.id, severity: "critical", code: "sync_orders_failed", message: "m" },
         { workspaceId: old, storeId: store.id, severity: "warning", code: "privacy_request", message: "m" },
         // The old workspace's own, about no store.
-        { workspaceId: old, storeId: null, severity: "warning", code: "zapier_delivery_failed", message: "m" },
+        { workspaceId: old, storeId: null, severity: "warning", code: "staff_open_shifts", message: "m" },
       ],
     });
 
@@ -85,7 +85,7 @@ describe("a store's data when its row stays", () => {
     const alerts = await systemDb.alert.findMany({ orderBy: { code: "asc" }, select: { workspaceId: true, storeId: true, code: true } });
     expect(alerts).toEqual([
       { workspaceId: ws, storeId: store.id, code: "privacy_request" },
-      { workspaceId: old, storeId: null, code: "zapier_delivery_failed" },
+      { workspaceId: old, storeId: null, code: "staff_open_shifts" },
     ]);
   });
 });

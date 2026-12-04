@@ -5,7 +5,6 @@ import { logger } from "./logger.js";
 import { purgeStoreData } from "./persist.js";
 import type { FetchLike } from "./shopify.js";
 import { dropStoreInstance } from "./whatsapp/connection.js";
-import { revokeZapierGrants } from "./zapier/oauth.js";
 
 /**
  * Deleting a workspace, by one of its owners (DELETE /workspaces/:ws), or with the account of its
@@ -15,7 +14,7 @@ import { revokeZapierGrants } from "./zapier/oauth.js";
  *
  * In order, each step safe to run again, so a deletion that stopped half way is finished by running
  * it again (the owner asking again, or the runbook):
- *  1. Access ends: the workspace's API keys are revoked, its Zapier connections too, and its
+ *  1. Access ends: the workspace's API keys are revoked, and its
  *     stores are disconnected (Shopify tokens deleted, so no import or sweep reads them
  *     any more).
  *  2. Each store is erased as shop/redact erases one (apps/worker webhooks.ts eraseStore): its
@@ -123,7 +122,6 @@ export async function deleteWorkspace(
 
     // 1. Access ends before anything is erased.
     await systemDb.apiKey.updateMany({ where: { workspaceId, revokedAt: null }, data: { revokedAt: now } });
-    await revokeZapierGrants({ workspaceId }, "workspace_deleted");
     await systemDb.store.updateMany({ where: { workspaceId, status: { not: "uninstalled" } }, data: { status: "uninstalled", uninstalledAt: now } });
     await systemDb.store.updateMany({ where: { workspaceId }, data: { accessTokenEnc: null, refreshTokenEnc: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null, grantedScopes: [] } });
 

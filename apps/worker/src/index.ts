@@ -49,12 +49,9 @@ import {
   seedSalesRereads,
   sweepAdConnectionAlerts,
   checkWaitingAdLogins,
-  runZapierJob,
-  sweepZapierDeliveries,
   UnrecoverableError,
   type WorkerDeps,
 } from "./handlers.js";
-import type { ZapierJob } from "@app/core/zapier";
 import { runShopifyReports } from "./shopifyReports.js";
 import { runShopifyMarketing, scheduleShopifyMarketing } from "./shopifyMarketing.js";
 
@@ -150,8 +147,8 @@ async function consumeInScope(queue: QueueName, msg: QueueMessage, deps: Consume
   try {
     // Ad account syncs ride the sync queue too (see adsQueue), told apart by their kind.
     const kind = (job as { kind?: string }).kind;
-    // A job of the SMS or email module (removed 2026-11-13) that was still on its queue: nothing sends it any more.
-    if ((queue === "sync" && kind === "sms") || (queue === "email" && kind !== "team_invitation")) logger.info({ queue, kind, messageId: msg.id }, "a removed module's job was dropped");
+    // A job of the SMS or email module (removed 2026-11-13) or of Zapier (removed 2026-12-04) that was still on its queue: nothing sends it any more.
+    if ((queue === "sync" && (kind === "sms" || kind === "zapier")) || (queue === "email" && kind !== "team_invitation")) logger.info({ queue, kind, messageId: msg.id }, "a removed module's job was dropped");
     else if (queue === "sync" && kind === "ads") await runAdsSync(job as AdsSyncData, deps);
     // The check against Shopify rides the sync queue too; its run's row is its record.
     else if (queue === "sync" && kind === "verify") await runVerify(job as VerifyJob, deps);
@@ -159,8 +156,6 @@ async function consumeInScope(queue: QueueName, msg: QueueMessage, deps: Consume
     else if (queue === "sync" && kind === "shopify_reports") await runShopifyReports(job as ShopifyReportsJob, deps);
     // What the store's marketing apps report to Shopify rides the sync queue too; its sync row carries its state.
     else if (queue === "sync" && kind === "shopify_marketing") await runShopifyMarketing(job as ShopifyMarketingJob, deps);
-    // Zapier deliveries (docs/zapier.md) ride the sync queue too; the delivery rows carry their own retries.
-    else if (queue === "sync" && kind === "zapier") await runZapierJob(job as ZapierJob, deps);
     else if (queue === "sync") await runSync(job as SyncJobData, deps);
     else if (queue === "webhooks") await processWebhook(job as WebhookJobData, deps);
     else if (queue === "email") await runEmailJob(job as EmailJob, deps);
@@ -297,10 +292,6 @@ async function onFailure(queue: QueueName, body: unknown, err: Error, final: boo
     // The store's sync row already says the read failed (and how many times in a row); the schedule reads again.
     return;
   }
-  if (queue === "sync" && kind === "zapier") {
-    // The delivery row is the record: one cut short is tried again by the cron sweep (stuck "delivering").
-    return;
-  }
   if (queue === "sync" && (body as { kind?: string })?.kind === "ads") {
     // An ad account, not the store's import: never touches the store's status or raises a store
     // alert. The account's own state is marked from what the last attempt met, as a code and the
@@ -358,7 +349,6 @@ async function onFailure(queue: QueueName, body: unknown, err: Error, final: boo
       },
       deps.mailer,
       deps.fetchImpl,
-      deps.queues,
     );
   } else if (queue === "webhooks") {
     const data = body as WebhookJobData;
@@ -370,7 +360,6 @@ async function onFailure(queue: QueueName, body: unknown, err: Error, final: boo
         { workspaceId: ev.workspaceId, storeId: ev.storeId, severity: "warning", code: "webhook_failed", message: `Processing ${ev.topic} failed: ${err.message}` },
         deps.mailer,
         deps.fetchImpl,
-        deps.queues,
       );
     }
     if (data.payloadKey) await deps.payloads.delete(data.payloadKey).catch(() => {});
@@ -548,12 +537,7 @@ async function runSweeps(cron: string, deps: WorkerDeps) {
       logger.error({ err }, "recurring cost payments sweep failed; the next tick tries again");
       return null;
     });
-    // Zapier last: the alerts the sweeps above raised (with no queue at hand) go out in this same tick.
-    const zapier = await sweepZapierDeliveries(deps).catch((err: unknown) => {
-      logger.error({ err }, "zapier sweep failed; the next tick tries again");
-      return null;
-    });
-    return { refreshed, staleJobsFailed, reconciled, salesRereads, adsSynced, adAlerts, adLogins, whatsapp, staffOpenShifts, pixelDedupePruned, signInsPruned, teamPruned, checksPruned, shopifyMarketing, shopifyReportsPruned, inventory, inventoryPruned, adSyncRunsPruned, expensePayments, zapier };
+    return { refreshed, staleJobsFailed, reconciled, salesRereads, adsSynced, adAlerts, adLogins, whatsapp, staffOpenShifts, pixelDedupePruned, signInsPruned, teamPruned, checksPruned, shopifyMarketing, shopifyReportsPruned, inventory, inventoryPruned, adSyncRunsPruned, expensePayments };
   }
   logger.warn({ cron }, "unknown cron trigger");
   return {};

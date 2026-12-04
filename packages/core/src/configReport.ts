@@ -11,7 +11,6 @@ import { adsConfigured, adsRestricted } from "./adConnections/config.js";
 import { appSecretVar } from "./apps.js";
 import { env } from "./env.js";
 import { logger } from "./logger.js";
-import { zapierConfig } from "./zapier/config.js";
 
 /** A provider's public id (one of the app's settings) and its secret (Secrets Manager). */
 export interface ProviderCredentials {
@@ -48,8 +47,6 @@ export interface ConfigReport {
   email: { resend: boolean };
   /** Sign-in: "Continue with Google" (the app's own client), passwordless emailed codes, and the emailed code after the password. */
   auth: { google: boolean; emailOtp: boolean; loginCode: boolean; loginCodeExempt: number };
-  /** Zapier (docs/zapier.md): its OAuth client fully set up (id, secret, redirect URI), and whether Connect has an invite link to open. */
-  zapier: { configured: boolean; inviteUrl: boolean };
   credentials: ProviderCredentials[];
   /** The providers in `credentials` whose public id is set and whose secret is missing. */
   halfConfigured: string[];
@@ -126,8 +123,6 @@ export function providerCredentials(vars: Vars = process.env): ProviderCredentia
       'Google Ads and AdSense say "Coming soon" and their connections stop syncing',
     ),
     whatsapp,
-    // bizinsights' own OAuth client for its Zapier app (docs/zapier.md): the id is public, the secret is the one entered in Zapier too.
-    pair("Zapier", "ZAPIER_CLIENT_ID", "ZAPIER_CLIENT_SECRET", "Zapier can't connect to bizinsights (its endpoints answer not_configured) and Settings says Zapier isn't set up yet"),
   ];
 }
 
@@ -179,7 +174,6 @@ export function configReport(): ConfigReport {
       // How many addresses skip that code (never which).
       loginCodeExempt: e.AUTH_LOGIN_CODE_EXEMPT.split(",").filter((a) => a.trim()).length,
     },
-    zapier: { configured: zapierConfig().configured, inviteUrl: zapierConfig().settings.ZAPIER_INVITE_URL },
     credentials,
     halfConfigured: credentials.filter(isHalf).map((c) => c.provider),
   };

@@ -615,7 +615,7 @@ search ads among them): such an ad is named by its type and id ("Responsive sear
 
 **Keywords and search terms** (`level=keyword`, for the account, `campaign=` or `adGroup=`; `level=search_term`, for the
 account or `campaign=`, never an ad group: 400 otherwise, `googleParentFits`). Read only when someone presses the tab,
-never by a sync, the worker, an export or Zapier, and nothing is stored.
+never by a sync, the worker or an export, and nothing is stored.
 
 | Level | GAQL | One row is | Fields |
 | --- | --- | --- | --- |

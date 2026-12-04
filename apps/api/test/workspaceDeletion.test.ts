@@ -82,7 +82,7 @@ async function rowsOf(ws: string, storeIds: string[]): Promise<Record<string, nu
 /**
  * A business with something in every corner deleting it must reach: two stores (one connected,
  * one disconnected), a member and an invitation, synced data, what the merchant entered, a Meta ad
- * account, a WhatsApp number at Evolution API, a Google email account, Zapier, API keys, alerts,
+ * account, a WhatsApp number at Evolution API, a Google email account, API keys, alerts,
  * an import job, Shopify's deliveries, a department, notification settings and audit records.
  */
 async function business(tag: string) {
@@ -138,10 +138,7 @@ async function business(tag: string) {
   await systemDb.breakSession.create({ data: { workspaceId: ws, sessionId: shift.id, employeeId: employee.id, startAt: new Date("2026-10-02T12:00:00Z"), kind: "meal", paid: false } });
   await systemDb.attendanceSession.update({ where: { id: shift.id }, data: { lockedAt: new Date() } });
   await systemDb.payrollPeriod.update({ where: { id: period.id }, data: { lockedAt: new Date() } });
-  // Zapier, and the workspace's own API key.
-  const grant = await systemDb.zapierGrant.create({ data: { workspaceId: ws, storeId: store.id, userId: o.user.id, clientId: "zapier" } });
-  await systemDb.zapierToken.create({ data: { workspaceId: ws, grantId: grant.id, kind: "access", tokenHash: sha256Hex(`zat-${tag}`), expiresAt: new Date(Date.now() + 3_600_000) } });
-  await systemDb.zapierHook.create({ data: { workspaceId: ws, storeId: store.id, grantId: grant.id, event: "new_alert", targetUrl: `https://hooks.zapier.com/${tag}` } });
+  // The workspace's own API key.
   const apiKey = `sk_live_${tag}_0123456789abcdef`;
   await systemDb.apiKey.create({ data: { workspaceId: ws, name: "BI", prefix: apiKey.slice(0, 14), keyHash: sha256Hex(apiKey), createdById: o.user.id } });
 
@@ -154,7 +151,7 @@ describe("deleting a workspace", () => {
     const b = await business("other");
     const before = await rowsOf(a.ws, a.storeIds);
     // The seed reaches the corners this test is about.
-    for (const t of ["stores", "orders", "products", "store_expenses", "expense_entries", "expense_categories", "business_events", "ad_connections", "wapp_connections", "zapier_grants", "zapier_tokens", "zapier_hooks", "api_keys", "memberships", "invitations", "notification_preferences", "sync_jobs", "webhook_events", "alerts", "subscriptions", "departments", "employees", "payroll_periods", "payroll_items", "attendance_sessions", "break_sessions", "audit_logs"]) {
+    for (const t of ["stores", "orders", "products", "store_expenses", "expense_entries", "expense_categories", "business_events", "ad_connections", "wapp_connections", "api_keys", "memberships", "invitations", "notification_preferences", "sync_jobs", "webhook_events", "alerts", "subscriptions", "departments", "employees", "payroll_periods", "payroll_items", "attendance_sessions", "break_sessions", "audit_logs"]) {
       expect(before[t], t).toBeGreaterThan(0);
     }
     const otherBefore = await rowsOf(b.ws, b.storeIds);

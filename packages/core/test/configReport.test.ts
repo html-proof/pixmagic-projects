@@ -32,10 +32,6 @@ const KEYS = [
   "GOOGLE_SIGNIN_CLIENT_ID",
   "GOOGLE_SIGNIN_CLIENT_SECRET",
   "AUTH_EMAIL_OTP",
-  "ZAPIER_CLIENT_ID",
-  "ZAPIER_CLIENT_SECRET",
-  "ZAPIER_REDIRECT_URI",
-  "ZAPIER_INVITE_URL",
 ];
 const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
 
@@ -85,16 +81,13 @@ const EVERYTHING = {
   RESEND_API_KEY: "re_secret_resend_7878",
   GOOGLE_SIGNIN_CLIENT_ID: "public-google-signin-1313.apps.googleusercontent.com",
   GOOGLE_SIGNIN_CLIENT_SECRET: "secret-google-signin-2424",
-  ZAPIER_CLIENT_ID: "public-zapier-client-6767",
-  ZAPIER_CLIENT_SECRET: "secret-zapier-client-8989",
-  ZAPIER_REDIRECT_URI: "https://zapier.com/dashboard/auth/oauth/return/App4242CLIAPI/",
 };
 
 const half = (vars: Record<string, string>) => halfConfigured(vars).map((c) => c.provider);
 
 describe("which provider has its public id but not its secret", () => {
   it("names each provider whose id is set and whose secret is missing, and no other", () => {
-    const vars = { META_APP_ID: "971575545351940", GOOGLE_ADS_CLIENT_ID: "x.apps.googleusercontent.com", GOOGLE_ADS_CLIENT_SECRET: "GOCSPX-y", ZAPIER_CLIENT_SECRET: "a secret without its id" };
+    const vars = { META_APP_ID: "971575545351940", GOOGLE_ADS_CLIENT_ID: "x.apps.googleusercontent.com", GOOGLE_ADS_CLIENT_SECRET: "GOCSPX-y" };
     expect(half(vars)).toEqual(["Meta Ads"]);
     const meta = providerCredentials(vars).find((c) => c.provider === "Meta Ads")!;
     expect(meta).toEqual({
@@ -105,8 +98,6 @@ describe("which provider has its public id but not its secret", () => {
       secretSet: false,
       effect: 'Meta Ads says "Coming soon" and its connections stop syncing',
     });
-    // A secret without its id is not half of anything: the provider just isn't used.
-    expect(providerCredentials(vars).find((c) => c.provider === "Zapier")).toMatchObject({ idSet: false, secretSet: true });
   });
 
   it("finds nothing when every id has its secret, or nothing is set at all", () => {
@@ -124,7 +115,6 @@ describe("which provider has its public id but not its secret", () => {
       "GOOGLE_ADS_CLIENT_ID/GOOGLE_ADS_CLIENT_SECRET",
       // No WHATSAPP_APP_ID: WhatsApp runs on the Meta Ads app, with its secret.
       "WHATSAPP_CONFIG_ID/META_APP_SECRET",
-      "ZAPIER_CLIENT_ID/ZAPIER_CLIENT_SECRET",
     ]);
   });
 
@@ -181,7 +171,6 @@ describe("the configuration report", () => {
     expect(r.whatsapp).toEqual({ evolution: true, evolutionNeeds: [], embeddedSignup: true, embeddedSignupNeeds: [], webhookVerifyToken: true });
     expect(r.email).toEqual({ resend: true });
     expect(r.auth).toEqual({ google: true, emailOtp: false, loginCode: false, loginCodeExempt: 0 });
-    expect(r.zapier).toEqual({ configured: true, inviteUrl: false });
     expect(r.halfConfigured).toEqual([]);
   });
 

@@ -9,7 +9,6 @@ import {
   type FetchLike,
   type WorkspaceDeletionSummary,
 } from "@app/core";
-import { revokeZapierGrants } from "@app/core/zapier";
 import { crossTenant, systemDb } from "@app/db";
 import type { CognitoAuth } from "./authContract.js";
 import { recordAuthEvent } from "./identity.js";
@@ -22,7 +21,7 @@ import { recordAuthEvent } from "./identity.js";
  *
  * For each account: the workspaces it is the only owner of go first, through deleteWorkspace
  * (their stores' data, team, keys and the access they were given elsewhere; core
- * workspaceDeletion.ts), then its sign-in, then the person's own ad and Zapier grants, then the
+ * workspaceDeletion.ts), then its sign-in, then the person's own ad grants, then the
  * user row, which takes its memberships of other people's workspaces with it. A workspace with
  * another owner keeps running without them. An account that stops part way is finished by running
  * the command again: every step is safe to repeat.
@@ -146,7 +145,6 @@ export async function removeAccount(userId: string, deps: { auth: CognitoAuth; f
       logger.error({ err, userId }, "account removal: the person's ad connections weren't released; their tokens remain until a disconnect");
       return null;
     });
-    await revokeZapierGrants({ userId }, "account_deleted").catch((err: unknown) => logger.error({ err, userId }, "account removal: the person's Zapier connections weren't revoked"));
     await systemDb.user.delete({ where: { id: userId } });
     if (released?.grants.length) {
       const outcomes = await revokeReleasedAdGrants(released.grants, deps.fetchImpl);
