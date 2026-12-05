@@ -168,6 +168,8 @@ export interface MovementRow {
   source: "webhook" | "sync" | "reconcile" | "adjustment";
   productId: string | null;
   productTitle: string | null;
+  /** The product's picture; null when it has none (optional: an older API leaves it out). */
+  imageUrl?: string | null;
   variantId: string | null;
   variantTitle: string | null;
   sku: string | null;
