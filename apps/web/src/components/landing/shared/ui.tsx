@@ -15,7 +15,7 @@ export const ROUTES = { signup: "/signup", login: "/login" } as const;
 export function SignupButton({ children = "Sign up", size = "md", className = "" }: { children?: ReactNode; size?: "md" | "lg"; className?: string }) {
   const pad = size === "lg" ? "h-14 px-7 text-[16px]" : "h-10 px-4 text-[14px]";
   return (
-    <Link href={ROUTES.signup} className={`lp-btn-primary lp-focus group ${pad} ${className}`} data-cursor="OPEN">
+    <Link href={ROUTES.signup} className={`lp-btn-primary lp-focus group ${pad} ${className}`}>
       <span>{children}</span>
       <ArrowRight aria-hidden className="size-4 transition-transform duration-300 ease-lp group-hover:translate-x-1" strokeWidth={2.2} />
     </Link>

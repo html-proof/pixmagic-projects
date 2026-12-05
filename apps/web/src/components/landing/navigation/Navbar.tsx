@@ -67,7 +67,7 @@ export function Navbar({ revealed = true, brandVisible = true }: { revealed?: bo
             </span>
           </Link>
           <div className="flex items-center gap-1 md:gap-2">
-            <Link href={ROUTES.login} className="lp-btn-ghost lp-focus h-10 px-3 text-[14px] md:px-4" data-cursor="OPEN">
+            <Link href={ROUTES.login} className="lp-btn-ghost lp-focus h-10 px-3 text-[14px] md:px-4">
               Log in
             </Link>
             <SignupButton className="max-[380px]:px-3" />
