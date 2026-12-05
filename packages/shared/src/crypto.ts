@@ -18,6 +18,9 @@ export function parseKeyring(spec: string): Keyring {
     if (!Number.isInteger(version) || key.length !== 32) {
       throw new Error("TOKEN_ENCRYPTION_KEYS entries must be '<int>:<base64 32-byte key>'");
     }
+    // Two keys under one version: the later would silently replace the earlier, and every value
+    // sealed with the earlier would stop opening.
+    if (keys.has(version)) throw new Error(`TOKEN_ENCRYPTION_KEYS names key version ${version} twice`);
     keys.set(version, key);
     active ??= version;
   }

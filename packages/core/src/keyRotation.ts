@@ -1,4 +1,5 @@
 import { reencryptAdLoginTokens, reencryptAdTokens } from "./adConnections.js";
+import { reencryptAuthSecrets } from "./authSecrets.js";
 import { logger } from "./logger.js";
 import { reencryptInvitationLinks } from "./team/invitations.js";
 import { reencryptStoreTokens } from "./tokens.js";
@@ -8,7 +9,7 @@ import { reencryptInventorySettings } from "./inventory/settings.js";
 /**
  * Re-encrypt everything stored under the keyrings with their active key (run after adding a new
  * key, and before removing the old one; docs/RUNBOOK.md): store tokens, ad tokens (waiting logins too),
- * WhatsApp Automation's data and the team invitations' kept links under TOKEN_ENCRYPTION_KEYS (and
+ * WhatsApp Automation's data and the team invitations' kept links and the sign-in's two-step verification secrets under TOKEN_ENCRYPTION_KEYS (and
  * the inventory alerts' WhatsApp numbers). Returns the number of rows rewritten; 0 means nothing
  * still needs an old key.
  *
@@ -25,6 +26,7 @@ export async function reencryptAllTokens(): Promise<number> {
     ["WhatsApp data", reencryptWhatsappData],
     ["inventory settings", reencryptInventorySettings],
     ["invitation links", reencryptInvitationLinks],
+    ["two-step verification secrets", reencryptAuthSecrets],
   ];
   let rewritten = 0;
   const failed: Array<{ part: string; err: unknown }> = [];

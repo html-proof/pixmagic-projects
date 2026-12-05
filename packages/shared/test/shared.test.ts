@@ -121,6 +121,23 @@ describe("token encryption", () => {
   it("rejects bad keys", () => {
     expect(() => parseKeyring("1:short")).toThrow();
     expect(() => parseKeyring("")).toThrow();
+    // One version twice would make the second key replace the first.
+    expect(() => parseKeyring(`1:${k1},1:${k2}`)).toThrow(/version 1 twice/);
+  });
+
+  it("refuses ciphertext changed by one bit, and a key it doesn't have", () => {
+    const ring = parseKeyring(`1:${k1}`);
+    const [v, iv, tag, data] = encrypt("order total 1234.56", ring, "store-1").split(".");
+    const flipped = Buffer.from(data!, "base64");
+    flipped[0]! ^= 1;
+    expect(() => decrypt([v, iv, tag, flipped.toString("base64")].join("."), ring, "store-1")).toThrow();
+    expect(() => decrypt(encrypt("x", parseKeyring(`2:${k2}`)), ring)).toThrow(/Unknown key version/);
+  });
+
+  it("never reuses a nonce for the same plaintext", () => {
+    const ring = parseKeyring(`1:${k1}`);
+    const ivs = new Set(Array.from({ length: 200 }, () => encrypt("same", ring).split(".")[1]));
+    expect(ivs.size).toBe(200);
   });
 });
 

@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { accountRemovalPlan, localAuth, prismaAuthStore, removeAccountsExcept, sendSignInNotices, signInMoveReport } from "@app/api";
-import { env, logger } from "@app/core";
-import { disconnectDb } from "@app/db";
+import { env, logger, reencryptAllTokens } from "@app/core";
+import { crossTenant, disconnectDb } from "@app/db";
 import { runAction } from "./actions.js";
 import { parseArgs, toAction } from "./adminArgs.js";
 import { importDynamoItems } from "./pgCoord.js";
@@ -27,6 +27,8 @@ import { runtimePool, selfHostDeps, selfHostSettings } from "./selfhost.js";
  *                        what deleting every account but that one would take (each account, the
  *                        workspaces and stores that go with it); removes nothing
  *     --confirm <n>        deletes them, as "Delete account" in Settings does, if n is the plan's count
+ *   reencrypt            re-seals everything kept under TOKEN_ENCRYPTION_KEYS with its first key (key
+ *                        rotation, docs/RUNBOOK.md); prints how many rows it rewrote, 0 once none needs an old key
  *   sign-in-move         how many of Cognito's users the app's own sign-in has, and how many it still waits for
  *     --notify             emails those who had a password only at Cognito (deleted 2026-11-13) and
  *                          haven't set one in the app how to; with --dry-run, only counts them
@@ -74,6 +76,10 @@ async function run(argv: string[]): Promise<unknown> {
         const auth = localAuth({ store: prismaAuthStore(), coord: deps.coord, mailer: deps.mailer });
         return await removeAccountsExcept(keep, n, { auth, fetchImpl: deps.fetchImpl });
       }
+      case "reencrypt":
+        // Step 2 of "Rotate the token encryption key" (docs/RUNBOOK.md): everything sealed with
+        // TOKEN_ENCRYPTION_KEYS onto its first (active) key. Run it until it says 0.
+        return { reencrypted: await crossTenant("maintenance", () => reencryptAllTokens()) };
       case "sign-in-move": {
         const store = prismaAuthStore();
         if (flags.notify !== true) return await signInMoveReport(store);

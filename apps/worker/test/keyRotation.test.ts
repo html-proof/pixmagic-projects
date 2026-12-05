@@ -10,7 +10,9 @@ import {
   invitationLink,
   memoryCoord,
   memoryMailer,
+  openTotpSecret,
   reencryptAllTokens,
+  sealTotpSecret,
   resetEnvCache,
   waDecrypt,
   waEncrypt,
@@ -116,6 +118,30 @@ describe("rotating the token encryption key", () => {
     // The same link, copied again with the new key alone.
     expect((await systemDb.invitation.findUniqueOrThrow({ where: { id: invitationId } })).tokenSealed).toMatch(/^v2\./);
     expect(await invitationLink(actor, invitationId)).toEqual(link);
+  });
+
+  it("re-encrypts two-step verification secrets, so accounts that use it still sign in with the new key alone", async () => {
+    const base = { emailVerified: true, method: "password", confirmed: true, totpEnabled: true };
+    await systemDb.authAccount.create({ data: { ...base, sub: "sub-on", username: "sub-on", email: "on@example.com", loginEmail: "on@example.com", totpSecret: sealTotpSecret("sub-on", "JBSWY3DPEHPK3PXP") } });
+    // Set up, waiting for its first code.
+    await systemDb.authAccount.create({
+      data: { ...base, sub: "sub-wait", username: "sub-wait", email: "wait@example.com", loginEmail: "wait@example.com", totpEnabled: false, totpPending: sealTotpSecret("sub-wait", "KRSXG5CTMVRXEZLU") },
+    });
+    await systemDb.authAccount.create({ data: { ...base, sub: "sub-off", username: "sub-off", email: "off@example.com", loginEmail: "off@example.com", totpEnabled: false } });
+
+    useKeys(`${NEW},${OLD}`);
+    expect(await reencryptAllTokens()).toBe(2);
+    expect(await reencryptAllTokens()).toBe(0);
+
+    useKeys(NEW);
+    const on = await systemDb.authAccount.findUniqueOrThrow({ where: { sub: "sub-on" } });
+    const wait = await systemDb.authAccount.findUniqueOrThrow({ where: { sub: "sub-wait" } });
+    expect(on.totpSecret).toMatch(/^v2\./);
+    expect(openTotpSecret("sub-on", on.totpSecret!)).toBe("JBSWY3DPEHPK3PXP");
+    expect(openTotpSecret("sub-wait", wait.totpPending!)).toBe("KRSXG5CTMVRXEZLU");
+    // Still bound to its own account: another account's sub doesn't open it.
+    expect(() => openTotpSecret("sub-wait", on.totpSecret!)).toThrow();
+    expect((await systemDb.authAccount.findUniqueOrThrow({ where: { sub: "sub-off" } })).totpSecret).toBeNull();
   });
 
   it("an invitation link no key opens fails the run at the end, after every other row", async () => {
