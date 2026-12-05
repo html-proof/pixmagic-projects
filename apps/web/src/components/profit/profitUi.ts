@@ -83,3 +83,17 @@ export function profitDays(daily: ReadonlyArray<{ day: string; netProfit: number
   const worst = known.reduce((a, d) => (d.netProfit < a.netProfit ? d : a));
   return { average: total === null ? null : Math.round((total / daily.length) * 100) / 100, best, worst };
 }
+
+/**
+ * The dates' periods by revenue: the best one, the quietest finished one (the period holding today
+ * isn't over, so it is never called quiet) and the average of the finished ones. Null where no
+ * period's revenue is known.
+ */
+export function revenuePeriods<C extends { revenue: number | null; to: string }>(columns: readonly C[], today: string) {
+  const known = columns.filter((c): c is C & { revenue: number } => c.revenue !== null);
+  const done = known.filter((c) => c.to < today);
+  const best = known.length ? known.reduce((x, c) => (c.revenue > x.revenue ? c : x)) : null;
+  const quietest = done.length > 1 ? done.reduce((x, c) => (c.revenue < x.revenue ? c : x)) : null;
+  const average = done.length ? Math.round((done.reduce((n, c) => n + Math.round(c.revenue * 100), 0) / done.length)) / 100 : null;
+  return { best, quietest, average };
+}
