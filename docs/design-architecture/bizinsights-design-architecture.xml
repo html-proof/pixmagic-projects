@@ -111,8 +111,8 @@
       <header>Logo → /dashboard. Members who are not owner/admin see a badge card: workspace name and "Shared with you · {Manager|Analyst|Viewer|Custom}" or "· View only"; a shared link adds "Access until {date}".</header>
       <group name="(no title)">
         <item label="Dashboard (owner/admin) · Overview (others)" route="/dashboard" icon="LayoutDashboard" shownWhen="owner or admin, or a member with 2+ dashboard areas"/>
-        <item label="Business Overview" route="/dashboard?view=overview" icon="Gauge" shownWhen="reports.view"/>
-        <item label="Sales &amp; Orders" route="/dashboard?view=sales" icon="ShoppingBag" shownWhen="analytics.sales"/>
+        <item label="Business Overview" route="/dashboard?view=overview" icon="Gauge" shownWhen="reports.view, without the Dashboard (2026-12-05: the Dashboard holds it)"/>
+        <item label="Sales" route="/dashboard?view=sales" icon="ShoppingBag" shownWhen="analytics.sales"/>
         <item label="Products" route="/dashboard?view=products" icon="Package" shownWhen="products.view or products.performance"/>
         <item label="Inventory" route="/inventory" icon="Boxes" shownWhen="inventory module and inventory.view"/>
         <item label="Customers" route="/dashboard?view=customers" icon="UsersRound" shownWhen="customers.list, customers.analytics or analytics.abandonment"/>

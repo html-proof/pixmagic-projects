@@ -92,7 +92,7 @@ test("a member without inventory access has no Inventory link", async ({ page, b
   await db.query(`INSERT INTO memberships (id, workspace_id, user_id, role, permissions, created_at) VALUES (gen_random_uuid()::text, $1, $2, 'custom', '{analytics.sales}', now())`, [ws, rows[0].id]);
   await other.goto("/dashboard");
   const nav = other.getByRole("complementary").getByRole("navigation", { name: "App" });
-  await expect(nav.getByRole("link", { name: "Sales & Orders" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Sales" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Inventory", exact: true })).toHaveCount(0);
   await other.close();
 });
