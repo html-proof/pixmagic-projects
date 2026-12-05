@@ -36,6 +36,7 @@ import { endSessions, recordFailedSignIn, recordSession } from "../devices.js";
 import { apiPath, clearSessionCookies, clearShareCookie, linkProofKey, newSession, provesAddress, readRefreshToken, readSession, retiredSessionKey, setSessionCookies, signedInRecently } from "../session.js";
 import type { App } from "../app.js";
 import { limit, LIMITS } from "../rateLimit.js";
+import { requireHuman, turnstileSiteKey } from "../turnstile.js";
 
 const emailSchema = z
   .string()
@@ -47,6 +48,8 @@ const codeSchema = z.string().trim().regex(EMAIL_CODE_RE, "Enter the 6-digit cod
 const passwordSchema = z.string().min(1, "Enter your password.").max(256);
 /** "Keep me signed in" on the sign-in page; left out (older pages, scripts) means yes. */
 const keepSchema = z.boolean().optional();
+/** The Turnstile widget's one-time token (turnstile.ts); checked only while Turnstile is on. */
+const turnstileSchema = z.string().max(4096).optional();
 
 /** "Continue with ..." in our URLs, and Cognito's name for each provider. */
 const PROVIDERS: Record<string, FederatedProvider> = { google: "Google" };
@@ -447,6 +450,8 @@ export function authRoutes(app: App, deps: Deps) {
       emailOtp: env().AUTH_EMAIL_OTP === "1",
       // A password sign-in also asks for a code emailed by the app (askForEmailedCode).
       loginCode: loginCodeOn(),
+      // Cloudflare Turnstile's site key: the forms show its widget (null: off).
+      turnstileSiteKey: turnstileSiteKey(),
     });
   });
 
@@ -454,10 +459,11 @@ export function authRoutes(app: App, deps: Deps) {
 
   app.post("/auth/login", async (c) => {
     requireAppOrigin(c);
-    const input = z.object({ email: emailSchema, password: passwordSchema, keep: keepSchema }).parse(await body(c));
+    const input = z.object({ email: emailSchema, password: passwordSchema, keep: keepSchema, turnstile: turnstileSchema }).parse(await body(c));
     const ip = clientIp(c);
     await limit(deps.coord, `rl:login:ip:${ip}`, LIMITS.loginIp);
     await limit(deps.coord, `rl:login:email:${sha256Hex(input.email)}`, LIMITS.loginEmail);
+    await requireHuman(deps.fetchImpl, input.turnstile, ip);
     const result = await deps.auth.passwordSignIn(input.email, input.password).catch(async (err: unknown) => {
       // A wrong password for an account here is in that account's sign-in activity.
       if (isCognito(err, "NotAuthorizedException")) await recordFailedSignIn(c, input.email, ip, "password");
@@ -710,10 +716,12 @@ export function authRoutes(app: App, deps: Deps) {
         password: z.string().max(256),
         confirmPassword: z.string().max(256),
         acceptTerms: z.literal(true, { error: "Accept the terms and privacy policy to create an account." }),
+        turnstile: turnstileSchema,
       })
       .parse(await body(c));
     const ip = clientIp(c);
     await limit(deps.coord, `rl:signup:ip:${ip}`, LIMITS.signupIp);
+    await requireHuman(deps.fetchImpl, input.turnstile, ip);
     const weak = accountPasswordProblem(input.password);
     if (weak) throw new HttpError(400, weak, "weak_password");
     if (input.password !== input.confirmPassword) throw new HttpError(400, "The two passwords don't match.", "password_mismatch");
@@ -1010,10 +1018,11 @@ export function authRoutes(app: App, deps: Deps) {
 
   app.post("/auth/password/forgot", async (c) => {
     requireAppOrigin(c);
-    const { email } = z.object({ email: emailSchema }).parse(await body(c));
+    const { email, turnstile } = z.object({ email: emailSchema, turnstile: turnstileSchema }).parse(await body(c));
     const ip = clientIp(c);
     await limit(deps.coord, `rl:code:ip:${ip}`, LIMITS.codeIp);
     await limit(deps.coord, `rl:code:email:${sha256Hex(email)}`, LIMITS.codeEmail);
+    await requireHuman(deps.fetchImpl, turnstile, ip);
     try {
       // An address someone else opened an account with: Cognito won't email it, so we do (startClaim).
       const unprovenUser = await claimable(email);
@@ -1105,10 +1114,11 @@ export function authRoutes(app: App, deps: Deps) {
   app.post("/auth/otp/start", async (c) => {
     requireAppOrigin(c);
     otpEnabled();
-    const { email } = z.object({ email: emailSchema }).parse(await body(c));
+    const { email, turnstile } = z.object({ email: emailSchema, turnstile: turnstileSchema }).parse(await body(c));
     const ip = clientIp(c);
     await limit(deps.coord, `rl:code:ip:${ip}`, LIMITS.codeIp);
     await limit(deps.coord, `rl:code:email:${sha256Hex(email)}`, LIMITS.codeEmail);
+    await requireHuman(deps.fetchImpl, turnstile, ip);
     try {
       const { session } = await deps.auth.startEmailOtp(email);
       setCookie(c, OTP_COOKIE, session, { ...cookieBase(), path: otpCookiePath(), maxAge: 180 });

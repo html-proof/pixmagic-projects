@@ -10,6 +10,7 @@ import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
 import { CodeStep } from "@/components/auth/CodeStep";
 import { EmailField } from "@/components/auth/IconField";
 import { PasswordField } from "@/components/auth/PasswordField";
+import { Turnstile } from "@/components/auth/Turnstile";
 
 const MISMATCH = "The two passwords don't match.";
 
@@ -106,6 +107,8 @@ export default function ResetPasswordPage() {
           onBlur={passwordFields.leave}
           error={confirmError}
         />
+        {/* "Send a new code" goes through "Forgot Password?" again, which asks for a fresh check. */}
+        <Turnstile />
       </CodeStep>
       <button type="button" className="text-sm text-muted underline" onClick={() => setEmailConfirmed(false)}>
         Use a different email address

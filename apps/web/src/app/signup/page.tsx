@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ArrowRight, Lock, UserRound } from "lucide-react";
 import { accountPasswordProblem, ACCOUNT_PASSWORD_MIN, DISPLAY_NAME_MAX } from "@app/shared/auth";
+import { Turnstile } from "@/components/auth/Turnstile";
 import { afterSignIn, authErrorMessage, confirmSignUp, errorCode, rememberEmail, resendSignUpCode, signIn, signUp, useRedirectIfSignedIn, type CodeChallenge } from "@/lib/auth";
 import { Alert, Divider } from "@/components/ui";
 import { emailProblem, useFieldErrors } from "@/components/auth/AuthCard";
@@ -109,6 +110,8 @@ export default function SignupPage() {
           onResend={() => resendSignUpCode(sent.email)}
           onChangeEmail={() => setSent(null)}
         />
+        {/* "Confirmed already" signs in with the password, which asks for a fresh check. */}
+        <Turnstile />
       </AuthSplitShell>
     );
   }
@@ -206,6 +209,7 @@ export default function SignupPage() {
           </div>
           {termsError && <FieldError id="terms">{termsError}</FieldError>}
         </div>
+        <Turnstile />
         {/* Locked until the whole form is filled in and the terms are accepted. */}
         <button className="auth-cta" disabled={busy || !complete} aria-describedby={complete ? undefined : "signup-incomplete"}>
           {busy ? (

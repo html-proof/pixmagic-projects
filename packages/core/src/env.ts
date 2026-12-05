@@ -63,6 +63,13 @@ const schema = z.object({
    * Whoever runs it decides who "signed in", so production refuses to start with it set.
    */
   GOOGLE_SIGNIN_ENDPOINT: z.string().optional().default(""),
+  /**
+   * Cloudflare Turnstile on sign-in, sign-up, "Forgot Password?" and the emailed sign-in code
+   * (apps/api/src/turnstile.ts): the widget's site key (public) and secret key (a secret: the
+   * server's env/app.env). Both set: on. Either empty: off.
+   */
+  TURNSTILE_SITE_KEY: z.string().optional().default(""),
+  TURNSTILE_SECRET_KEY: z.string().optional().default(""),
   SHOPIFY_API_KEY: z.string().default(""),
   SHOPIFY_API_SECRET: z.string().default(""),
   SHOPIFY_SCOPES: z.string().default("read_orders,read_products"),

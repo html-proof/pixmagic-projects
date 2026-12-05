@@ -34,6 +34,7 @@ import { CodeStep } from "@/components/auth/CodeStep";
 import { EmailField } from "@/components/auth/IconField";
 import { PasswordField } from "@/components/auth/PasswordField";
 import { SocialButtons } from "@/components/SocialButtons";
+import { Turnstile } from "@/components/auth/Turnstile";
 
 /** What a redirect to this page came to say. */
 const NOTICES: Record<string, { kind: "info" | "success"; text: string }> = {
@@ -195,6 +196,8 @@ export default function LoginPage() {
           onResend={() => resendSignUpCode(email.trim())}
           onChangeEmail={() => backToPassword()}
         />
+        {/* "Confirmed already" signs in again with the password, which asks for a fresh check. */}
+        <Turnstile />
         <button type="button" className="text-sm text-muted underline" onClick={() => backToPassword()}>
           Back to sign in
         </button>
@@ -348,6 +351,7 @@ export default function LoginPage() {
           >
             <EmailField id="otp-email" value={email} onChange={setEmail} onBlur={fields.leave} error={fields.error("otp-email")} />
             {keepSignedIn}
+            <Turnstile />
             <button className="auth-cta" disabled={busy}>
               {busy ? "Sending…" : "Email me a sign-in code"}
             </button>
@@ -363,7 +367,10 @@ export default function LoginPage() {
             onSubmit={async (code) => afterFirstStep(await finishEmailCodeSignIn(email.trim(), code, keep))}
             onResend={() => startEmailCodeSignIn(email.trim())}
             onChangeEmail={() => switchTo("email")}
-          />
+          >
+            {/* "Send a new code" emails again, which asks for a fresh check. */}
+            <Turnstile />
+          </CodeStep>
         )
       ) : (
         <form onSubmit={onPassword} className="space-y-4" noValidate>
@@ -385,6 +392,7 @@ export default function LoginPage() {
               Forgot Password?
             </Link>
           </div>
+          <Turnstile />
           <button className="auth-cta" disabled={busy}>
             {busy ? (
               "Signing in…"
