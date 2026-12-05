@@ -41,6 +41,18 @@ const NO_DATA = "No data";
 
 const MARGIN = { top: 10, right: 12, bottom: 24, left: 52 };
 const END_LABEL_W = 0;
+/** The gap between a gridline's value and the plot. */
+const Y_LABEL_GAP = 6;
+
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+/** How wide a gridline value is drawn (11px in the page's font), or null where it can't be measured. */
+function labelWidth(text: string, el: Element | null): number | null {
+  if (typeof document === "undefined" || !el) return null;
+  if (measureCtx === undefined) measureCtx = document.createElement("canvas").getContext("2d");
+  if (!measureCtx) return null;
+  measureCtx.font = `11px ${getComputedStyle(el).fontFamily}`;
+  return measureCtx.measureText(text).width;
+}
 
 export function LineChart({
   days,
@@ -97,12 +109,19 @@ export function LineChart({
   const step = ticks.length > 1 ? ticks[1]! - ticks[0]! : 1;
   const bottom = ticks[0]!;
   const top = ticks.length > 1 ? ticks[ticks.length - 1]! : bottom + 1;
-  const plotW = Math.max(0, width - MARGIN.left - MARGIN.right - END_LABEL_W);
+  // The widest gridline value starts at the chart's left edge, in line with the card's text above it;
+  // columns end at its right edge, in line with the card's heading (a line keeps room for its end dot).
+  const yLabels = ticks.map((t) => fmtAxis(t, step));
+  const widest = width > 0 ? Math.max(0, ...yLabels.map((t) => labelWidth(t, ref.current) ?? NaN)) : NaN;
+  const left = Number.isFinite(widest) ? Math.ceil(widest) + Y_LABEL_GAP : MARGIN.left;
+  const right = bars ? 0 : MARGIN.right;
+  const M = { ...MARGIN, left, right };
+  const plotW = Math.max(0, width - M.left - M.right - END_LABEL_W);
   const plotH = height - MARGIN.top - MARGIN.bottom;
   // Bars sit in the middle of equal slots; line points run edge to edge.
   const slot = n ? plotW / n : 0;
   const barW = columnWidth(slot);
-  const x = (i: number) => MARGIN.left + (bars ? slot * (i + 0.5) : n <= 1 ? plotW / 2 : (i / (n - 1)) * plotW);
+  const x = (i: number) => M.left + (bars ? slot * (i + 0.5) : n <= 1 ? plotW / 2 : (i / (n - 1)) * plotW);
   const y = (v: number) => MARGIN.top + plotH - ((v - bottom) / (top - bottom)) * plotH;
 
   // About one date label per 70px, always including the first and last day.
@@ -175,9 +194,9 @@ export function LineChart({
             {ticks.map((t, i) => (
               <g key={i}>
                 {/* With days below zero, the zero line is the one the columns stand on: a shade darker. */}
-                <line x1={MARGIN.left} x2={MARGIN.left + plotW} y1={y(t)} y2={y(t)} stroke={t === 0 && bottom < 0 ? "var(--muted)" : "var(--border)"} strokeOpacity={t === 0 && bottom < 0 ? 0.6 : 1} strokeWidth={1} />
-                <text x={MARGIN.left - 6} y={y(t)} dy="0.32em" textAnchor="end" fontSize={11} fill="var(--muted)">
-                  {fmtAxis(t, step)}
+                <line x1={M.left} x2={M.left + plotW} y1={y(t)} y2={y(t)} stroke={t === 0 && bottom < 0 ? "var(--muted)" : "var(--border)"} strokeOpacity={t === 0 && bottom < 0 ? 0.6 : 1} strokeWidth={1} />
+                <text x={M.left - Y_LABEL_GAP} y={y(t)} dy="0.32em" textAnchor="end" fontSize={11} fill="var(--muted)">
+                  {yLabels[i]}
                 </text>
               </g>
             ))}
@@ -250,7 +269,7 @@ export function LineChart({
               </g>
             )}
             <rect
-              x={MARGIN.left}
+              x={M.left}
               y={MARGIN.top}
               width={Math.max(plotW, 1)}
               height={plotH}
