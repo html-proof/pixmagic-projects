@@ -43,15 +43,15 @@ test("shows the shopping funnel, explains a stage, filters it and keeps the chec
 
   await page.goto(`/funnel?preset=custom&from=${DAY}&to=${DAY}`);
   await expect(page.getByRole("heading", { name: "Shopping Funnel", level: 1 })).toBeVisible();
-  await expect(page.getByTestId("funnel-kpi-visited")).toContainText("from 6 browsers");
+  await expect(page.getByTestId("funnel-kpi-visited")).toContainText("From about 6 different shoppers");
   // The day before had 2 visits: no change on it is shown.
   await expect(page.getByTestId("funnel-kpi-visited")).not.toContainText("200%");
   await expect(page.getByTestId("funnel-kpi-conversion")).toContainText("16.7%");
   // Visits per stage 6, 5, 3, 2, 1: product discovery → added to cart lost the most (2).
-  await expect(page.getByTestId("funnel-transition-viewed_product")).toContainText("Largest drop-off");
+  await expect(page.getByTestId("funnel-transition-viewed_product")).toContainText("Most shoppers lost here");
   await expect(page.getByTestId("funnel-products")).toContainText("Linen Shirt");
   // The product's checkouts and purchases by tracked visits.
-  await expect(page.getByTestId("funnel-products-table")).toContainText("Checkout (visits)");
+  await expect(page.getByTestId("funnel-products-table")).toContainText("Went to checkout");
   await expect(page.getByTestId("funnel-products-table")).toContainText("1 bought");
 
   // Visits by where they came from; the two with no recorded arrival say so.
@@ -74,13 +74,13 @@ test("shows the shopping funnel, explains a stage, filters it and keeps the chec
   await page.getByTestId("funnel-filter-device").selectOption("desktop");
   await expect(page).toHaveURL(/device=desktop/);
   await expect(page.getByTestId("funnel-filter-banner")).toContainText("Desktop");
-  await expect(page.getByTestId("funnel-kpi-visited")).toContainText("from 2 browsers");
+  await expect(page.getByTestId("funnel-kpi-visited")).toContainText("From about 2 different shoppers");
   await expect(page.getByTestId("funnel-download-csv")).toHaveAttribute("href", /section=funnel.*device=desktop/);
   await page.getByTestId("funnel-clear-filter").click();
   await expect(page.getByTestId("funnel-filter-banner")).toHaveCount(0);
   await page.getByTestId("funnel-filter-source").selectOption("google");
   await expect(page.getByTestId("funnel-filter-banner")).toContainText("Google");
-  await expect(page.getByTestId("funnel-kpi-visited")).toContainText("from 3 browsers");
+  await expect(page.getByTestId("funnel-kpi-visited")).toContainText("From about 3 different shoppers");
   await page.getByTestId("funnel-clear-filter").click();
 
   // The checklist is kept for the store.
@@ -92,5 +92,5 @@ test("shows the shopping funnel, explains a stage, filters it and keeps the chec
   // The dashboard's old link opens the page, with the dates.
   await page.goto(`/dashboard?preset=custom&from=${DAY}&to=${DAY}&view=shoppers`);
   await expect(page).toHaveURL(/\/funnel\?.*from=2026-09-21/);
-  await expect(page.getByTestId("funnel-kpi-visited")).toContainText("from 6 browsers");
+  await expect(page.getByTestId("funnel-kpi-visited")).toContainText("From about 6 different shoppers");
 });

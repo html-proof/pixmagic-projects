@@ -29,9 +29,9 @@ function word(i: FunnelInsight): Worded {
       return {
         title: `Most visits are lost between ${name(i.from)} and ${name(i.to)}`,
         measured: `${fmtNum(i.lost)} of ${fmtNum(i.fromCount)} visits (${fmtPct(i.dropOff)}) didn't go on.`,
-        metric: "Drop-off rate",
-        why: "It is the step where the most potential customers are lost, so a small improvement here reaches the most shoppers.",
-        action: `Open the stage to see where those visits were last, and the checks worth making.`,
+        metric: "Shoppers leaving",
+        why: "This is where you lose the most shoppers, so even a small fix here makes the biggest difference.",
+        action: `Open the step to see the last page those shoppers were on, and what to check.`,
         link: { label: `Open "${STAGES[i.to].name}"`, step: i.to },
       };
     case "segment_gap": {
@@ -41,7 +41,7 @@ function word(i: FunnelInsight): Worded {
       return {
         title: `${worse} ${what} less often than ${better.toLowerCase()}`,
         measured: `${fmtPct(i.worseRate)} of ${fmtNum(i.worseOf)} ${i.metric === "conversion" ? "visits" : "checkouts"} against ${fmtPct(i.betterRate)} of ${fmtNum(i.betterOf)}.`,
-        metric: i.metric === "conversion" ? "Conversion rate" : "Checkout completion rate",
+        metric: i.metric === "conversion" ? "Visits that bought" : "Checkouts finished",
         why: i.dimension === "device" ? "A gap between devices often points at something that works less well on one of them." : "New and returning shoppers usually differ; a large gap shows how much repeat shoppers matter to you.",
         action: i.dimension === "device" ? `Go through your store and checkout on ${worse.toLowerCase()} as a shopper would.` : "Make it easy for first-time visitors to trust you: reviews, delivery and returns information.",
         link: { label: "See the breakdown", anchor: "breakdown" },
@@ -51,7 +51,7 @@ function word(i: FunnelInsight): Worded {
       return {
         title: `${i.title ?? i.handle} gets attention, but few add it to cart`,
         measured: `${fmtNum(i.added)} of ${fmtNum(i.viewed)} visits that viewed it added it (${fmtPct(i.rate)}), against ${fmtPct(i.othersRate)} for your other products.`,
-        metric: "View to cart rate",
+        metric: "Looked, then added to cart",
         why: "Shoppers are interested enough to open it, so something on the page may be holding them back.",
         action: "Check its price, photos, description, sizes and shipping information against similar products.",
         link: { label: "See products", anchor: "products" },
@@ -60,9 +60,9 @@ function word(i: FunnelInsight): Worded {
 }
 
 const TONE: Record<FunnelInsight["tone"], { label: string; Icon: typeof Info; cls: string }> = {
-  positive: { label: "Improvement", Icon: TrendingUp, cls: "text-good" },
+  positive: { label: "Going well", Icon: TrendingUp, cls: "text-good" },
   negative: { label: "Needs attention", Icon: TrendingDown, cls: "text-danger" },
-  neutral: { label: "Observation", Icon: Info, cls: "text-info" },
+  neutral: { label: "Worth knowing", Icon: Info, cls: "text-info" },
 };
 
 /** "Shopping Funnel Insights": what stands out, by how much, over which dates, why it may matter and what to do, each only where the numbers support it. */
@@ -73,10 +73,10 @@ export function FunnelInsights({ f, period, onOpen }: { f: FunnelPageModule; per
     else if (link.anchor) document.getElementById(link.anchor)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   return (
-    <FunnelSection id="insights" title="Shopping Funnel insights" sub={<>What the numbers show for {period}. Each appears only when the data supports it.</>}>
+    <FunnelSection id="insights" title="What stands out" sub={<>The things worth your attention for {period}, with what to do about each.</>}>
       {insights.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted">
-          Nothing stands out yet. Observations need at least {MIN_COMPARED} visits in each group compared, and a difference larger than chance would explain; with more visits, or longer dates, they appear here.
+          Nothing stands out yet. We only point something out once there are enough visits to be sure it isn&apos;t luck (at least {MIN_COMPARED} in each group). Try longer dates, or check back as more shoppers visit.
         </p>
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">
@@ -110,7 +110,7 @@ export function FunnelInsights({ f, period, onOpen }: { f: FunnelPageModule; per
         </ul>
       )}
       <p className="mt-3 text-xs text-muted">
-        Differences are tested with a two-proportion test (95%) and need at least {MIN_COMPARED} visits on each side. Possible reasons are suggestions to check, not measured causes.
+        We only show a difference when we are 95% sure it isn&apos;t chance. The reasons are ideas to check, not proven causes.
       </p>
     </FunnelSection>
   );

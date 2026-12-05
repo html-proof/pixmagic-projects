@@ -149,8 +149,8 @@ export function ProductFunnel({ f, shop, currency }: { f: FunnelPageModule; shop
   return (
     <FunnelSection
       id="products"
-      title="Product-level shopping funnel"
-      sub="Which products get attention, which get added to cart, and which sell. Select a product to see its journey."
+      title="Your products: looked at, added, sold"
+      sub="Which products shoppers look at, put in their cart, and buy. Tap a product for more."
       aside={
         <InfoTip label="How product figures are counted">
           <p>Viewed and Added count tracked visits (one shopper on one day) on the product&apos;s own page. Quick adds (from a collection, search or cart drawer) are counted under Added once the updated pixel names the product added; before that they aren&apos;t put down to any product.</p>
@@ -206,14 +206,14 @@ export function ProductFunnel({ f, shop, currency }: { f: FunnelPageModule; shop
               <thead className="text-left text-xs text-muted">
                 <tr>
                   {header("title", "Product", false)}
-                  {header("viewed", "Viewed (visits)")}
+                  {header("viewed", "Looked at")}
                   {header("added", "Added to cart")}
-                  {header("addRate", "View to cart")}
-                  {carts && header("checkouts", "Checkout (visits)")}
+                  {header("addRate", "% added to cart")}
+                  {carts && header("checkouts", "Went to checkout")}
                   {f.productSales && header("orders", "Orders")}
                   {f.productSales && header("units", "Units sold")}
                   {f.productSales && header("netSales", "Net sales")}
-                  <th className="px-2 pb-2 font-normal">Suggested action</th>
+                  <th className="px-2 pb-2 font-normal">What to do</th>
                 </tr>
               </thead>
               <tbody>
@@ -271,10 +271,10 @@ export function ProductFunnel({ f, shop, currency }: { f: FunnelPageModule; shop
       {chart.length > 0 && (
         <figure className="mt-6 border-t border-border pt-4" aria-labelledby="interest-h">
           <figcaption id="interest-h" className="text-sm font-medium">
-            Product interest and purchases
+            Most looked-at products, and their orders
           </figcaption>
           <p className="text-xs text-muted">
-            The most-viewed products: tracked visits that viewed each{f.productSales ? ", beside the orders that included it (all your orders). They are different measures, each on its own scale, so read them side by side rather than as a rate" : ""}.
+            Your most looked-at products{f.productSales ? ", with how many orders included each. A product with many looks but few orders may need a better page" : ""}.
           </p>
           <ul className="mt-3 space-y-2">
             {chart.map((p) => (
