@@ -427,6 +427,76 @@ describe("forgot password", () => {
   });
 });
 
+describe("Cloudflare Turnstile on the forms anyone can send", () => {
+  const KEYS = { TURNSTILE_SITE_KEY: "0x4AAAA-site", TURNSTILE_SECRET_KEY: "0x4AAAA-secret" };
+  let restore = () => {};
+  afterEach(() => {
+    restore();
+    restore = () => {};
+    ctx.setFetch(async () => {
+      throw new Error("unexpected network call in test");
+    });
+  });
+
+  /** Cloudflare's siteverify: "good-token" passes; every call is kept. */
+  function cloudflare(answer?: (token: string) => object | "down") {
+    const calls: URLSearchParams[] = [];
+    ctx.setFetch((async (url: string, init?: RequestInit) => {
+      expect(url).toBe("https://challenges.cloudflare.com/turnstile/v0/siteverify");
+      const form = new URLSearchParams(String(init?.body));
+      calls.push(form);
+      const a = answer ? answer(form.get("response")!) : { success: form.get("response") === "good-token", "error-codes": [] };
+      if (a === "down") throw new TypeError("fetch failed");
+      return new Response(JSON.stringify(a), { status: 200, headers: { "content-type": "application/json" } });
+    }) as never);
+    return calls;
+  }
+
+  it("asks nothing while the keys aren't set", async () => {
+    const calls = cloudflare();
+    ctx.auth.addUser({ email: "a@x.com", password: "right-password" });
+    expect((await get("/auth/config")).json().turnstileSiteKey).toBeNull();
+    expect((await post("/auth/login", { email: "a@x.com", password: "right-password" })).statusCode).toBe(200);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("gives the pages the site key, and needs a good token on sign-in, sign-up and Forgot Password", async () => {
+    restore = withEnv(KEYS);
+    const calls = cloudflare();
+    expect((await get("/auth/config")).json().turnstileSiteKey).toBe("0x4AAAA-site");
+    ctx.auth.addUser({ email: "a@x.com", password: "right-password" });
+
+    const none = await post("/auth/login", { email: "a@x.com", password: "right-password" });
+    expect(none.statusCode).toBe(400);
+    expect(none.json().error).toBe("turnstile_failed");
+    const bad = await post("/auth/login", { email: "a@x.com", password: "right-password", turnstile: "bad-token" });
+    expect(bad.json().error).toBe("turnstile_failed");
+    const good = await post("/auth/login", { email: "a@x.com", password: "right-password", turnstile: "good-token" }, { [CLIENT_IP_HEADER]: "203.0.113.9" });
+    expect(good.statusCode).toBe(200);
+    expect(calls.at(-1)!.get("secret")).toBe("0x4AAAA-secret");
+    expect(calls.at(-1)!.get("remoteip")).toBe("203.0.113.9");
+
+    const signup = { name: "Ada", email: "ada@x.com", password: "correct-horse", confirmPassword: "correct-horse", acceptTerms: true };
+    expect((await post("/auth/signup", signup)).json().error).toBe("turnstile_failed");
+    expect(ctx.mailer.sent.filter((m) => m.to === "ada@x.com")).toHaveLength(0);
+    expect((await post("/auth/signup", { ...signup, turnstile: "good-token" })).statusCode).toBe(200);
+
+    expect((await post("/auth/password/forgot", { email: "a@x.com" })).json().error).toBe("turnstile_failed");
+    expect((await post("/auth/password/forgot", { email: "a@x.com", turnstile: "good-token" })).statusCode).toBe(200);
+  });
+
+  it("lets the form through when Cloudflare doesn't answer or refuses our secret", async () => {
+    restore = withEnv(KEYS);
+    ctx.auth.addUser({ email: "a@x.com", password: "right-password" });
+    cloudflare(() => "down");
+    expect((await post("/auth/login", { email: "a@x.com", password: "right-password", turnstile: "any" })).statusCode).toBe(200);
+    cloudflare(() => ({ success: false, "error-codes": ["invalid-input-secret"] }));
+    expect((await post("/auth/login", { email: "a@x.com", password: "right-password", turnstile: "any" })).statusCode).toBe(200);
+    // No token at all is still refused: only Cloudflare's own failure lets one through.
+    expect((await post("/auth/login", { email: "a@x.com", password: "right-password" })).json().error).toBe("turnstile_failed");
+  });
+});
+
 describe("an account with no Cognito user yet", () => {
   /** A users row with a workspace and no sign-in: merged in from another database, say. */
   async function accountWithoutSignIn() {
@@ -788,7 +858,7 @@ describe("Continue with Google", () => {
     restore = withEnv({ GOOGLE_SIGNIN_CLIENT_ID: "", GOOGLE_SIGNIN_CLIENT_SECRET: "" });
     expect((await get("/auth/oauth/google/start")).headers.location).toBe("http://localhost:3001/auth/error?reason=provider_unavailable&provider=google");
     expect((await get("/auth/oauth/apple/start")).headers.location).toBe("http://localhost:3001/auth/error?reason=provider_unavailable&provider=apple");
-    expect((await get("/auth/config")).json()).toEqual({ providers: { google: false }, emailOtp: false, loginCode: false });
+    expect((await get("/auth/config")).json()).toEqual({ providers: { google: false }, emailOtp: false, loginCode: false, turnstileSiteKey: null });
   });
 
   it("signs out of the user pool's own session too after a federated sign-in", async () => {

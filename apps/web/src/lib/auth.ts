@@ -4,6 +4,7 @@ import type { DeviceDescription } from "@app/shared/device";
 import { api, ApiError, isTransient, keepRetrying } from "./api";
 import { isSafeDestination, takeReturnTo } from "./returnTo";
 import { identifyAnalyticsUser, resetAnalyticsIdentity, track } from "./analytics";
+import { takeTurnstileToken } from "./turnstile";
 
 /**
  * Every sign-in, sign-up and account-security call the UI makes, in one place. They all go to our
@@ -27,6 +28,8 @@ export interface AuthConfig {
   emailOtp: boolean;
   /** A password sign-in also asks for a code the app emails (accounts without an authenticator app). */
   loginCode: boolean;
+  /** Cloudflare Turnstile's site key: the forms show its widget (components/auth/Turnstile.tsx). Null: off. */
+  turnstileSiteKey?: string | null;
 }
 
 /**
@@ -73,7 +76,7 @@ function trackSuccessfulSignIn(user: SignedInUser) {
 }
 
 export const signIn = async (email: string, password: string, keep = true) => {
-  const result = await api<SignInStart>("/auth/login", { method: "POST", body: { email, password, keep } });
+  const result = await api<SignInStart>("/auth/login", { method: "POST", body: { email, password, keep, turnstile: await takeTurnstileToken() } });
   if ("user" in result) trackSuccessfulSignIn(result.user);
   return result;
 };
@@ -103,7 +106,7 @@ export const cancelSignInCode = () => api<{ ok: true }>("/auth/login/code", { me
 
 /** `challenge`: the countdowns of the code emailed to `email` (or of the one already sent, when the form was sent twice). */
 export const signUp = async (input: { name: string; email: string; password: string; confirmPassword: string; acceptTerms: boolean }) => {
-  const result = await api<{ ok: true; next: "confirm"; email: string; challenge: CodeChallenge }>("/auth/signup", { method: "POST", body: input });
+  const result = await api<{ ok: true; next: "confirm"; email: string; challenge: CodeChallenge }>("/auth/signup", { method: "POST", body: { ...input, turnstile: await takeTurnstileToken() } });
   track("signup_verification_sent");
   return result;
 };
@@ -127,13 +130,15 @@ export const confirmSignUp = async (email: string, code: string, signIn?: { pass
 /** A new sign-up code; refused (429 `resend_cooldown`, with the standing code's countdowns) while the last one's minute lasts. */
 export const resendSignUpCode = (email: string) => api<{ ok: true; message: string; challenge: CodeChallenge }>("/auth/signup/resend", { method: "POST", body: { email } });
 
-export const forgotPassword = (email: string) => api<{ ok: true; message: string }>("/auth/password/forgot", { method: "POST", body: { email } });
+export const forgotPassword = async (email: string) =>
+  api<{ ok: true; message: string }>("/auth/password/forgot", { method: "POST", body: { email, turnstile: await takeTurnstileToken() } });
 
 /** `otherMethods`: the account's other ways to sign in ("google"), which a new password doesn't end. */
 export const resetPassword = (input: { email: string; code: string; password: string; confirmPassword: string }) =>
   api<{ ok: true; otherMethods?: SignInMethodName[] }>("/auth/password/reset", { method: "POST", body: input });
 
-export const startEmailCodeSignIn = (email: string) => api<{ ok: true; message: string }>("/auth/otp/start", { method: "POST", body: { email } });
+export const startEmailCodeSignIn = async (email: string) =>
+  api<{ ok: true; message: string }>("/auth/otp/start", { method: "POST", body: { email, turnstile: await takeTurnstileToken() } });
 
 export const finishEmailCodeSignIn = async (email: string, code: string, keep = true) => {
   const result = await api<{ user: SignedInUser } | { next: "mfa" }>("/auth/otp/verify", { method: "POST", body: { email, code, keep } });

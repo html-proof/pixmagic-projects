@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { Turnstile } from "@/components/auth/Turnstile";
 import { authErrorMessage, forgotPassword, recallEmail, rememberEmail } from "@/lib/auth";
 import { Alert } from "@/components/ui";
 import { emailProblem, useFieldErrors } from "@/components/auth/AuthCard";
@@ -45,6 +46,7 @@ export default function ForgotPasswordPage() {
       {error && <Alert onDismiss={() => setError(null)}>{error}</Alert>}
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <EmailField id="email" value={email} onChange={setEmail} onBlur={fields.leave} error={fields.error("email")} />
+        <Turnstile />
         <button className="auth-cta" disabled={busy}>
           {busy ? (
             "Sending…"

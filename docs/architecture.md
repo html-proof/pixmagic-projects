@@ -364,6 +364,7 @@ leaves 7–8 ms per frame:
 | Secrets (session, encryption keys, client secrets) | the server's `env/*.env` files, mode 600, one per container ([ikorex-migration/ENVIRONMENT_VARIABLES_MIGRATION.md](ikorex-migration/ENVIRONMENT_VARIABLES_MIGRATION.md)); locally `apps/aws/.env` (from `.env.example`) | the container's environment, then `env()` |
 | Services (queues, coordinator, payload store, mail) | `infra/ikorex/docker-compose.yml` and the env files (the database, the blob folder, the mail provider's key) | `apps/aws/src/selfhost.ts` (the server) or `local.ts` (local), passed as `Deps` |
 | Sign-in (the app's own, `apps/api/src/localAuth.ts`: accounts in `auth_accounts`; Google on the app's own OAuth client) | the server's `env/app.env` (`GOOGLE_SIGNIN_CLIENT_ID`, its secret); nothing else to set ([cognito-setup.md](cognito-setup.md) is the record of Cognito, the provider until 2026-11-13) | `googleSignInConfig()` in `apps/api/src/localAuth.ts` |
+| Cloudflare Turnstile on sign-in, sign-up, "Forgot Password?" and the emailed sign-in code (`apps/api/src/turnstile.ts`, widget `apps/web/src/components/auth/Turnstile.tsx`) | the server's `env/app.env` (`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`: both set turns it on) | `turnstileSiteKey()` in `apps/api/src/turnstile.ts` |
 | Feature flags for unfinished work | `apps/web/src/lib/features.ts` | the UI |
 | Local tooling (docker compose, Prisma CLI, `ops:*` tasks) | repo-root `.env` (from `.env.example`) | those tools only |
 
