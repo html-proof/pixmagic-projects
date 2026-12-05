@@ -60,9 +60,10 @@ const SPLIT_COLOR: Record<TrafficSplit, string> = { paid: "var(--viz-cat-2)", or
 export const fmtShare = (n: number | null | undefined) =>
   n === null || n === undefined ? "—" : new Intl.NumberFormat(undefined, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
 
-export function TrafficSplitBar({ split, currency }: { split: NonNullable<TrafficModule["split"]>; currency: string }) {
+/** With `fill`, the rows spread over the height the figure is given (a card beside a taller one), never closer than usual. */
+export function TrafficSplitBar({ split, currency, fill = false }: { split: NonNullable<TrafficModule["split"]>; currency: string; fill?: boolean }) {
   return (
-    <figure className="min-w-0" data-testid="traffic-split">
+    <figure className={`min-w-0${fill ? " flex flex-1 flex-col" : ""}`} data-testid="traffic-split">
       <div
         className="animate-grow-x flex h-3 gap-[2px] overflow-hidden rounded-full bg-bg"
         role="img"
@@ -74,7 +75,7 @@ export function TrafficSplitBar({ split, currency }: { split: NonNullable<Traffi
             <div key={p.id} className="h-full" style={{ flexGrow: p.sales, flexBasis: 0, minWidth: 4, background: SPLIT_COLOR[p.id] }} title={`${p.label}: ${fmtMoney(p.sales, currency)} (${fmtPct(p.share)})`} />
           ))}
       </div>
-      <ul className="mt-3 space-y-1.5 text-sm">
+      <ul className={`mt-3 space-y-1.5 text-sm${fill ? " flex flex-1 flex-col justify-between" : ""}`}>
         {split.map((p) => (
           <li key={p.id} className="flex min-w-0 items-center gap-2" data-testid={`traffic-split-${p.id}`}>
             <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SPLIT_COLOR[p.id] }} />
