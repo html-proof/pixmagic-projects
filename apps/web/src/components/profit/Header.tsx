@@ -1,13 +1,10 @@
 "use client";
 import type { ReactNode } from "react";
 import { Download, Printer } from "lucide-react";
-import { STATEMENT_GRAINS, type StatementGrain } from "@app/shared/profit";
 import { useApp } from "@/components/AppContext";
 import { CustomDates, DateRangeSelect } from "@/components/dashboard/DateRange";
 import { fmtRange } from "@/components/dashboard/format";
 import type { StatementState } from "./useStatement";
-
-const GRAIN_LABEL: Record<StatementGrain, string> = { day: "Daily", week: "Weekly", month: "Monthly", year: "Yearly" };
 
 /** The address bar's dates, grain and section, carried to the other Profit & Loss page (the tab stays behind). */
 export function carriedQuery(): string {
@@ -19,7 +16,7 @@ export function carriedQuery(): string {
 
 /**
  * The head of both Profit & Loss pages (/profit and its detailed report): the title, the store, the
- * dates, Daily / Weekly / Monthly / Yearly, Export and Print, and the link to the other page.
+ * dates (the columns follow their length), Export and Print, and the link to the other page.
  */
 export function ProfitHeader({ s, onDownload, icon, title, sub, link }: { s: StatementState; onDownload: (() => void) | null; icon: ReactNode; title: string; sub?: string; link?: ReactNode }) {
   const { stores, store, setStoreId } = useApp();
@@ -52,13 +49,6 @@ export function ProfitHeader({ s, onDownload, icon, title, sub, link }: { s: Sta
             </select>
           )}
           <DateRangeSelect r={dates} shown={shown} id="pl-dates" label="Dates" size="sm" />
-          <div className="flex items-center rounded-lg border border-home-line bg-surface p-0.5" role="group" aria-label="Show by" data-testid="pl-grain">
-            {STATEMENT_GRAINS.map((g) => (
-              <button key={g} type="button" aria-pressed={s.grain === g} className={`h-8 rounded-md px-3 text-[13px] font-medium transition ${s.grain === g ? "bg-accent text-accent-ink shadow-sm" : "text-muted hover:text-text"}`} onClick={() => s.setGrain(g)}>
-                {GRAIN_LABEL[g]}
-              </button>
-            ))}
-          </div>
           {onDownload && (
             <button type="button" className="home-btn border border-home-line bg-surface" onClick={onDownload} title="Download the profit and loss statement as a CSV file" data-testid="pl-export">
               <Download aria-hidden className="h-4 w-4" />
