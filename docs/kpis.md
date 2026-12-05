@@ -1129,6 +1129,44 @@ Otherwise the card shows what is left of net sales after the costs it does know,
 profit" with each missing input, and links owners and admins to Settings → Costs. The figures are the
 owner's own: bizinsights checks none of them against anything.
 
+## Imported advertising costs
+
+For ad spend bizinsights can't read from a connected account (a Meta Ads or Google Ads account that
+can't be connected, or the months before it was), Profit & Loss → Expenses has **Import Advertising
+Costs**: the merchant chooses the platform, uploads the CSV file Ads Manager or Google Ads exports,
+checks the columns, reads the preview and confirms. The rules are in `@app/shared/adCostImport`; the
+server's side in core's `adCostImports.ts`; tables `ad_cost_imports` and `ad_cost_records`.
+
+- **Reading the file.** The header row is found under Google's report title; the columns by their
+  export names (Meta's "Reporting starts", "Amount spent (AUD)", Google's "Day", "Cost", "Currency
+  code"...), and the merchant picks any it can't find. Dates in any format: year first, or day first
+  or month first as the file's values show (the merchant chooses when they could be either). A row
+  covering a run of days (Meta's starts to ends) is spread evenly over them, to the cent.
+- **Nothing is dropped silently.** Every row not imported is listed with its reason: an error (no
+  date, a date that can't be read or is in the future, an amount that isn't a number or is below 0, a
+  currency without a rate) or a row left out on purpose (a totals row, nothing spent, the same
+  platform, account, campaign, ad set, ad and days as an earlier row of the file or an earlier import).
+- **Never twice.** Each record has a fingerprint unique per store, so the same spend is never
+  imported twice; the same file again is named on the preview. A day that a connected, enabled
+  account of the same platform reports (its stored history) counts the account's spend, never the
+  file's as well, unless the row names another account; the import page says how much was left out
+  that way. The owner's own advertising costs over the same dates are named on the preview, as they
+  may be the same spend entered by hand.
+- **Currency.** Spend in another currency than the store's is converted at the rate the merchant
+  gives (their card's or bank's), kept with every record and shown in the import history. No rate is
+  looked up: an import waits until each currency has one.
+- **In profit.** Imported spend is the owner's own advertising cost, a category per platform ("Meta
+  ads (imported)", "Google ads (imported)") in the advertising section, so it is in expenses,
+  advertising, operating and net profit, MER and ROAS on every page that reads the owner's costs
+  (`expenseTerms`). It isn't counted among the costs the owner keeps (`ownCount`). On a day before a
+  connected account's history starts, a platform whose imports cover the day counts 0 from the
+  account, so that day's profit can be given rather than an `ad_spend` gap.
+- **The card** shows imported Meta and Google spend and the total (as profit counts it), month by
+  month or year by year, the return on ad spend over the days whose files had a conversion value,
+  and every import with what it brought and left out. A record can be changed (amount, day,
+  campaign) or removed; a whole import rolled back (its records go; it stays in the history). Each
+  change is in the audit log.
+
 ## Shopify's own reports (sessions, gross profit, the check)
 
 Some figures only Shopify's reports can give exactly, so bizinsights asks them (ShopifyQL,

@@ -17,6 +17,7 @@ import { carriedQuery, ProfitHeader } from "@/components/profit/Header";
 import { KpiCards } from "@/components/profit/Kpis";
 import { OverviewTab } from "@/components/profit/Overview";
 import { PaymentsDialog, RecurringCosts } from "@/components/profit/RecurringCosts";
+import { ImportedAdCosts } from "@/components/profit/AdCostImports";
 import { BreakEvenTab } from "@/components/profit/BreakEven";
 import { AnalysisTab, ExpensesSummary, OperatingDays, RevenueTab } from "@/components/profit/Sections";
 import { saveFile, statementCsv } from "@/components/profit/Statement";
@@ -168,6 +169,7 @@ function ProfitView() {
                   </>
                 )}
                 <RecurringCosts s={s} onEdit={setEditing} onPayments={(expense) => setPayments({ expense, focus: null })} />
+                {s.base && <ImportedAdCosts base={s.base} canManage={s.canManage} onChanged={s.changed} />}
                 {data && <OperatingDays a={data} s={s} />}
               </>
             )}

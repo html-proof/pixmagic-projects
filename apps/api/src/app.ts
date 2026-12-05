@@ -20,6 +20,7 @@ import { pixelRoutes } from "./routes/pixel.js";
 import { dashboardRoutes } from "./routes/dashboard.js";
 import { orderRoutes } from "./routes/orders.js";
 import { businessEventRoutes } from "./routes/businessEvents.js";
+import { adCostImportRoutes, AD_COST_IMPORT_UPLOAD } from "./routes/adCostImports.js";
 import { expenseRoutes } from "./routes/expenses.js";
 import { profitRoutes } from "./routes/profit.js";
 import { workspaceRoutes } from "./routes/workspaces.js";
@@ -95,10 +96,11 @@ export function buildApp(deps: Deps): App {
     if (c.req.url.startsWith("https:")) c.res.headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
   });
 
-  // Shopify webhooks carry up to 5 MB; everything else (Meta's webhooks included) is small JSON.
+  // Shopify webhooks carry up to 5 MB, and so does an advertising cost CSV file (sent as JSON text, so
+  // a little more); everything else (Meta's webhooks included) is small JSON.
   app.use("*", (c, next) =>
     bodyLimit({
-      maxSize: c.req.path === "/webhooks/shopify" ? 5 * MB : MB,
+      maxSize: c.req.path === "/webhooks/shopify" ? 5 * MB : AD_COST_IMPORT_UPLOAD.test(c.req.path) ? 8 * MB : MB,
       onError: (c) => c.json({ error: "request", message: "Request body too large" }, 413),
     })(c, next),
   );
@@ -226,6 +228,7 @@ export function buildApp(deps: Deps): App {
   orderRoutes(app, deps);
   businessEventRoutes(app, deps);
   expenseRoutes(app, deps);
+  adCostImportRoutes(app, deps);
   profitRoutes(app, deps);
   workspaceRoutes(app, deps);
   scopeRoutes(app, deps);

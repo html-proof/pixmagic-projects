@@ -144,6 +144,7 @@ export async function deleteWorkspace(
       // What the merchant entered for each store (a Disconnect keeps it; these cascade with the store too).
       await tx.storeExpense.deleteMany({ where: { storeId: { in: storeIds } } });
       await tx.storeExpenseSettings.deleteMany({ where: { storeId: { in: storeIds } } });
+      await tx.adCostImport.deleteMany({ where: { storeId: { in: storeIds } } });
       await tx.businessEvent.deleteMany({ where: { storeId: { in: storeIds } } });
       await tx.syncJob.deleteMany({ where: { storeId: { in: storeIds } } });
       await tx.notificationPreference.deleteMany({ where: { workspaceId } });
