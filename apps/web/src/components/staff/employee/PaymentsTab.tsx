@@ -64,7 +64,7 @@ export function PaymentsTab({ employee }: { employee: EmployeeRow }) {
       ) : !list.data ? (
         <div className="skeleton h-40" aria-busy="true" aria-label="Loading" />
       ) : list.data.items.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted">No payments recorded for {employee.fullName} yet. Payments are recorded from approved payroll.</p>
+        <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted">No payments recorded for {employee.fullName} yet. You can note payments once a pay run is approved.</p>
       ) : (
         <>
           <Table label="Payment history">
@@ -110,7 +110,7 @@ export function PaymentsTab({ employee }: { employee: EmployeeRow }) {
             </tbody>
           </Table>
           <Pagination page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPage={setPage} />
-          <p className="text-xs text-muted">&ldquo;Still owed&rdquo; is what remains unpaid on that pay period now, after every payment recorded against it.</p>
+          <p className="text-xs text-muted">&ldquo;Still owed&rdquo; is what&apos;s left to pay for that pay period today, after every payment noted so far.</p>
         </>
       )}
     </div>

@@ -88,7 +88,7 @@ function EventForm({ draft, base, today, onClose, onSaved, onRemoved }: { draft:
         }}
         data-testid="event-form"
       >
-        <p className="text-sm text-muted">Mark what happened in the business on these days, so the sheet can show those days apart and set them against the rest.</p>
+        <p className="text-sm text-muted">Note what happened on these days (a sale, a campaign, a launch), so you can compare them with your other days.</p>
         <div>
           <label className="label" htmlFor={`${id}-title`}>
             Name

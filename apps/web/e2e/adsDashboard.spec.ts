@@ -84,7 +84,7 @@ test("the Advertising area sets the store's sales against the spend and shows ea
   await expect(spend).not.toContainText("$35.00");
   await expect(page.getByTestId("kpi-spend-compared")).toHaveCount(0);
   // Meta's own purchases, named as Meta's count.
-  await expect(page.getByTestId("kpi-purchases")).toContainText("Platforms' own count");
+  await expect(page.getByTestId("kpi-purchases")).toContainText("Counted by Meta and Google");
   await expect(page.getByTestId("kpi-purchases")).not.toContainText("0%");
 
   await expect(page.getByTestId("kpi-mer")).toContainText("2.29×");
@@ -167,7 +167,7 @@ test("the Advertising area sets the store's sales against the spend and shows ea
   await expect(split.getByTestId("traffic-split-paid")).toContainText("$100.00");
   await expect(split.getByTestId("traffic-split-direct")).toContainText("$60.00");
   await expect(split.getByTestId("traffic-split-organic")).toContainText("$0.00");
-  await expect(split).toContainText("Last click");
+  await expect(split).toContainText("last click");
 });
 
 test("a real Google Ads account's campaigns show Google's type, delivery and budget as the last sync stored them, on Campaign comparison and Account analytics", async ({ page }) => {
@@ -241,14 +241,14 @@ test("trend charts group by week and month, the week presets run Monday to Sunda
   // The Advertising overview's charts: per day, then added up per week (Monday to Sunday) and per month.
   await page.goto(`/advertising?${dates}`);
   const money = page.getByTestId("ads-money-chart");
-  await expect(money).toContainText("Ad spend and purchase value per day");
+  await expect(money).toContainText("What you spent and what your ads brought in, per day");
   const group = page.getByRole("combobox", { name: "Ad charts group" });
   await group.selectOption("week");
-  await expect(money).toContainText("Ad spend and purchase value per week");
-  await expect(money.locator("[aria-label*='Ad spend and purchase value per week']")).toBeVisible();
+  await expect(money).toContainText("What you spent and what your ads brought in, per week");
+  await expect(money.locator("[aria-label*='What you spent and what your ads brought in, per week']")).toBeVisible();
   await expect(money.locator("[aria-label*='ROAS per week']")).toBeVisible();
   await group.selectOption("month");
-  await expect(money).toContainText("Ad spend and purchase value per month");
+  await expect(money).toContainText("What you spent and what your ads brought in, per month");
   // Clicks, reach and store visits are said to be different counts, never added together; the page prints.
   await expect(page.getByTestId("measures-differ")).toContainText("never added together");
   await expect(page.getByTestId("ad-print")).toBeVisible();
@@ -261,18 +261,18 @@ test("trend charts group by week and month, the week presets run Monday to Sunda
   // The dashboard's sales chart, by week and by month.
   await page.goto(`/dashboard?${dates}`);
   const sales = page.getByTestId("trend-sales");
-  await expect(sales.getByRole("heading")).toContainText("daily");
+  await expect(sales.getByRole("heading")).toContainText("day by day");
   const salesGroup = page.getByRole("combobox", { name: "Sales chart groups" });
   await salesGroup.selectOption("week");
-  await expect(sales.getByRole("heading")).toContainText("weekly");
+  await expect(sales.getByRole("heading")).toContainText("week by week");
   await salesGroup.selectOption("month");
-  await expect(sales.getByRole("heading")).toContainText("monthly");
+  await expect(sales.getByRole("heading")).toContainText("month by month");
 
   // Last week and this week: calendar weeks from Monday, in the store's zone (UTC here). A week has
   // nothing to group by week or month, so the chart is back to days.
   await page.getByLabel("Dates").selectOption("lastweek");
   await expect(page).toHaveURL(/preset=lastweek/);
-  await expect(sales.getByRole("heading")).toContainText("daily");
+  await expect(sales.getByRole("heading")).toContainText("day by day");
   await expect(salesGroup).toHaveCount(0);
   await page.getByLabel("Dates").selectOption("wtd");
   await expect(page).toHaveURL(/preset=wtd/);

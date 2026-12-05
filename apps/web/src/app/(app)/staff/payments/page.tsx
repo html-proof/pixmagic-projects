@@ -69,7 +69,7 @@ export default function PaymentsPage() {
     <>
       <PageHeader
         title="Payment history"
-        sub="Payments recorded against approved payroll."
+        sub="What you've paid each person for approved pay runs."
         actions={
           manage ? (
             <button type="button" className="btn-primary h-10" onClick={() => setRecording(true)}>
@@ -177,7 +177,7 @@ export default function PaymentsPage() {
             ) : (
               <EmptyState
                 title="No payments recorded yet"
-                body="Once a payroll is approved and you've paid people through your bank or provider, record the payments here to keep track of what's still owed."
+                body="Once a pay run is approved and you've paid people through your bank or provider, note the payments here to see what's still owed."
                 action={
                   <Link className="btn-secondary" href="/staff/payroll">
                     Go to Payroll
@@ -198,7 +198,7 @@ export default function PaymentsPage() {
                     <Th>Reference</Th>
                     <Th>Status</Th>
                     <Th>Recorded by</Th>
-                    <Th right>Outstanding after</Th>
+                    <Th right>Still owed after</Th>
                     {manage && <Th>Actions</Th>}
                   </tr>
                 </thead>

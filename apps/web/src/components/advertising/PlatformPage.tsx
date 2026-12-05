@@ -21,10 +21,10 @@ import { useAccountChoices, useAdvertising } from "./useAdvertising";
 // ---------------------------------------------------------------------------
 
 const ABOUT: Record<AdProvider, string> = {
-  meta: "What Meta charged for your Facebook and Instagram ads, and what Meta credits to them. Purchases are Meta's own count, not your Shopify orders.",
-  google: "What Google charged for your ads, and what Google credits to them: purchases, and its other conversions (leads, sign-ups, calls) apart from them.",
+  meta: "What you spent on Facebook and Instagram ads, and the sales Meta says they brought. Sales here are Meta's own count, not your Shopify orders.",
+  google: "What you spent on Google ads, and the sales Google says they brought, plus other results Google counts (leads, sign-ups, calls) shown separately.",
   adsense:
-    "What AdSense estimates the ads on your site earned: money in, never added to what you spend on ads. AdSense finalizes each month in the first days of the next: figures are marked Estimated until then, Final after.",
+    "What the ads on your own site earned you, kept separate from what you spend on ads. AdSense confirms each month's earnings in the first days of the next month: until then they show as Estimated, then Final.",
 };
 
 export function PlatformPage({ platform }: { platform: AdProvider }) {
@@ -50,7 +50,7 @@ export function PlatformPage({ platform }: { platform: AdProvider }) {
         <div className="card flex flex-wrap items-center justify-between gap-2 text-sm" data-testid="google-analytics-link">
           <span>
             <span className="font-medium">Account analytics</span>
-            <span className="text-muted"> · one Google Ads account&apos;s campaigns, conversions, devices, audience and recommendations (the Google Ads demo&apos;s too)</span>
+            <span className="text-muted"> · one Google Ads account in detail: campaigns, sales and sign-ups, devices, audience and Google&apos;s suggestions (the demo too)</span>
           </span>
           <Link className="text-xs text-accent underline" href="/advertising/google/analytics">
             Open account analytics

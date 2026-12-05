@@ -50,21 +50,21 @@ export function AttributionSummary({ ov }: { ov: Overview }) {
           What your store recorded
         </>
       }
-      sub="From your Shopify orders, whatever the ad platforms claim. Orders count for the site their last visit came from (the last click)."
+      sub="From your own Shopify orders, not what the ad platforms claim. Each order counts for the site the buyer came from just before buying (the last click)."
     >
       <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @4xl:grid-cols-4">
         {m && (
           <>
             <Fig label="Sales from Meta and Google sites" value={money(sales)} sub={`${plural(orders, "order")} · Facebook, Instagram, Google and YouTube`} testid="attr-sales" />
-            <Fig label="Average order from those sites" value={orders > 0 ? money(sales / orders) : "—"} sub="Their sales ÷ their orders" testid="attr-aov" />
+            <Fig label="Average order from those sites" value={orders > 0 ? money(sales / orders) : "—"} sub="Their sales divided by their orders" testid="attr-aov" />
             {tagged !== null && taggedSales !== null && (
-              <Fig label="From links tagged as ads" value={money(taggedSales)} sub={`${plural(tagged, "order")}: the sales Shopify credits to the ads`} testid="attr-tagged" />
+              <Fig label="From links tagged as ads" value={money(taggedSales)} sub={`${plural(tagged, "order")} Shopify credits to your ads`} testid="attr-tagged" />
             )}
             {tagged !== null && spend !== null && (
               <Fig
-                label="Ad cost per tagged-ad order"
+                label="Ad cost per order from ads"
                 value={tagged > 0 ? money(spend / tagged) : "—"}
-                sub="Ad spend ÷ the orders Shopify credits to tagged ads"
+                sub="Ad spend divided by the orders Shopify credits to your ads"
                 testid="attr-cost-per-order"
               />
             )}
@@ -79,7 +79,7 @@ export function AttributionSummary({ ov }: { ov: Overview }) {
         {c && (
           <>
             <Fig label="New customers (whole store)" value={fmtNum(c.newCustomers)} sub={`${fmtNum(c.returningCustomers)} returning${c.returningCustomerRate !== null ? `: ${fmtPct(c.returningCustomerRate)} of customers` : ""}`} testid="attr-new-customers" />
-            {spend !== null && <Fig label="Ad spend per new customer" value={c.newCustomers > 0 ? money(spend / c.newCustomers) : "—"} sub="Ad spend ÷ every new customer, whatever brought them" testid="attr-cost-per-customer" />}
+            {spend !== null && <Fig label="Ad spend per new customer" value={c.newCustomers > 0 ? money(spend / c.newCustomers) : "—"} sub="Ad spend divided by all new customers, wherever they came from" testid="attr-cost-per-customer" />}
           </>
         )}
         {refunds && (
@@ -91,10 +91,10 @@ export function AttributionSummary({ ov }: { ov: Overview }) {
           />
         )}
       </div>
-      {!m && <p className="mt-3 text-xs text-muted">Where each order came from needs your store&apos;s traffic sources, which you aren&apos;t shown.</p>}
+      {!m && <p className="mt-3 text-xs text-muted">You don&apos;t have access to where your store&apos;s orders came from.</p>}
       <p className="mt-3 text-xs text-muted">
-        A tagged link carries utm_medium such as cpc or paid, or an ad click id; an ad whose links carry none counts as a visit from its site. New customers and refunds are your whole
-        store&apos;s, so a cost per customer here is spend over every new customer, not only the ones the ads brought.
+        A link counts as an ad when it is tagged as one (for example utm_medium=cpc) or carries an ad click id; an ad link with no tag counts as a plain visit from that site. New customers
+        and refunds are your whole store&apos;s, so the cost per new customer counts every new customer, not only the ones your ads brought.
       </p>
     </AdCard>
   );

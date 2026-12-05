@@ -17,11 +17,11 @@ import { useAccountChoices, useAdvertisingQuestion, useQueryParam } from "./useA
 // ---------------------------------------------------------------------------
 
 const REPORTS = [
-  { id: "ads_summary", label: "Summary", need: "marketing.ads", about: "The overview's figures: ad spend, the platforms' own purchases and ROAS, your Shopify sales per unit of spend (MER) and AdSense's earnings." },
-  { id: "ads_platforms", label: "By platform", need: "marketing.ads", about: "Each platform's totals for the dates; one without every day stored says Unavailable and why." },
-  { id: "ads_daily", label: "By day", need: "marketing.ads", about: "Each platform's spend, impressions, clicks and own purchases day by day; a day without figures says so, never 0." },
+  { id: "ads_summary", label: "Summary", need: "marketing.ads", about: "The overview's figures: ad spend, the sales Meta and Google say their ads brought, their sales vs spend (ROAS), your store sales vs ad spend (MER) and AdSense earnings." },
+  { id: "ads_platforms", label: "By platform", need: "marketing.ads", about: "Each platform's totals for the dates. If some days are missing, it says Unavailable and why." },
+  { id: "ads_daily", label: "By day", need: "marketing.ads", about: "Each platform's spend, times shown, clicks and sales, day by day. A day with no figures says so instead of showing 0." },
   { id: "ads_campaigns", label: "Campaigns", need: "marketing.campaigns", about: "Every campaign with its account and its figures." },
-  { id: "adsense_daily", label: "AdSense by day", need: "marketing.ads", about: "AdSense's estimated earnings, page views, impressions and clicks day by day: money in, kept apart from ad spend." },
+  { id: "adsense_daily", label: "AdSense by day", need: "marketing.ads", about: "What the ads on your site earned, with page views, times shown and clicks, day by day. Kept separate from your ad spend." },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; need: AccessKey; about: string }>;
 type ReportId = (typeof REPORTS)[number]["id"];
 
@@ -62,7 +62,7 @@ export function AdvertisingReports() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="page-title">Advertising reports</h1>
-            <p className="mt-1 text-sm text-muted">Each report as it downloads, for the dates picked. The CSV holds exactly these rows.</p>
+            <p className="mt-1 text-sm text-muted">Pick a report to see it here for the dates you chose. The CSV download has exactly these rows.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <DateRangeSelect r={q.dates} shown={t ? { range: t.range, timezone: store?.timezone ?? "UTC" } : null} id="report-dates" label="Dates" size="sm" />

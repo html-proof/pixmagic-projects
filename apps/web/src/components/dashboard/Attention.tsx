@@ -88,7 +88,7 @@ export function attentionItems(ov: Overview, currency: string): { items: Attenti
         level: "tip",
         text: `Most shoppers who leave stop at "${STEP_LABEL[leak.step].toLowerCase()}" (${plural(leak.left, "visit")}). To keep more of them, ${hint}.`,
         topic: "shoppers",
-        action: "See the shopping funnel",
+        action: "See where shoppers leave",
       });
     }
   }

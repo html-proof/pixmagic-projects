@@ -39,8 +39,8 @@ interface ReportsAnswer {
   unitsByFulfillmentLocation: null;
 }
 
-const SELL_THROUGH = "Units sold ÷ (units sold + units on hand now).";
-const TURNOVER = "Cost of the units sold ÷ the average stock value at cost over the period, from the daily stock records.";
+const SELL_THROUGH = "Out of everything you had (what you sold plus what you still have), the share you sold. Higher means it sells well.";
+const TURNOVER = "How many times you sold through your stock in this period, judged by what it cost you. Higher means stock doesn't sit around long.";
 
 /**
  * Charts over a period, in the look of the Stitch design's Stock pages (its screen 23 draws the
@@ -60,7 +60,7 @@ export default function InventoryReportsPage() {
 
   return (
     <>
-      <PageHeader title="Inventory reports" sub="Stock over time, what sells and what doesn't, and where stock is." actions={status && <RangePicker value={range} onChange={setRange} timeZone={tz} />} />
+      <PageHeader title="Inventory reports" sub="How your stock changed, what sells and what doesn't, and where your stock is." actions={status && <RangePicker value={range} onChange={setRange} timeZone={tz} />} />
       <ConnectCard capability="stock_levels" />
       {error && !data ? (
         <LoadError what="the reports" error={error} onRetry={reload} busy={loading} />
@@ -72,12 +72,12 @@ export default function InventoryReportsPage() {
         </div>
       ) : (
         <div className={`space-y-4 ${loading ? "opacity-70" : ""}`}>
-          <section aria-label="Sales velocity and sell-through" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
-            <FigureTile testId="report-units" title="Units sold" value={fmtNum(data.products.unitsSold)} sub={data.products.ordersCoverRange ? "In the period, less returns" : "The imported orders don't cover the whole period"} />
-            <FigureTile testId="report-per-day" title="Units per day" value={fmtNum(data.products.perDay)} />
+          <section aria-label="Sales in this period" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+            <FigureTile testId="report-units" title="Units sold" value={fmtNum(data.products.unitsSold)} sub={data.products.ordersCoverRange ? "In this period, minus returns" : "bizinsights doesn't have orders for the whole period yet"} />
+            <FigureTile testId="report-per-day" title="Sold per day" value={fmtNum(data.products.perDay)} />
             <FigureTile
               testId="report-sell-through"
-              title="Sell-through"
+              title="% of stock sold"
               icon={<DefinedMark definition={SELL_THROUGH} />}
               value={data.products.sellThrough === null ? "—" : `${fmtNum(data.products.sellThrough)}%`}
               sub={<span className="sr-only">{SELL_THROUGH}</span>}
@@ -85,7 +85,7 @@ export default function InventoryReportsPage() {
             {data.turnover && (
               <FigureTile
                 testId="report-turnover"
-                title="Inventory turnover"
+                title="Times stock sold through"
                 icon={<DefinedMark definition={TURNOVER} />}
                 value={data.turnover.value === null ? "—" : `${fmtNum(data.turnover.value)}×`}
                 sub={
@@ -96,11 +96,11 @@ export default function InventoryReportsPage() {
                 }
               />
             )}
-            <FigureTile testId="report-stockouts" title="Times items sold out" value={fmtNum(data.stockouts.total)} sub="Available falling to 0, as seen" />
+            <FigureTile testId="report-stockouts" title="Times items sold out" value={fmtNum(data.stockouts.total)} sub="Times an item hit 0 left" />
           </section>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card id="trend-available" title="Available stock over time">
+            <Card id="trend-available" title="Your stock over time">
               {recorded.length >= 2 ? (
                 <LineChart
                   days={recorded.map((d) => d.day)}
@@ -111,21 +111,21 @@ export default function InventoryReportsPage() {
                   format={(v) => `${fmtNum(v)} units`}
                   fmtAxis={(v) => fmtNum(v)}
                   integer
-                  label="Available and on-hand units at each recorded day's end"
+                  label="Available and on-hand units at the end of each day"
                 />
               ) : (
-                <SoftNote>{recorded.length === 1 ? `One day recorded so far (${fmtDay(recorded[0]!.day)}): ${fmtNum(recorded[0]!.available)} available.` : "No day recorded in this period yet."}</SoftNote>
+                <SoftNote>{recorded.length === 1 ? `Only one day so far (${fmtDay(recorded[0]!.day)}): ${fmtNum(recorded[0]!.available)} to sell.` : "No days recorded in this period yet."}</SoftNote>
               )}
               <Note>{trendNote(data)}</Note>
             </Card>
             {status?.can.costs && (
               <Card
                 id="trend-value"
-                title="Stock value over time"
+                title="What your stock is worth over time"
                 aside={
                   lastValue && (
                     <span>
-                      <span className="text-lg font-semibold text-text tabular-nums">{fmtMoney(lastValue.costValue ?? null, currency)}</span> at cost, {fmtDay(lastValue.day)}
+                      <span className="text-lg font-semibold text-text tabular-nums">{fmtMoney(lastValue.costValue ?? null, currency)}</span> cost, {fmtDay(lastValue.day)}
                     </span>
                   )
                 }
@@ -134,20 +134,20 @@ export default function InventoryReportsPage() {
                   <LineChart
                     days={recorded.map((d) => d.day)}
                     series={[
-                      { key: "cost", label: "At cost", color: "var(--viz-cat-1)", values: recorded.map((d) => d.costValue ?? 0) },
-                      { key: "retail", label: "At selling price", color: "var(--viz-cat-3)", values: recorded.map((d) => d.retailValue ?? 0) },
+                      { key: "cost", label: "What it cost you", color: "var(--viz-cat-1)", values: recorded.map((d) => d.costValue ?? 0) },
+                      { key: "retail", label: "What it would sell for", color: "var(--viz-cat-3)", values: recorded.map((d) => d.retailValue ?? 0) },
                     ]}
                     format={(v) => fmtMoney(v, currency)}
                     fmtAxis={(v) => fmtMoneyCompact(v, currency)}
-                    label="Stock value at cost and at selling price at each recorded day's end"
+                    label="What your stock cost you and what it would sell for, at the end of each day"
                   />
                 ) : (
-                  <SoftNote>Needs two recorded days.</SoftNote>
+                  <SoftNote>Shows once there are two days of records.</SoftNote>
                 )}
-                <Note>On-hand units at cost (items with a cost) and at selling price, at each recorded day&apos;s end. Retail value isn&apos;t sales or profit.</Note>
+                <Note>Your stock at the end of each day: what you paid for it (items with a cost entered) and what it would bring in at today&apos;s prices. That isn&apos;t sales or profit.</Note>
               </Card>
             )}
-            <Card id="trend-low-out" title="Low and out of stock over time">
+            <Card id="trend-low-out" title="Items running low or sold out, over time">
               {recorded.length >= 2 ? (
                 <LineChart
                   days={recorded.map((d) => d.day)}
@@ -158,14 +158,14 @@ export default function InventoryReportsPage() {
                   format={(v) => fmtNum(v)}
                   fmtAxis={(v) => fmtNum(v)}
                   integer
-                  label="Low-stock and out-of-stock variants at each recorded day's end"
+                  label="Items running low and items sold out at the end of each day"
                 />
               ) : (
-                <SoftNote>Needs two recorded days.</SoftNote>
+                <SoftNote>Shows once there are two days of records.</SoftNote>
               )}
-              <Note>Variants low and out of stock at each recorded day&apos;s end.</Note>
+              <Note>How many items were running low or sold out at the end of each day.</Note>
             </Card>
-            <Card id="movement" title="Stock movement">
+            <Card id="movement" title="Stock added and taken off">
               {data.movement.some((m) => m.added || m.removed) ? (
                 <LineChart
                   days={data.movement.map((m) => m.day)}
@@ -177,24 +177,24 @@ export default function InventoryReportsPage() {
                   fmtAxis={(v) => fmtNum(v)}
                   integer
                   bars
-                  label="Available units added and taken off per day"
+                  label="Units added and taken off each day"
                 />
               ) : (
-                <SoftNote>No stock changes seen in this period.</SoftNote>
+                <SoftNote>No stock changes in this period.</SoftNote>
               )}
-              <Note>Available units added and taken off each day, as bizinsights saw the changes (sales, restocks, changes made here).</Note>
+              <Note>Units added and taken off each day: sales, deliveries and changes made here.</Note>
             </Card>
 
             <Card id="top-sellers" title="Top sellers">
               <PerfTable rows={data.products.top} currency={currency} empty="Nothing sold in this period." money={!!status?.can.costs} />
               <Note>
-                Items sold in the period less items returned, as Shopify&apos;s sales by product count them; revenue is net sales before tax. Most sold first.
-                {data.products.ordersCoverRange ? "" : " The imported orders don't cover the whole period."}
+                Items sold in this period, minus returns. Sales are after discounts and returns, before tax. Best sellers first.
+                {data.products.ordersCoverRange ? "" : " bizinsights doesn't have orders for the whole period yet."}
               </Note>
             </Card>
-            <Card id="slow-movers" title="Slow movers">
+            <Card id="slow-movers" title="Slow sellers">
               <PerfTable rows={data.products.slow} currency={currency} empty="No items with stock." money={!!status?.can.costs} />
-              <Note>Items with stock available that sold the fewest units in the period.</Note>
+              <Note>Items you have in stock that sold the least in this period.</Note>
             </Card>
 
             {data.stockouts.items.length > 0 && (
@@ -207,7 +207,7 @@ export default function InventoryReportsPage() {
                     </li>
                   ))}
                 </ul>
-                <Note>Available falling to 0, as seen.</Note>
+                <Note>How many times each item hit 0 left.</Note>
               </Card>
             )}
             <Card id="by-location" title="Stock by location">
@@ -219,14 +219,14 @@ export default function InventoryReportsPage() {
                   })()}
                 </ul>
               ) : (
-                <SoftNote>Needs stock-level access in Shopify.</SoftNote>
+                <SoftNote>Shows once you give bizinsights access to stock levels in Shopify.</SoftNote>
               )}
-              <Note>Available units at each location now. Which location fulfilled each sale isn&apos;t in the orders bizinsights imports, so units sold by location aren&apos;t shown.</Note>
+              <Note>Units you can sell at each location right now. Shopify doesn&apos;t tell bizinsights which location sent each order, so sales by location aren&apos;t shown.</Note>
             </Card>
             {data.movement.length > 0 && data.movement.some((m) => m.bizinsights) && (
               <Card id="made-here" title="Changes made in bizinsights">
-                <ColumnChart values={data.movement.map((m) => Math.abs(m.bizinsights))} labels={data.movement.map((m) => `${fmtDay(m.day)}: ${m.bizinsights > 0 ? "+" : ""}${fmtNum(m.bizinsights)}`)} highlight={null} format={(n) => fmtNum(n)} label="Net units changed in bizinsights per day" />
-                <Note>Net available units changed from bizinsights each day.</Note>
+                <ColumnChart values={data.movement.map((m) => Math.abs(m.bizinsights))} labels={data.movement.map((m) => `${fmtDay(m.day)}: ${m.bizinsights > 0 ? "+" : ""}${fmtNum(m.bizinsights)}`)} highlight={null} format={(n) => fmtNum(n)} label="Units changed in bizinsights each day" />
+                <Note>Units added or taken off from bizinsights each day, added together.</Note>
               </Card>
             )}
           </div>
@@ -238,7 +238,7 @@ export default function InventoryReportsPage() {
 
 function trendNote(d: ReportsAnswer): string {
   const days = d.trend.length;
-  return `Each day's end, from bizinsights' own stock records: ${fmtNum(d.recordedDays)} of ${fmtNum(days)} days recorded. Days before bizinsights followed the stock aren't filled in.`;
+  return `Available: units you can sell. On hand: everything at your locations, including units promised to orders. Shown at the end of each day: bizinsights has ${fmtNum(d.recordedDays)} of these ${fmtNum(days)} days. Days before it started watching your stock are blank.`;
 }
 
 /** What a card shows and where it comes from, at its foot. */
@@ -251,11 +251,11 @@ function PerfTable({ rows, currency, empty, money }: { rows: PerfRow[]; currency
       <KitHead>
         <tr>
           <KitTh>Item</KitTh>
-          <KitTh right>Units</KitTh>
+          <KitTh right>Sold</KitTh>
           <KitTh right>Per day</KitTh>
-          {money && <KitTh right>Revenue</KitTh>}
+          {money && <KitTh right>Sales</KitTh>}
           <KitTh right>On hand</KitTh>
-          <KitTh right>Sell-through</KitTh>
+          <KitTh right>% of stock sold</KitTh>
         </tr>
       </KitHead>
       <tbody>

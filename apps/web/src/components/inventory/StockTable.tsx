@@ -122,7 +122,7 @@ export function StockTable({ fixed = {}, planning = false, title, view, aside }:
   const applyThreshold = async () => {
     const value = bulkThreshold.trim() === "" ? null : Number(bulkThreshold);
     if (value !== null && (!Number.isInteger(value) || value < 0)) {
-      toast("error", "Enter a whole number of units, or leave it empty to go back to the store's threshold.");
+      toast("error", "Enter a whole number of units, or leave it empty to use your store's usual low-stock level.");
       return;
     }
     let done = 0;
@@ -134,7 +134,7 @@ export function StockTable({ fixed = {}, planning = false, title, view, aside }:
         /* counted below */
       }
     }
-    toast(done === selected.size ? "success" : "error", `Threshold ${value === null ? "reset" : `set to ${value}`} for ${done} of ${selected.size} items.`);
+    toast(done === selected.size ? "success" : "error", `Low-stock level ${value === null ? "reset" : `set to ${value}`} for ${done} of ${selected.size} items.`);
     setSelected(new Set());
     setBulkThreshold("");
     void reload();
@@ -296,7 +296,7 @@ export function StockTable({ fixed = {}, planning = false, title, view, aside }:
       ) : shown.total === 0 ? (
         <EmptyState
           title={chips.length ? "Nothing matches these filters" : fixed.status === "low" ? "Nothing is running low" : fixed.status === "out" ? "Nothing is out of stock" : "No products yet"}
-          body={chips.length ? "Try fewer filters or another search." : fixed.status ? "Items appear here as soon as their stock reaches the low-stock threshold." : "Products appear once the store's catalog is imported from Shopify."}
+          body={chips.length ? "Try fewer filters or another search." : fixed.status ? "Items show up here as soon as their stock drops to your low-stock level." : "Your products show up here once bizinsights has read them from Shopify."}
         />
       ) : (
         <section aria-label={title} className={`home-card animate-rise min-w-0 overflow-hidden ${loading ? "opacity-70" : ""}`} aria-busy={loading}>
@@ -313,9 +313,9 @@ export function StockTable({ fixed = {}, planning = false, title, view, aside }:
               </button>
               {can?.alerts && (
                 <span className="flex items-center gap-1">
-                  <input className="input h-8 w-28 px-2 py-1 text-xs" inputMode="numeric" placeholder="Threshold" aria-label="Low-stock threshold for the selected items" value={bulkThreshold} onChange={(e) => setBulkThreshold(e.target.value)} />
+                  <input className="input h-8 w-28 px-2 py-1 text-xs" inputMode="numeric" placeholder="Low at" aria-label="Low-stock level for the selected items" value={bulkThreshold} onChange={(e) => setBulkThreshold(e.target.value)} />
                   <button type="button" className="home-btn h-8 border border-home-line bg-surface" onClick={applyThreshold}>
-                    Set threshold
+                    Set low-stock level
                   </button>
                 </span>
               )}
@@ -342,6 +342,11 @@ export function StockTable({ fixed = {}, planning = false, title, view, aside }:
               </tbody>
             </KitTable>
           </div>
+          {levels && !planning && (
+            <p className="border-t border-home-line px-4 pt-3 text-xs text-muted sm:px-5">
+              Available: in stock and not yet promised to an order. On hand: everything at the location, including what&apos;s promised. Committed: in orders you haven&apos;t sent yet. Incoming: on its way to you.
+            </p>
+          )}
           <div className="px-4 pb-4 sm:px-5">
             <Pagination page={shown.page} pageSize={shown.pageSize} total={shown.total} onPage={(p) => setPage(p)} />
           </div>
@@ -407,17 +412,17 @@ function Head({ planning, levels, costs, sort, pickAll }: { planning: boolean; l
         {levels && !planning && col("On hand", "on_hand", true)}
         {levels && !planning && col("Committed", "committed", true)}
         {levels && col("Incoming", "incoming", true)}
-        {!planning && costs && <KitTh right>Cost</KitTh>}
-        {!planning && costs && col("Value", "value", true)}
+        {!planning && costs && <KitTh right>Cost each</KitTh>}
+        {!planning && costs && col("Stock cost", "value", true)}
         {planning && (
           <KitTh right>
-            <Defined label="Sold per day" definition="Units sold per day over the last 30 days. Needs 14 days of imported orders." />
+            <Defined label="Sold per day" definition="How many you sold a day, on average, over the last 30 days. Needs at least 14 days of orders." />
           </KitTh>
         )}
-        {planning && <KitTh>Days left</KitTh>}
+        {planning && <KitTh>Runs out in</KitTh>}
         {planning && (
           <KitTh right>
-            <Defined label="Suggested order" definition="Units to order now to cover the lead time and the days of sales set in Stock settings, plus oversold units in orders not yet fulfilled, less what's available and incoming." />
+            <Defined label="Suggested order" definition="How many to order now so you don't run out while you wait for the delivery and for the days after it (both set in Stock settings). Takes off what you have and what's on its way, and adds items sold with no stock that you haven't sent yet." />
           </KitTh>
         )}
         {!planning && <KitTh>Status</KitTh>}
@@ -493,7 +498,7 @@ function Row({ r, locationId, levels, planning, costs, history, currency, locati
       <KitTd className="text-xs whitespace-nowrap text-muted">{whereFrom(r, locationName)}</KitTd>
       <KitTd right>
         {r.tracked ? <Qty value={r.available} strong /> : dash}
-        {planning && r.tracked && <span className="block text-[11px] text-muted">≤ {fmtNum(r.threshold)} is low</span>}
+        {planning && r.tracked && <span className="block text-[11px] text-muted">Low at {fmtNum(r.threshold)} or fewer</span>}
       </KitTd>
       {levels && !planning && <KitTd right>{r.tracked ? <Qty value={r.onHand} /> : dash}</KitTd>}
       {levels && !planning && <KitTd right>{r.tracked ? <Qty value={r.committed} /> : dash}</KitTd>}
@@ -510,7 +515,7 @@ function Row({ r, locationId, levels, planning, costs, history, currency, locati
       {!planning && (
         <KitTd>
           <StockBadge status={r.status} />
-          {r.tracked && r.status !== "untracked" && <span className="mt-0.5 block text-[11px] text-muted">≤ {fmtNum(r.threshold)} is low</span>}
+          {r.tracked && r.status !== "untracked" && <span className="mt-0.5 block text-[11px] text-muted">Low at {fmtNum(r.threshold)} or fewer</span>}
         </KitTd>
       )}
       {!planning && <KitTd className="text-xs whitespace-nowrap text-muted">{fmtRelative(r.updatedAt) ?? "—"}</KitTd>}
@@ -551,7 +556,7 @@ function PhoneRow({ r, locationId, levels, planning, costs, history, currency, l
             <p className="mt-1 text-xs text-muted">
               {r.dailyRate !== null && <>{fmtNum(r.dailyRate)} sold per day · </>}
               suggested order {r.restock === null ? "—" : <span className="font-medium text-text tabular-nums">{fmtNum(r.restock)}</span>}
-              {levels && r.incoming ? ` · ${fmtNum(r.incoming)} incoming` : ""}
+              {levels && r.incoming ? ` · ${fmtNum(r.incoming)} on the way` : ""}
             </p>
           </>
         ) : (
@@ -569,12 +574,12 @@ function PhoneRow({ r, locationId, levels, planning, costs, history, currency, l
             </p>
             {costs && (
               <p className="mt-1 text-xs text-muted">
-                Cost {r.unitCost === null || r.unitCost === undefined ? "not recorded" : fmtMoney(r.unitCost, currency)}
-                {r.tracked && r.stockValue !== null && r.stockValue !== undefined ? ` · value ${fmtMoney(r.stockValue, currency)}` : ""}
+                Cost each {r.unitCost === null || r.unitCost === undefined ? "not entered" : fmtMoney(r.unitCost, currency)}
+                {r.tracked && r.stockValue !== null && r.stockValue !== undefined ? ` · stock cost ${fmtMoney(r.stockValue, currency)}` : ""}
               </p>
             )}
             <p className="mt-1 text-[11px] text-muted">
-              {r.tracked && r.status !== "untracked" ? `≤ ${fmtNum(r.threshold)} is low · ` : ""}updated {fmtRelative(r.updatedAt) ?? "—"}
+              {r.tracked && r.status !== "untracked" ? `Low at ${fmtNum(r.threshold)} or fewer · ` : ""}updated {fmtRelative(r.updatedAt) ?? "—"}
             </p>
           </>
         )}

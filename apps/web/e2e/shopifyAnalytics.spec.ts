@@ -186,8 +186,8 @@ test("repeat customers and monthly cohorts count the stored orders' customers", 
   await expect(repeat.getByRole("heading", { name: "Repeat customers" })).toBeVisible({ timeout: 20_000 });
   const dates = repeat.getByTestId("customers-dates");
   // A and B ordered (the guest is no customer); only A twice: 3 orders, $120 of net sales.
-  await expect(statValue(dates, "Repeat purchase rate")).toHaveText("50%", { timeout: 15_000 });
-  await expect(stat(dates, "Repeat purchase rate")).toContainText("1 of 2 customers");
+  await expect(statValue(dates, "Bought again")).toHaveText("50%", { timeout: 15_000 });
+  await expect(stat(dates, "Bought again")).toContainText("1 of 2 customers");
   await expect(statValue(dates, "Orders per customer")).toHaveText("1.5");
   await expect(statValue(dates, "Net sales per customer")).toHaveText("$60.00");
   await expect(statValue(dates, "Orders without a known customer")).toHaveText("1");
@@ -195,12 +195,12 @@ test("repeat customers and monthly cohorts count the stored orders' customers", 
   const acquired = repeat.getByTestId("customers-acquired");
   await expect(acquired).toContainText("Customers who first bought since");
   await expect(statValue(acquired, "Customers")).toHaveText("2");
-  await expect(statValue(acquired, "Repeat purchase rate")).toHaveText("50%");
+  await expect(statValue(acquired, "Bought again")).toHaveText("50%");
   await expect(statValue(acquired, "Orders per customer")).toHaveText("1.5");
   await expect(repeat.getByTestId("customers-unknown")).toHaveCount(0);
 
   const cohorts = page.getByTestId("module-d-cohorts");
-  await expect(cohorts.getByRole("heading", { name: "Monthly cohorts" })).toBeVisible();
+  await expect(cohorts.getByRole("heading", { name: "Customers by month of first order" })).toBeVisible();
   const table = cohorts.getByTestId("cohort-table");
   await expect(table.getByRole("columnheader")).toHaveText(["First order", "Customers", "Month 0", "Month 1", "Month 2"], { timeout: 15_000 });
   // A and B first bought two months back: nobody again that month, A the month after, nobody so far this month.
@@ -210,7 +210,7 @@ test("repeat customers and monthly cohorts count the stored orders' customers", 
   await expect(table.getByTestId(`cohort-${m0}`).getByRole("cell")).toHaveText(["0", /^—\s*so far$/, "", ""]);
   await expect(cohorts.getByTestId("customers-coverage")).toContainText("Customers are known on the orders bizinsights holds from");
   // What a customer of the cohort has spent so far: $90 ÷ 2 in its first month, $120 ÷ 2 from the next.
-  await cohorts.getByLabel("Cohort figure", { exact: true }).selectOption("value");
+  await cohorts.getByLabel("What the boxes show", { exact: true }).selectOption("value");
   await expect(table.getByTestId(`cohort-${m2}`).getByRole("cell")).toHaveText(["2", "$45.00", "$60.00", /^\$60\.00\s*so far$/]);
 });
 

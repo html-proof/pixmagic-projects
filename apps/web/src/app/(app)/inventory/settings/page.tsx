@@ -85,10 +85,10 @@ export default function StockSettingsPage() {
           <Card id="alerts" title="Low stock and alerts">
             <div className="space-y-4">
               <p className="-mt-2 text-sm text-muted">
-                An item is low when its available units, counting every location, are at or below the threshold; out at 0 or below. An item or a product can have its own threshold, set from its panel. People are told once when an item becomes low or sells out, not again while it stays that way. Alerts start once stock levels are connected or these settings are saved.
+                An item is running low when the units you can sell, across all your locations, drop to this number or below; it&apos;s sold out at 0. You can give one item its own number from its product panel. You hear once when an item runs low or sells out, not again while it stays that way. Alerts start once stock levels are connected or you save these settings.
               </p>
               <fieldset disabled={!canAlerts} className="grid gap-4 sm:grid-cols-2">
-                <Field label="Low-stock threshold (units)" htmlFor="threshold" hint={`Default ${INVENTORY_DEFAULTS.lowStockThreshold}.`}>
+                <Field label="Running low at (units)" htmlFor="threshold" hint={`Default ${INVENTORY_DEFAULTS.lowStockThreshold}.`}>
                   <input id="threshold" className="input" inputMode="numeric" value={alerts.lowStockThreshold} onChange={(e) => setAlerts({ ...alerts, lowStockThreshold: e.target.value })} />
                 </Field>
                 <div className="space-y-2 text-sm">
@@ -146,19 +146,19 @@ export default function StockSettingsPage() {
             </div>
           </Card>
 
-          <Card id="checks" title="Checks against Shopify and restock planning">
+          <Card id="checks" title="Checks with Shopify and reorder planning">
             <div className="space-y-4">
               <p className="-mt-2 text-sm text-muted">
-                Shopify tells bizinsights about each stock change as it happens. On top of that, every stock level is read again on this schedule and compared with Shopify; any difference is corrected and shown in the stock history. The lead time and the days of sales to cover work out the suggested order on the Inventory overview, Low stock and Out of stock pages.
+                Shopify tells bizinsights about each stock change as it happens. As a safety net, bizinsights also checks all your stock with Shopify this often and fixes anything that doesn&apos;t match. The two delivery numbers decide the suggested order on the overview, Low stock and Out of stock pages.
               </p>
               <fieldset disabled={!canSettings} className="grid gap-4 sm:grid-cols-3">
                 <Field label="Check every (hours)" htmlFor="reconcile" hint="1 to 24.">
                   <input id="reconcile" className="input" inputMode="numeric" value={sync.reconcileHours} onChange={(e) => setSync({ ...sync, reconcileHours: e.target.value })} />
                 </Field>
-                <Field label="Supplier lead time (days)" htmlFor="lead" hint="How long a reorder takes to arrive.">
+                <Field label="Delivery time (days)" htmlFor="lead" hint="How long an order from your supplier takes to arrive.">
                   <input id="lead" className="input" inputMode="numeric" value={sync.leadTimeDays} onChange={(e) => setSync({ ...sync, leadTimeDays: e.target.value })} />
                 </Field>
-                <Field label="Days of sales to cover" htmlFor="cover" hint="What a reorder should last once it arrives.">
+                <Field label="Days a delivery should last" htmlFor="cover" hint="How many days of sales each order should cover once it arrives.">
                   <input id="cover" className="input" inputMode="numeric" value={sync.coverDays} onChange={(e) => setSync({ ...sync, coverDays: e.target.value })} />
                 </Field>
               </fieldset>

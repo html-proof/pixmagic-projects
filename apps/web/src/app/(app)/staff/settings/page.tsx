@@ -22,7 +22,7 @@ export default function StaffSettingsPage() {
   const reload = () => void config.reload();
   return (
     <>
-      <PageHeader title="Staff settings" sub="How your organization records time and pays staff. Each section saves on its own." />
+      <PageHeader title="Staff settings" sub="How you track time and pay staff. Each section saves on its own." />
       <GeneralSection key={`${base}|${JSON.stringify(cfg.settings)}`} config={cfg} onSaved={config.setData} />
       <DepartmentsSection config={cfg} onChanged={reload} />
       <OvertimeSection config={cfg} onChanged={reload} />

@@ -29,7 +29,7 @@ const STATUS: Record<InvitationRow["status"], { tone: Tone; label: string }> = {
   pending: { tone: "warn", label: "Waiting to be accepted" },
   expired: { tone: "danger", label: "Expired" },
   accepted: { tone: "good", label: "Accepted" },
-  revoked: { tone: "neutral", label: "Revoked or replaced" },
+  revoked: { tone: "neutral", label: "Cancelled or replaced" },
 };
 
 const enc = encodeURIComponent;

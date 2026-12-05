@@ -24,7 +24,7 @@ export default function LocationsPage() {
   const total = withStock.reduce((n, l) => n + l.stock!.available, 0);
   return (
     <>
-      <PageHeader title="Locations" sub="Your Shopify locations and the stock at each. An item stocked at two locations counts once at each, and once per unit in the totals." actions={status && <StockStatus />} />
+      <PageHeader title="Locations" sub="Your Shopify locations and the stock at each one." actions={status && <StockStatus />} />
       <SyncNote />
       <ConnectCard capability="stock_levels" />
       {error && !data ? (
@@ -32,14 +32,14 @@ export default function LocationsPage() {
       ) : !data ? (
         <div className="skeleton h-40 rounded-lg" />
       ) : data.locations.length === 0 ? (
-        <EmptyState title="No locations yet" body="Locations appear once bizinsights can read them from Shopify (stock-level access) and the first check has run." />
+        <EmptyState title="No locations yet" body="Your locations show up here once you give bizinsights access to stock levels in Shopify and the first check has finished." />
       ) : (
         <>
           {withStock.length > 1 && (
-            <Card id="by-location" title="Available stock by location" aside={`${fmtNum(total)} available in all`}>
+            <Card id="by-location" title="Stock you can sell, by location" aside={`${fmtNum(total)} in all`}>
               <ul className="space-y-3">
                 {withStock.map((l) => (
-                  <ShareRow key={l.id} label={l.name} sub={total ? `${Math.round((l.stock!.available / total) * 100)}% of all available` : undefined} value={fmtNum(l.stock!.available)} fraction={l.stock!.available / most} />
+                  <ShareRow key={l.id} label={l.name} sub={total ? `${Math.round((l.stock!.available / total) * 100)}% of the total` : undefined} value={fmtNum(l.stock!.available)} fraction={l.stock!.available / most} />
                 ))}
               </ul>
             </Card>
@@ -52,15 +52,15 @@ export default function LocationsPage() {
               <KitHead>
                 <tr>
                   <KitTh>Location</KitTh>
-                  <KitTh right>Items stocked</KitTh>
+                  <KitTh right>Items here</KitTh>
                   <KitTh right>Available</KitTh>
                   <KitTh right>On hand</KitTh>
                   <KitTh right>Committed</KitTh>
                   <KitTh right>Incoming</KitTh>
-                  <KitTh right>Low</KitTh>
-                  <KitTh right>Out</KitTh>
-                  {status?.can.costs && <KitTh right>Stock value at cost</KitTh>}
-                  <KitTh>Read from Shopify</KitTh>
+                  <KitTh right>Running low</KitTh>
+                  <KitTh right>Sold out</KitTh>
+                  {status?.can.costs && <KitTh right>What the stock cost you</KitTh>}
+                  <KitTh>Last checked</KitTh>
                 </tr>
               </KitHead>
               <tbody>
@@ -69,10 +69,10 @@ export default function LocationsPage() {
                     <KitTd>
                       <span className="font-medium">{l.name}</span>
                       {!l.active && <span className={TAG}>Inactive</span>}
-                      {l.fulfillmentService && <span className={TAG}>App-managed</span>}
+                      {l.fulfillmentService && <span className={TAG}>Run by an app</span>}
                       <span className="block text-xs text-muted">
                         {l.address ?? "No address"} · ID {l.id}
-                        {l.fulfillsOnlineOrders ? " · Fulfils online orders" : ""}
+                        {l.fulfillsOnlineOrders ? " · Sends online orders" : ""}
                       </span>
                     </KitTd>
                     <KitTd right>{l.stock ? fmtNum(l.stock.itemsStocked) : "—"}</KitTd>
@@ -93,7 +93,7 @@ export default function LocationsPage() {
                     {status?.can.costs && (
                       <KitTd right>
                         {l.stock?.costValue === null || l.stock?.costValue === undefined ? "—" : fmtMoney(l.stock.costValue, currency)}
-                        {l.stock && l.stock.costComplete === false && <span className="block text-[11px] text-muted">Some items have no cost</span>}
+                        {l.stock && l.stock.costComplete === false && <span className="block text-[11px] text-muted">Some items have no cost entered</span>}
                       </KitTd>
                     )}
                     <KitTd className="text-xs text-muted">{fmtRelative(l.syncedAt) ?? "—"}</KitTd>
@@ -101,7 +101,7 @@ export default function LocationsPage() {
                 ))}
               </tbody>
             </KitTable>
-            {withStock.some((l) => l.stock!.untrackedItems > 0) && <p className="border-t border-home-line px-5 py-3 text-xs text-muted sm:px-6">Items whose stock Shopify doesn&apos;t track aren&apos;t counted in these figures.</p>}
+            {withStock.some((l) => l.stock!.untrackedItems > 0) && <p className="border-t border-home-line px-5 py-3 text-xs text-muted sm:px-6">Items Shopify doesn&apos;t count stock for aren&apos;t included here.</p>}
           </section>
         </>
       )}

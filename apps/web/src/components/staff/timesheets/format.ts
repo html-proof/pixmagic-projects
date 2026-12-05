@@ -2,7 +2,7 @@
 import { localDayOf } from "@app/shared/staff";
 import { fmtDateTime, fmtTime } from "@/lib/staff";
 
-export const LOCKED_HELP = "These hours are in approved payroll, so they can't be changed. Add an adjustment to the next payroll instead.";
+export const LOCKED_HELP = "These hours are in an approved pay run, so they can't be changed. Add a bonus or deduction to the next pay run instead.";
 
 export const REQUEST_STATUS: Record<string, { tone: "warn" | "good" | "danger" | "neutral"; label: string }> = {
   pending: { tone: "warn", label: "Waiting for review" },

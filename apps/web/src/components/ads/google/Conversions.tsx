@@ -9,10 +9,10 @@ import { Quiet, Section, figureWriters } from "./ui";
 
 type Metric = "conversions" | "conversionRate" | "conversionValue" | "costPerConversion";
 const METRICS: Array<[Metric, string]> = [
-  ["conversions", "Daily conversions"],
-  ["conversionRate", "Conversion rate"],
-  ["conversionValue", "Conversion value"],
-  ["costPerConversion", "Cost per conversion"],
+  ["conversions", "Sales & sign-ups"],
+  ["conversionRate", "% of clicks that converted"],
+  ["conversionValue", "Value of those sales"],
+  ["costPerConversion", "Cost per sale or sign-up"],
 ];
 
 /** Section 4: one conversion figure drawn over the days, and the campaigns that convert most. */
@@ -26,12 +26,12 @@ export function ConversionsSection({ series, top, currency, demo, today, range }
   const empty = values.every((v) => v === null || v === 0);
   const title = METRICS.find(([m]) => m === metric)![1];
   return (
-    <Section id="conversions" title="Conversion analytics" help={`${fmtSpan(range.from, range.to)}. A rate on a day without clicks, or a cost on a day without conversions, is left out rather than drawn as 0.`} demo={demo} aside={<ChartChoice label="Conversion figure" value={metric} options={METRICS} onChange={setMetric} />}>
+    <Section id="conversions" title="Sales and sign-ups from your ads" help={`${fmtSpan(range.from, range.to)}. The sales, sign-ups and other results Google counted. Days with nothing to work a rate or cost from are left blank, not shown as 0.`} demo={demo} aside={<ChartChoice label="Conversion figure" value={metric} options={METRICS} onChange={setMetric} />}>
       <div data-testid="ga-conversion-chart" data-metric={metric}>
         {series.length < 2 ? (
-          <Quiet>Pick two days or more to draw conversions over time.</Quiet>
+          <Quiet>Pick two days or more to see this over time.</Quiet>
         ) : empty ? (
-          <Quiet>No conversions in these dates.</Quiet>
+          <Quiet>No sales or sign-ups from your ads in these dates.</Quiet>
         ) : (
           <LineChart days={series.map((d) => d.day)} series={[{ key: metric, label: title, color: "var(--viz-cat-2)", values }]} format={format} fmtAxis={fmtAxis} label={`${title} per day, ${fmtSpan(range.from, range.to)}`} today={today} integer={kind === "count"} />
         )}
@@ -47,11 +47,11 @@ export function ConversionsSection({ series, top, currency, demo, today, range }
                 <thead className="text-left text-xs text-muted">
                   <tr>
                     <th className="px-1 pb-2 font-normal">Campaign</th>
-                    <th className="px-1 pb-2 text-right font-normal">Conversions</th>
-                    <th className="px-1 pb-2 text-right font-normal">Conv. rate</th>
-                    <th className="px-1 pb-2 text-right font-normal">Conv. value</th>
-                    <th className="px-1 pb-2 text-right font-normal">Cost / conv.</th>
-                    <th className="px-1 pb-2 text-right font-normal">ROAS</th>
+                    <th className="px-1 pb-2 text-right font-normal">Sales &amp; sign-ups</th>
+                    <th className="px-1 pb-2 text-right font-normal">% of clicks that converted</th>
+                    <th className="px-1 pb-2 text-right font-normal">Value of those sales</th>
+                    <th className="px-1 pb-2 text-right font-normal">Cost per sale or sign-up</th>
+                    <th className="px-1 pb-2 text-right font-normal">Sales vs spend (ROAS)</th>
                   </tr>
                 </thead>
                 <tbody>

@@ -141,14 +141,14 @@ export function OverviewKpis({ ov }: { ov: Overview }) {
     <section aria-label="Advertising at a glance" className="space-y-3">
       {a?.demo && (
         <p className="flex flex-wrap items-center gap-2 text-xs text-muted" data-testid="ads-demo-note">
-          <DemoChip /> The Google Ads demo&apos;s simulated figures are among these accounts, so they aren&apos;t set against your store&apos;s own sales.
+          <DemoChip /> Some of these figures are made-up demo data from the Google Ads demo, so they aren&apos;t compared with your real store sales.
         </p>
       )}
       {a && (
         <div className="grid grid-cols-1 gap-3 @md:grid-cols-2 @3xl:grid-cols-3 @7xl:grid-cols-6">
           <FigureTile<AdTotals> label="Total ad spend" icon={Wallet} tint="blue" source={`All platforms · ${a.currency}`} fig={a} accounts={counted} ov={ov} pick={(t) => money(t.spend)} trend={bars((d) => d.spend, money)} testid="kpi-spend" />
-          <FigureTile<AdTotals> label="Link clicks" icon={MousePointerClick} tint="violet" source="Platforms' own count" fig={a} accounts={counted} ov={ov} pick={(t) => (t.linkClicks === null ? null : fmtNum(t.linkClicks))} trend={bars((d) => d.linkClicks, fmtNum)} testid="kpi-clicks" />
-          <FigureTile<AdTotals> label="Impressions" icon={Eye} tint="green" source="Platforms' own count" fig={a} accounts={counted} ov={ov} pick={(t) => fmtNum(t.impressions)} trend={bars((d) => d.impressions, fmtNum)} testid="kpi-impressions" />
+          <FigureTile<AdTotals> label="Clicks on your ads" icon={MousePointerClick} tint="violet" source="Counted by Meta and Google" fig={a} accounts={counted} ov={ov} pick={(t) => (t.linkClicks === null ? null : fmtNum(t.linkClicks))} trend={bars((d) => d.linkClicks, fmtNum)} testid="kpi-clicks" />
+          <FigureTile<AdTotals> label="Times your ads were shown" icon={Eye} tint="green" source="Counted by Meta and Google" fig={a} accounts={counted} ov={ov} pick={(t) => fmtNum(t.impressions)} trend={bars((d) => d.impressions, fmtNum)} testid="kpi-impressions" />
           {apart ? (
             <>
               <NetSalesTile ov={ov} a={a} />
@@ -158,9 +158,9 @@ export function OverviewKpis({ ov }: { ov: Overview }) {
             </>
           ) : (
             <>
-              <FigureTile<AdTotals> label="Purchases" icon={ShoppingCart} tint="amber" source="Platforms' own count" fig={a} accounts={counted} ov={ov} pick={(t) => (t.purchases === null ? null : fmtNum(t.purchases))} trend={bars((d) => d.purchases, fmtNum)} testid="kpi-purchases" />
-              <FigureTile<AdTotals> label="Ad revenue (purchase value)" icon={BadgeDollarSign} tint="teal" source="Platforms' own count" fig={a} accounts={counted} ov={ov} pick={(t) => (t.purchaseValue === null ? null : money(t.purchaseValue))} trend={bars((d) => d.purchaseValue, money)} testid="kpi-purchase-value" />
-              <FigureTile<AdTotals> label="ROAS" icon={Trophy} tint="violet" source="Purchase value ÷ spend · platforms' own" fig={a} accounts={counted} ov={ov} pick={(t) => (t.purchases === null ? null : fmtTimes(t.roas))} trend={tileTrendOf(series, ov.range, ov.today, (d) => d.spend !== null && d.purchaseValue !== null, roasOf, (n) => fmtTimes(n))} testid="kpi-roas" />
+              <FigureTile<AdTotals> label="Sales from your ads" icon={ShoppingCart} tint="amber" source="Counted by Meta and Google" fig={a} accounts={counted} ov={ov} pick={(t) => (t.purchases === null ? null : fmtNum(t.purchases))} trend={bars((d) => d.purchases, fmtNum)} testid="kpi-purchases" />
+              <FigureTile<AdTotals> label="Money from those sales" icon={BadgeDollarSign} tint="teal" source="Counted by Meta and Google" fig={a} accounts={counted} ov={ov} pick={(t) => (t.purchaseValue === null ? null : money(t.purchaseValue))} trend={bars((d) => d.purchaseValue, money)} testid="kpi-purchase-value" />
+              <FigureTile<AdTotals> label={`Ad sales per ${fmtMoneyWhole(1, a.currency)} spent (ROAS)`} icon={Trophy} tint="violet" source="Higher is better · Meta and Google's count" fig={a} accounts={counted} ov={ov} pick={(t) => (t.purchases === null ? null : fmtTimes(t.roas))} trend={tileTrendOf(series, ov.range, ov.today, (d) => d.spend !== null && d.purchaseValue !== null, roasOf, (n) => fmtTimes(n))} testid="kpi-roas" />
             </>
           )}
         </div>
@@ -168,19 +168,19 @@ export function OverviewKpis({ ov }: { ov: Overview }) {
       <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-3 @6xl:grid-cols-6">
         {a && (
           <>
-            <FigureTile<AdTotals> small label="Average CPC" icon={Target} tint="blue" source="Spend ÷ link clicks" fig={a} accounts={counted} ov={ov} pick={(t) => (t.linkClicks === null ? null : t.cpc === null ? "—" : money(t.cpc))} testid="kpi-cpc" />
-            <FigureTile<AdTotals> small label="CTR" icon={Percent} tint="violet" source="Link clicks ÷ impressions" fig={a} accounts={counted} ov={ov} pick={(t) => (t.linkClicks === null ? null : t.ctr === null ? "—" : fmtPct(t.ctr))} testid="kpi-ctr" />
+            <FigureTile<AdTotals> small label="Cost per click" icon={Target} tint="blue" source="What you spent for each click" fig={a} accounts={counted} ov={ov} pick={(t) => (t.linkClicks === null ? null : t.cpc === null ? "—" : money(t.cpc))} testid="kpi-cpc" />
+            <FigureTile<AdTotals> small label="% of people who clicked" icon={Percent} tint="violet" source="Clicks out of times shown" fig={a} accounts={counted} ov={ov} pick={(t) => (t.linkClicks === null ? null : t.ctr === null ? "—" : fmtPct(t.ctr))} testid="kpi-ctr" />
             {/* Each platform's cost per purchase is on its own tile above when there are several. */}
-            {!apart && <FigureTile<AdTotals> small label="Cost per purchase" icon={Receipt} tint="amber" source="Spend ÷ platforms' purchases" fig={a} accounts={counted} ov={ov} pick={(t) => (t.purchases === null ? null : t.costPerPurchase === null ? "—" : money(t.costPerPurchase))} testid="kpi-cost-per-purchase" />}
-            <Tile small label={`Sales per ${fmtMoneyWhole(1, a.currency)} of ads (MER)`} icon={Store} tint="green" source="Shopify net sales ÷ ad spend" value={s ? fmtTimes(s.salesPerSpend) : UNAVAILABLE} testid="kpi-mer">
-              {!s && <p>{a.demo ? "Not with the demo's simulated spend among the accounts." : "Needs every day of the spend, in your store's currency, and permission to see your sales."}</p>}
+            {!apart && <FigureTile<AdTotals> small label="Cost per sale" icon={Receipt} tint="amber" source="What you spent for each ad sale" fig={a} accounts={counted} ov={ov} pick={(t) => (t.purchases === null ? null : t.costPerPurchase === null ? "—" : money(t.costPerPurchase))} testid="kpi-cost-per-purchase" />}
+            <Tile small label={`Store sales per ${fmtMoneyWhole(1, a.currency)} of ads (MER)`} icon={Store} tint="green" source="All your Shopify sales vs your ad spend" value={s ? fmtTimes(s.salesPerSpend) : UNAVAILABLE} testid="kpi-mer">
+              {!s && <p>{a.demo ? "Not with the demo's simulated spend among the accounts." : "Shows once every day of ad spend is in, in your store's currency, and you can see your sales."}</p>}
             </Tile>
           </>
         )}
         {visits && (
           <Tile small label="Store visits from ad sites" icon={Footprints} tint="teal" source="Your storefront pixel" value={fmtNum(visits.visits)} testid="kpi-visits">
             <p>
-              From Facebook, Instagram, Google and YouTube{visits.since ? ` since ${fmtDay(visits.since, { year: false })}` : ""}: ads, posts and search together.
+              Visits from Facebook, Instagram, Google and YouTube{visits.since ? ` since ${fmtDay(visits.since, { year: false })}` : ""}: from ads, posts and search.
             </p>
           </Tile>
         )}
@@ -201,13 +201,13 @@ export function OverviewKpis({ ov }: { ov: Overview }) {
       </div>
       {a && apart && (
         <p className="text-xs text-muted" data-testid="ads-claims-apart">
-          {a.byProvider.map((p) => PLATFORM[p.provider].name).join(" and ")} each credit purchases to their own ads, by their own rules, and can both claim the same order: these tiles
-          show each one&apos;s purchases, attributed revenue and ROAS on its own, never added up. Your store&apos;s net sales, and its sales per {fmtMoneyWhole(1, a.currency)} of ads (MER), count every order once.
+          {a.byProvider.map((p) => PLATFORM[p.provider].name).join(" and ")} each count sales by their own rules, and both can claim the same order, so
+          each one&apos;s sales are shown on their own and never added up. Your store&apos;s net sales, and its store sales per {fmtMoneyWhole(1, a.currency)} of ads (MER), count every order once.
         </p>
       )}
       {sense && (
         <p className="text-xs text-muted print:hidden">
-          AdSense is what ads shown on your site earn you: <Link href="/advertising/adsense" className="font-medium text-accent hover:underline">see AdSense</Link>.
+          AdSense is the money ads on your own site earn you: <Link href="/advertising/adsense" className="font-medium text-accent hover:underline">see AdSense</Link>.
         </p>
       )}
     </section>
@@ -237,7 +237,7 @@ function NetSalesTile({ ov, a }: { ov: Overview; a: AdsModule }) {
       {net === null ? (
         <p>{a.demo ? "Not with the demo's simulated spend among the accounts." : "Needs permission to see your sales."}</p>
       ) : (
-        <p>Every order counted once, whatever brought it.</p>
+        <p>Every order counted once, wherever it came from.</p>
       )}
     </Tile>
   );
@@ -253,10 +253,10 @@ function ClaimTile({ a, p, ov }: { a: AdsModule; p: AdsProviderFigures; ov: Over
   const days = a.seriesByProvider.find((x) => x.provider === p.provider)?.series ?? [];
   return (
     <FigureTile<AdTotals>
-      label={`${name} attributed revenue`}
+      label={`Sales ${name} says its ads brought`}
       icon={BadgeDollarSign}
       tint={p.provider === "meta" ? "teal" : "violet"}
-      source={`Claimed by ${name}`}
+      source={`${name}'s own count`}
       fig={p}
       accounts={a.accounts.filter((acc) => acc.counted && acc.provider === p.provider)}
       ov={ov}
@@ -265,8 +265,8 @@ function ClaimTile({ a, p, ov }: { a: AdsModule; p: AdsProviderFigures; ov: Over
       extra={(t) =>
         t.purchases !== null && (
           <p className="truncate" data-testid={`kpi-claim-${p.provider}-figures`}>
-            {plural(t.purchases, "purchase")} · ROAS {fmtTimes(t.roas)}
-            {t.costPerPurchase !== null ? ` · ${money(t.costPerPurchase)} a purchase` : ""}
+            {plural(t.purchases, "sale")} · {fmtTimes(t.roas)} back per {fmtMoneyWhole(1, a.currency)} (ROAS)
+            {t.costPerPurchase !== null ? ` · ${money(t.costPerPurchase)} a sale` : ""}
           </p>
         )
       }

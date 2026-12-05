@@ -87,11 +87,11 @@ function Glance({ a, t }: { a: AdsenseModule; t: AdsenseTotals }) {
       <Stat label="Page RPM" value={t.pageRpm !== null ? money(t.pageRpm) : "—"} note="Earnings per 1,000 page views" />
       <Stat label="Clicks" value={fmtNum(t.clicks)} />
       <Stat label="Impressions" value={fmtNum(t.impressions)} note="Ad requests that delivered at least one ad" />
-      <Stat label="Click-through rate" value={fmtPct(t.ctr)} note="Clicks ÷ impressions" />
+      <Stat label="Click-through rate" value={fmtPct(t.ctr)} note="Out of every 100 times ads were shown, how many were clicked" />
       <Stat label="Earnings per click" value={t.perClick !== null ? money(t.perClick) : "—"} />
       <Stat label="Impression RPM" value={rpm !== null ? money(rpm) : "—"} note="Earnings per 1,000 impressions" />
       {/* Every day of the range only: the store's sales include the days still to come in. */}
-      {a.current && <Stat label="Next to your sales" value={fmtPct(a.vsSales)} note="Estimated earnings ÷ your net sales" />}
+      {a.current && <Stat label="Next to your sales" value={fmtPct(a.vsSales)} note="Your ad earnings, as a share of your net sales" />}
     </div>
   );
 }

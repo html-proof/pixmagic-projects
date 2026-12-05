@@ -69,7 +69,7 @@ test("with no ad account connected, Advertising shows Meta's and Google's sales 
   await expect(metaTab).toContainText("Top campaign: Spring sale");
   // No spend is known without Meta itself: no ad spend or ROAS figure, never a $0.
   await expect(metaTab.getByText("Ad spend", { exact: true })).toHaveCount(0);
-  await expect(metaTab.getByText("ROAS", { exact: true })).toHaveCount(0);
+  await expect(metaTab.getByText("Return on ad spend", { exact: true })).toHaveCount(0);
   await expect(metaTab.getByRole("link", { name: "Connect Meta Ads" })).toBeVisible();
   // Meta, found through Shopify: seen in these orders (the three of the last 90 days), and said not to be authorized for bizinsights.
   const found = metaTab.getByTestId("meta-discovery");

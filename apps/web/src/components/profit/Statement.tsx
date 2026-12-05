@@ -62,8 +62,8 @@ export function statementSections(a: StatementAnswer): StatementSection[] {
       label: "Revenue",
       rows: [
         { id: "total_sales", label: "Revenue (tax included)", format: "money", value: (p) => p.totalSales, help: "What customers paid: Shopify's total sales, tax and duties included." },
-        { id: "revenue", label: "Revenue before tax", format: "money", value: (p) => p.revenue, strong: true, help: "Net sales + shipping and fees charged. Profit is worked out from this: tax is collected for governments." },
-        { id: "taxes", label: "Tax collected", format: "money", value: (p) => p.taxes, help: "Taxes and duties collected: never the store's income." },
+        { id: "revenue", label: "Revenue before tax", format: "money", value: (p) => p.revenue, strong: true, help: "Sales after discounts and returns, plus the shipping and fees you charged. Your profit is worked out from this, because the tax you collect goes to the government." },
+        { id: "taxes", label: "Tax collected", format: "money", value: (p) => p.taxes, help: "Taxes and duties you collected for the government: never your income." },
       ],
     },
     {
@@ -78,10 +78,10 @@ export function statementSections(a: StatementAnswer): StatementSection[] {
       id: "advertising",
       label: "Advertising",
       rows: [
-        ...a.setup.adProviders.map((pr): Row => ({ id: `ads-${pr}`, label: `${PLATFORM_NAME[pr] ?? pr} ad spend`, format: "money", value: (p) => p.adSpendBy[pr], help: "Synced from the connected ad account; never changed here (an adjustment is a cost of its own)." })),
+        ...a.setup.adProviders.map((pr): Row => ({ id: `ads-${pr}`, label: `${PLATFORM_NAME[pr] ?? pr} ad spend`, format: "money", value: (p) => p.adSpendBy[pr], help: "From your connected ad account. To correct it, add a cost of your own." })),
         ...costRows("advertising"),
         { id: "advertising", label: "Total advertising", format: "money", value: (p) => p.advertising, strong: true },
-        { id: "mer", label: "MER (marketing expense ratio)", format: "percent", value: (p) => p.mer, help: "Total advertising ÷ revenue with tax, as your workbook works it out." },
+        { id: "mer", label: "MER (marketing expense ratio)", format: "percent", value: (p) => p.mer, help: "How much of your sales (tax included) went on advertising." },
       ],
     },
     {
@@ -91,7 +91,7 @@ export function statementSections(a: StatementAnswer): StatementSection[] {
         { id: "product_costs", label: "Product costs (Shopify)", format: "money", value: (p) => (p.grossGaps.length ? null : p.productCosts), help: productHelp },
         ...costRows("variable"),
         { id: "variable", label: "Total variable costs", format: "money", value: (p) => p.variableExAds, strong: true },
-        { id: "vcr", label: "VCR (variable cost ratio)", format: "percent", value: (p) => p.vcr, help: "Total variable costs ÷ revenue before tax." },
+        { id: "vcr", label: "VCR (variable cost ratio)", format: "percent", value: (p) => p.vcr, help: "How much of your revenue (before tax) went on costs that grow with sales." },
       ],
     },
     {
@@ -99,8 +99,8 @@ export function statementSections(a: StatementAnswer): StatementSection[] {
       label: "Fixed costs",
       rows: [
         ...costRows("fixed"),
-        { id: "fixed", label: "Total fixed costs", format: "money", value: (p) => p.fixedCosts, strong: true, help: "Each fixed cost's share of these days: a monthly cost ÷ its month's days, never taken whole off one day." },
-        { id: "fcr", label: "FCR (fixed cost ratio)", format: "percent", value: (p) => p.fcr, help: "Total fixed costs ÷ revenue before tax." },
+        { id: "fixed", label: "Total fixed costs", format: "money", value: (p) => p.fixedCosts, strong: true, help: "Each fixed cost's share of these days: a monthly cost is spread over its month's days, not taken whole off one day." },
+        { id: "fcr", label: "FCR (fixed cost ratio)", format: "percent", value: (p) => p.fcr, help: "How much of your revenue (before tax) went on fixed costs." },
       ],
     },
   ];
@@ -110,13 +110,13 @@ export function statementSections(a: StatementAnswer): StatementSection[] {
     id: "profit",
     label: "Profit",
     rows: [
-      { id: "total_expenses", label: "Total expenses", format: "money", value: (p) => p.totalExpenses, strong: true, help: "Advertising + variable + fixed costs (+ interest, tax and depreciation): each counted once." },
-      { id: "contribution", label: "Contribution margin", format: "money", value: (p) => p.contributionMargin, signed: true, help: "Revenue before tax − advertising − variable costs: what is left to pay the fixed costs." },
-      { id: "operating", label: "Operating profit", format: "money", value: (p) => p.operatingProfit, signed: true, help: "Contribution margin − fixed costs." },
-      { id: "profit", label: "Profit or loss", format: "money", value: (p) => p.netProfit, strong: true, signed: true, help: "Revenue before tax − total expenses. Blank when an input isn't known (below says which)." },
-      { id: "ebitda", label: "EBITDA", format: "money", value: (p) => p.ebitda, signed: true, help: "Profit + interest, income tax and depreciation." },
-      { id: "margin", label: "Profit margin", format: "percent", value: (p) => p.netMargin, signed: true, help: "Profit ÷ revenue before tax." },
-      { id: "roas", label: "Sitewide ROAS", format: "times", value: (p) => p.roas, help: "Revenue with tax ÷ total advertising." },
+      { id: "total_expenses", label: "Total expenses", format: "money", value: (p) => p.totalExpenses, strong: true, help: "Advertising, costs that grow with sales and fixed costs (plus any interest, tax and depreciation), each counted once." },
+      { id: "contribution", label: "Contribution margin", format: "money", value: (p) => p.contributionMargin, signed: true, help: "Revenue before tax, less advertising and other costs that grow with sales: what is left to pay your fixed costs." },
+      { id: "operating", label: "Operating profit", format: "money", value: (p) => p.operatingProfit, signed: true, help: "What is left after your fixed costs too, before interest and income tax." },
+      { id: "profit", label: "Profit or loss", format: "money", value: (p) => p.netProfit, strong: true, signed: true, help: "What you kept: revenue before tax, less all your expenses. Blank when a cost isn't known yet (the note below says which)." },
+      { id: "ebitda", label: "EBITDA", format: "money", value: (p) => p.ebitda, signed: true, help: "Your profit before interest, income tax and depreciation (the wear on equipment) are taken off. Lenders and buyers often ask for it." },
+      { id: "margin", label: "Profit margin", format: "percent", value: (p) => p.netMargin, signed: true, help: "Out of every 100 of revenue (before tax), how much you kept." },
+      { id: "roas", label: "Sitewide ROAS", format: "times", value: (p) => p.roas, help: "Your sales (tax included) for every 1 spent on advertising. Higher is better." },
     ],
   });
   return sections;
@@ -152,10 +152,10 @@ export function Statement({ a, onDownload }: { a: StatementAnswer; onDownload: (
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4 sm:px-5">
         <div className="min-w-0">
           <h2 id="pl-statement-h" className="font-semibold">
-            Statement by period
+            Every figure, period by period
           </h2>
           <p className="mt-0.5 text-xs text-muted">
-            {fmtSpan(a.range.from, a.range.to, { year: true })}. In {a.currency}; a dash is a figure that can&apos;t be given.
+            {fmtSpan(a.range.from, a.range.to, { year: true })}. In {a.currency}. A dash means the figure isn&apos;t known yet.
           </p>
         </div>
         {onDownload && (
@@ -218,7 +218,7 @@ export function Statement({ a, onDownload }: { a: StatementAnswer; onDownload: (
         <div className="m-4 rounded-lg border border-warn/30 bg-warn/8 p-3 text-xs text-muted sm:mx-5" data-testid="pl-statement-gaps">
           {a.total.afterKnownCosts !== null && (
             <p className="text-sm text-text">
-              Left after the costs bizinsights knows: <b className="tabular-nums">{fmtMoney(a.total.afterKnownCosts, a.currency)}</b>. Not called profit, because:
+              Left after the costs we know about: <b className="tabular-nums">{fmtMoney(a.total.afterKnownCosts, a.currency)}</b>. It isn&apos;t your profit yet, because:
             </p>
           )}
           <ul className="mt-1 list-disc space-y-0.5 pl-4">

@@ -29,7 +29,7 @@ function issueLink(p: Period, i: Issue): { href: string; text: string } | null {
     case "missing_rates":
       return { href: "/staff/employees", text: "Open employees" };
     case "negative_net":
-      return { href: "#adjustments", text: "Check the adjustments" };
+      return { href: "#adjustments", text: "Check the bonuses and deductions" };
     default:
       return null;
   }
@@ -50,7 +50,7 @@ export function IssuesPanel({ period: p, open = false }: { period: Period; open?
         </h2>
         <p className="mt-3 flex items-center gap-2 text-sm text-muted">
           <CircleCheck aria-hidden className="h-4 w-4 shrink-0 text-good" strokeWidth={2.25} />
-          Nothing is in the way of approval.
+          Nothing is stopping approval.
         </p>
       </section>
     );
@@ -58,7 +58,7 @@ export function IssuesPanel({ period: p, open = false }: { period: Period; open?
   return (
     <section className="home-card animate-rise border border-warn/60 p-5 sm:p-6" aria-label="Issues to sort out">
       <h2 className="home-h2">Before you can approve</h2>
-      <p className="mt-0.5 text-xs text-muted">The payroll can&apos;t be sent for approval or approved while these are open.</p>
+      <p className="mt-0.5 text-xs text-muted">Fix these first: until then the pay run can&apos;t be sent for approval or approved.</p>
       <ul className="mt-3 space-y-2">
         {p.issues.map((i) => {
           const link = issueLink(p, i);
@@ -111,9 +111,9 @@ export function RunSummary({ period: p, label, status }: { period: Period; label
           {currencies.map(([c, t]) => (
             <div key={c} className="min-w-0">
               <p className="text-[32px] leading-10 font-semibold tracking-[-0.02em] tabular-nums">{fmtMoney(t.gross, c)}</p>
-              <p className="text-xs text-muted">gross pay, estimated, before tax{currencies.length > 1 ? ` (${c})` : ""}</p>
+              <p className="text-xs text-muted">pay before tax (estimate){currencies.length > 1 ? ` (${c})` : ""}</p>
               <p className="mt-2 text-sm">
-                Net {fmtMoney(t.net, c)} · Paid {fmtMoney(t.paid, c)} · <span className="font-medium">Still to pay {fmtMoney(t.outstanding, c)}</span>
+                Total to pay {fmtMoney(t.net, c)} · Paid {fmtMoney(t.paid, c)} · <span className="font-medium">Still to pay {fmtMoney(t.outstanding, c)}</span>
               </p>
             </div>
           ))}
@@ -130,20 +130,20 @@ export function TotalsPanel({ period: p }: { period: Period }) {
       <h2 className="home-h2 mb-4">Totals</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Figure label="Employees" value={new Intl.NumberFormat().format(p.employees)} />
-        <Figure label="Regular hours" value={hours(p.regularSeconds)} />
+        <Figure label="Normal hours" value={hours(p.regularSeconds)} />
         <Figure label="Overtime hours" value={hours(p.overtimeSeconds)} />
-        <Figure label="Break hours" value={hours(p.breakSeconds)} />
+        <Figure label="Hours on break" value={hours(p.breakSeconds)} />
       </div>
       {currencies.map(([c, t]) => (
         <div key={c} className="mt-4">
           {currencies.length > 1 && <p className="mb-2 text-xs font-medium text-muted">In {c}</p>}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <Figure label="Gross pay" value={fmtMoney(t.gross, c)} />
-            <Figure label="Other earnings" value={fmtMoney(t.otherEarnings, c)} />
+            <Figure label="Pay before tax" value={fmtMoney(t.gross, c)} />
+            <Figure label="Bonuses and extras" value={fmtMoney(t.otherEarnings, c)} />
             <Figure label="Deductions" value={fmtMoney(t.deductions, c)} />
-            <Figure label="Net pay (estimated)" value={fmtMoney(t.net, c)} />
+            <Figure label="Total to pay (estimate)" value={fmtMoney(t.net, c)} />
             <Figure label="Paid" value={fmtMoney(t.paid, c)} />
-            <Figure label="Outstanding" value={fmtMoney(t.outstanding, c)} />
+            <Figure label="Still to pay" value={fmtMoney(t.outstanding, c)} />
           </div>
         </div>
       ))}
@@ -195,7 +195,7 @@ export function PayItems({
           <h2 id="pay-items" className="home-h2">
             Pay per employee
           </h2>
-          <p className="mt-0.5 text-xs text-muted">From approved hours at each person&apos;s pay rate: estimated, before tax.</p>
+          <p className="mt-0.5 text-xs text-muted">Approved hours times each person&apos;s pay rate. Estimates, before tax.</p>
         </div>
         {exportOk && (
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Download this pay run">
@@ -220,7 +220,7 @@ export function PayItems({
             title="Nothing to pay in this period yet"
             body={
               editable
-                ? "No approved hours or adjustments fall in these dates. Approve hours in Timesheets, then recalculate."
+                ? "There are no approved hours, bonuses or deductions in these dates. Approve hours in Timesheets, then recalculate."
                 : "This pay run has no pay entries."
             }
           />
@@ -232,14 +232,14 @@ export function PayItems({
                   <span className="sr-only">Details</span>
                 </Th>
                 <Th>Employee</Th>
-                <Th right>Regular</Th>
-                <Th right>Overtime</Th>
-                <Th right>Gross</Th>
-                <Th right>Other</Th>
+                <Th right>Normal hours</Th>
+                <Th right>Overtime hours</Th>
+                <Th right>Pay before tax</Th>
+                <Th right>Extras</Th>
                 <Th right>Deductions</Th>
-                <Th right>Net</Th>
+                <Th right>Total to pay</Th>
                 <Th right>Paid</Th>
-                <Th right>Outstanding</Th>
+                <Th right>Still to pay</Th>
                 <Th>Payment</Th>
               </tr>
             </thead>
@@ -310,7 +310,7 @@ export function PayItems({
                         <td colSpan={colSpan} className="border-b border-home-line bg-home-soft/50 px-3 py-3">
                           <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
                             <div className="min-w-0">
-                              <p className="text-xs font-medium text-muted">How the gross pay adds up ({i.shifts === 1 ? "1 shift" : `${i.shifts} shifts`})</p>
+                              <p className="text-xs font-medium text-muted">How the pay before tax adds up ({i.shifts === 1 ? "1 shift" : `${i.shifts} shifts`})</p>
                               {i.lines.length ? (
                                 <table className="mt-1 w-full text-sm">
                                   <thead>
@@ -325,7 +325,7 @@ export function PayItems({
                                         Rate
                                       </th>
                                       <th scope="col" className="py-1 text-right font-medium">
-                                        Multiplier
+                                        Rate boost
                                       </th>
                                       <th scope="col" className="py-1 text-right font-medium">
                                         Amount
@@ -348,7 +348,7 @@ export function PayItems({
                                 <p className="mt-1 text-xs text-muted">No paid hours in this period.</p>
                               )}
                               {i.unpricedSeconds > 0 && (
-                                <p className="mt-2 text-xs text-warn">{fmtHoursDec(i.unpricedSeconds)} hours have no pay rate for their day and aren&apos;t included. Add a pay rate, then recalculate.</p>
+                                <p className="mt-2 text-xs text-warn">{fmtHoursDec(i.unpricedSeconds)} hours aren&apos;t counted because there&apos;s no pay rate for that day. Add a pay rate, then recalculate.</p>
                               )}
                               <p className="mt-2 text-xs text-muted">
                                 Breaks: {fmtHoursDec(i.unpaidBreakSeconds)} h unpaid, {fmtHoursDec(i.paidBreakSeconds)} h paid ·{" "}
@@ -418,7 +418,7 @@ export function AdjustmentsPanel({
           <h2 id="adj-h" className="home-h2">
             Earnings and deductions
           </h2>
-          <p className="mt-0.5 text-xs text-muted">Bonuses, allowances, advances or other amounts added to or taken off pay for this period.</p>
+          <p className="mt-0.5 text-xs text-muted">Money added to or taken off pay for this period, like bonuses, allowances or advance repayments.</p>
         </div>
         {editable && manage && (
           <button type="button" className="btn-secondary" onClick={() => onAdd()}>
@@ -457,7 +457,7 @@ export function AdjustmentsPanel({
         </ul>
       )}
       {!editable && p.status !== "cancelled" && p.status !== "reversed" && (
-        <p className="mt-2 text-xs text-muted">Earnings and deductions can only be changed while the payroll is a draft or has been sent back.</p>
+        <p className="mt-2 text-xs text-muted">You can only change these while the pay run is a draft or has been sent back.</p>
       )}
     </section>
   );

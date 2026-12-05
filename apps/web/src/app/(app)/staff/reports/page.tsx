@@ -278,9 +278,9 @@ export default function StaffReports() {
         ready ? <Skeleton lines={6} /> : null
       ) : (
         <div className={`grid gap-4 transition-opacity lg:grid-cols-2 ${updating ? "opacity-60" : ""}`}>
-          <Panel id="chart-hours" title="Working hours" help="Paid time worked in each period, split into regular hours and overtime.">
+          <Panel id="chart-hours" title="Hours worked" help="Paid time worked in each period, split into normal hours and overtime.">
             <ColumnsChart
-              label="Working hours per period"
+              label="Hours worked per period"
               labels={labels}
               series={[
                 { key: "regular", label: "Regular", color: VIZ[0], values: t.buckets.map((b) => b.regularSeconds) },
@@ -292,20 +292,20 @@ export default function StaffReports() {
           </Panel>
 
           {pay && cur && (
-            <Panel id="chart-cost" title="Payroll cost" help="Estimated wages earned in each period, from recorded hours and pay rates.">
+            <Panel id="chart-cost" title="Wages" help="Estimated wages before tax for each period, from recorded hours and pay rates.">
               <ColumnsChart
-                label="Payroll cost per period"
+                label="Wages per period"
                 labels={labels}
                 series={[{ key: "cost", label: "Estimated wages", color: VIZ[0], values: t.buckets.map((b) => amount(b.cost)) }]}
                 format={moneyFormat(cur)}
-                empty="No wages in this period yet. Check that your staff have pay rates if hours were worked."
+                empty="No wages in this period yet. If people worked, check they have a pay rate."
               />
             </Panel>
           )}
 
           <Panel
             id="chart-employees"
-            title={pay ? "Cost per employee" : "Hours per employee"}
+            title={pay ? "Wages per person" : "Hours per person"}
             help={pay ? "Estimated wages per person in this period, highest first." : "Hours worked per person in this period, most first."}
           >
             {t.employees.length === 0 ? (
@@ -313,7 +313,7 @@ export default function StaffReports() {
             ) : (
               <>
                 <RankedBars
-                  label={pay ? "Cost per employee" : "Hours per employee"}
+                  label={pay ? "Wages per person" : "Hours per person"}
                   format={pay && cur ? moneyFormat(cur) : hoursFormat}
                   rows={employees.map((e) => ({
                     key: e.id,
@@ -336,22 +336,22 @@ export default function StaffReports() {
 
           <Panel
             id="chart-overtime"
-            title="Regular vs overtime"
-            help={view === "cost" ? "What regular hours and overtime cost in each period." : "How much of the time worked was overtime."}
+            title="Normal hours vs overtime"
+            help={view === "cost" ? "What normal hours and overtime cost in each period." : "How much of the time worked was overtime."}
             aside={pay && cur ? <Tabs label="Show" tabs={[["cost", "Cost"], ["hours", "Hours"]] as const} value={view} onChange={setView} /> : undefined}
           >
             {(kpi("regular_hours") || kpi("overtime_hours")) && (
               <p className="mb-3 text-sm">
-                Regular <span className="font-semibold tabular-nums">{fmtHours(Number(kpi("regular_hours")?.value ?? 0))}</span> · Overtime{" "}
+                Normal <span className="font-semibold tabular-nums">{fmtHours(Number(kpi("regular_hours")?.value ?? 0))}</span> · Overtime{" "}
                 <span className="font-semibold tabular-nums">{fmtHours(Number(kpi("overtime_hours")?.value ?? 0))}</span>
               </p>
             )}
             {view === "cost" && pay && cur ? (
               <ColumnsChart
-                label="Regular and overtime cost per period"
+                label="Normal and overtime pay per period"
                 labels={labels}
                 series={[
-                  { key: "regular", label: "Regular pay", color: VIZ[0], values: t.buckets.map((b) => amount(b.regularCost)) },
+                  { key: "regular", label: "Normal pay", color: VIZ[0], values: t.buckets.map((b) => amount(b.regularCost)) },
                   { key: "overtime", label: "Overtime pay", color: VIZ[1], values: t.buckets.map((b) => amount(b.overtimeCost)) },
                 ]}
                 format={moneyFormat(cur)}
@@ -359,10 +359,10 @@ export default function StaffReports() {
               />
             ) : (
               <ColumnsChart
-                label="Regular and overtime hours per period"
+                label="Normal and overtime hours per period"
                 labels={labels}
                 series={[
-                  { key: "regular", label: "Regular hours", color: VIZ[0], values: t.buckets.map((b) => b.regularSeconds) },
+                  { key: "regular", label: "Normal hours", color: VIZ[0], values: t.buckets.map((b) => b.regularSeconds) },
                   { key: "overtime", label: "Overtime hours", color: VIZ[1], values: t.buckets.map((b) => b.overtimeSeconds) },
                 ]}
                 format={hoursFormat}
@@ -374,7 +374,7 @@ export default function StaffReports() {
           <Panel
             id="chart-attendance"
             title="Attendance"
-            help="Absent: had a scheduled shift but didn't clock in. Late: clocked in after the scheduled start plus the grace period. Present: clocked in at least once that day."
+            help="Present: clocked in at least once that day. Late: clocked in after the planned start, past the few minutes of leeway you allow. Absent: had a planned shift but never clocked in."
           >
             <ColumnsChart
               label="Attendance per period"
@@ -393,20 +393,20 @@ export default function StaffReports() {
           {pay && cur && (
             <Panel
               id="chart-paid"
-              title="Paid vs outstanding"
-              help="Owed: approved payroll (net) for pay periods ending in each period. Paid: payments recorded with a date in it. Outstanding: what is still unpaid of what was owed."
+              title="Paid vs still owed"
+              help="Owed: approved pay (after bonuses and deductions) for pay periods that end in each period. Paid: payments you noted with a date in it. Still owed: what's left unpaid."
             >
               <ColumnsChart
-                label="Paid, owed and outstanding per period"
+                label="Paid, owed and still owed per period"
                 labels={labels}
                 mode="grouped"
                 series={[
                   { key: "paid", label: "Paid", color: VIZ[0], values: t.buckets.map((b) => amount(b.paid)) },
                   { key: "owed", label: "Owed", color: VIZ[1], values: t.buckets.map((b) => amount(b.owed)) },
-                  { key: "outstanding", label: "Outstanding", color: VIZ[2], values: t.buckets.map((b) => amount(b.outstanding)) },
+                  { key: "outstanding", label: "Still owed", color: VIZ[2], values: t.buckets.map((b) => amount(b.outstanding)) },
                 ]}
                 format={moneyFormat(cur)}
-                empty="No approved payroll or payments in this period. They appear once a payroll is approved or a payment is recorded."
+                empty="No approved pay or payments in this period. They show up once a pay run is approved or a payment is noted."
               />
             </Panel>
           )}
@@ -428,7 +428,7 @@ export default function StaffReports() {
       <Panel
         id="report"
         title="Reports"
-        help="A table for the period above, grouped the way you choose. Download it for your records or your accountant."
+        help="A table for the dates above, grouped how you like. Download it for your records or your accountant."
         aside={
           can("staff:export") ? (
             <div className="flex flex-wrap gap-2" role="group" aria-label="Download">

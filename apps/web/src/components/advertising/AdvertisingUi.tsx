@@ -152,10 +152,9 @@ export function SyncedNow({ ov }: { ov: Overview }) {
 export function MeasuresDiffer() {
   return (
     <p className="card text-xs text-muted" data-testid="measures-differ">
-      <span className="font-medium text-text">Clicks, reach and visits count different things.</span> Reach is the people Meta showed an ad to;
-      impressions, clicks and landing page views are each platform&apos;s own count. Sessions and visitors are what Shopify counts on your store,
-      and tracked visits what the bizinsights pixel counts. A click doesn&apos;t always become a session, and one person can be reached, click and
-      visit more than once, so these figures are never added together or read as the same people.
+      <span className="font-medium text-text">Clicks, people reached and store visits count different things.</span> Meta and Google count who saw
+      and clicked your ads. Shopify counts visits to your store, and the bizinsights pixel counts the visits it tracks. Not every click becomes a
+      visit, and one person can see an ad, click and visit more than once, so these figures are never added together.
     </p>
   );
 }
@@ -205,7 +204,7 @@ export function NotConnected({ ov, platform, compact = false }: { ov: Overview; 
   const waiting = !hidden && !!platform && !!n?.waiting?.includes(platform);
   if (waiting && compact) {
     return (
-      <Banner testid="advertising-waiting" title={`${name} is connected`} body={`Its login doesn't reach an ad account yet: its figures follow here once one appears. Until then, these are from your Shopify orders.`}>
+      <Banner testid="advertising-waiting" title={`${name} is connected`} body={`Its login doesn't have an ad account yet. Figures show here once one appears; until then, these come from your Shopify orders.`}>
         {manage && (
           <Link className="btn-secondary h-9" href="/settings/ads">
             See {name} in Settings
@@ -219,7 +218,7 @@ export function NotConnected({ ov, platform, compact = false }: { ov: Overview; 
       <div data-testid="advertising-waiting">
         <EmptyState
           title={`${name} is connected`}
-          body={`The ${platform === "meta" ? "Facebook" : name} login connected to this store doesn't reach an ad account yet, so there are no figures to show. bizinsights adds its ad accounts by itself as soon as they appear, and their figures follow here.`}
+          body={`The ${platform === "meta" ? "Facebook" : name} login connected to this store doesn't have an ad account yet, so there are no figures to show. bizinsights adds its ad accounts by itself as soon as they appear.`}
           action={
             manage ? (
               <Link className="btn-secondary" href="/settings/ads">
@@ -234,8 +233,8 @@ export function NotConnected({ ov, platform, compact = false }: { ov: Overview; 
   const body = hidden
     ? `This store's ${platform ? `${name} ` : "ad "}accounts are hidden from the dashboard. ${manage ? "Turn on the ones that belong to this store to see their figures here." : "Ask a workspace owner or admin to turn them on."}`
     : platform === "adsense"
-      ? `Connect Google AdSense to see what the ads on your site earn. Its earnings are money in, kept apart from what you spend on ads, and Shopify doesn't record them, so there's nothing to show from your orders. ${manage ? "" : "Ask a workspace owner or admin to connect it."}`
-      : `Connect ${platform ? name : "Meta Ads or Google Ads"} to see what you spend and what the platform credits to its ads. bizinsights only reads: it never changes your ads. ${manage ? "" : "Ask a workspace owner or admin to connect it."}`;
+      ? `Connect Google AdSense to see what the ads on your own site earn you. These earnings are kept separate from what you spend on ads, and Shopify doesn't record them, so your orders can't show them. ${manage ? "" : "Ask a workspace owner or admin to connect it."}`
+      : `Connect ${platform ? name : "Meta Ads or Google Ads"} to see what you spend and what sales your ads bring in. bizinsights only reads your ads: it never changes them. ${manage ? "" : "Ask a workspace owner or admin to connect it."}`;
   const title = hidden ? "Hidden from the dashboard" : platform ? `No ${name} account is connected to this store` : "No ad accounts are connected to this store";
   const action = manage ? (
     // One platform's page goes to its card; the overview, to every platform on Settings → Integrations.
@@ -248,7 +247,7 @@ export function NotConnected({ ov, platform, compact = false }: { ov: Overview; 
   if (compact) {
     return (
       <>
-        <Banner testid="advertising-not-connected" title={title} body={`${body.trim()} Below, in the meantime: what your Shopify orders show.`}>
+        <Banner testid="advertising-not-connected" title={title} body={`${body.trim()} Until then, below is what your Shopify orders show.`}>
           {action}
         </Banner>
         {meta}
@@ -280,7 +279,7 @@ function Banner({ testid, title, body, children }: { testid: string; title: stri
 export function AccountGone({ onClear }: { onClear: () => void }) {
   return (
     <div className="card flex flex-wrap items-center justify-between gap-2 text-sm" data-testid="ad-account-gone">
-      <span className="text-muted">The account picked isn&apos;t one of this store&apos;s accounts shown on the dashboard.</span>
+      <span className="text-muted">This account isn&apos;t one of this store&apos;s ad accounts.</span>
       <button type="button" className="btn-secondary h-9" onClick={onClear}>
         Show every account
       </button>

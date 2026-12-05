@@ -40,7 +40,7 @@ export function TopProducts({ ov, currency, collection = null, collections = [],
     const url = URL.createObjectURL(new Blob(["\ufeff", text], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = `top-products-${collection ? `collection-${collection.id.replace(/[^\w-]/g, "-")}-` : ""}${ov.range.from}-${ov.range.to}.csv`; a.click(); URL.revokeObjectURL(url);
   };
-  return <Panel id="d-top-products" title="Top 100 products" help="Net units sold by default, with net revenue breaking ties. Returns and cancellations count on the date of their sales reversal.">
+  return <Panel id="d-top-products" title="Top 100 products" help="Ranked by items sold, returns taken off. When two sold the same number, the one that made more money comes first. Returns count on the day they happened.">
     <div className="mb-4 flex flex-wrap gap-3">
       <label>Ranking <select className="rounded border bg-surface p-2" aria-label="Ranking" value={sort} onChange={e => { setSort(e.target.value); setDirection(e.target.value === "lowest" ? "asc" : "desc"); setPage(1); }}>
         <option value="units">Top selling by units</option><option value="revenue">Highest revenue</option><option value="returned">Most returned</option><option value="lowest">Lowest performing</option>

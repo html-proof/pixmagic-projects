@@ -39,7 +39,7 @@ export default function InventoryOverviewPage() {
         title="Inventory overview"
         sub={
           <>
-            <p>What to restock and how much.</p>
+            <p>What to reorder, and how many.</p>
             {status && (
               <p className="mt-0.5 text-xs">
                 {status.store.name} · {SOURCE_NOTE[status.status.source]}
@@ -88,7 +88,7 @@ export default function InventoryOverviewPage() {
                 <h2 id="more-detail-h" className="home-h2">
                   More detail
                 </h2>
-                <p className="mt-0.5 text-xs text-muted">Every figure the stock and the imported orders give. Turnover and the comparisons are for the period picked.</p>
+                <p className="mt-0.5 text-xs text-muted">All your stock numbers. The ones about sales cover the period you pick.</p>
               </div>
               <RangePicker value={range} onChange={setRange} timeZone={tz} />
             </div>
@@ -99,8 +99,8 @@ export default function InventoryOverviewPage() {
             </div>
             {data.untracked.variants > 0 && (
               <p className="text-xs text-muted" data-testid="untracked-note">
-                Not counted above: {fmtNum(data.untracked.variants)} {data.untracked.variants === 1 ? "variant whose" : "variants whose"} stock Shopify doesn&apos;t track
-                {data.untracked.onHand !== null ? ` (${fmtNum(data.untracked.onHand)} units recorded on hand)` : ""}.
+                Not counted above: {fmtNum(data.untracked.variants)} {data.untracked.variants === 1 ? "item" : "items"} Shopify doesn&apos;t count stock for
+                {data.untracked.onHand !== null ? ` (${fmtNum(data.untracked.onHand)} units in stock)` : ""}.
               </p>
             )}
           </section>
@@ -126,7 +126,7 @@ function NeedsAttention({ data, settings, canAdjust }: { data: OverviewAnswer; s
         <h2 id="attention-h" className="home-h2">
           Needs attention
         </h2>
-        <p className="text-xs text-muted">Out of stock first, then low; fewest available first · every location together</p>
+        <p className="text-xs text-muted">Sold out first, then running low · all your locations added up</p>
       </div>
       {rows.length === 0 ? (
         <p className="flex items-center gap-2 px-5 pb-5 text-sm text-muted sm:px-6">
@@ -182,7 +182,7 @@ function KpiTile({ id, kpi, currency, data, rangeLabel }: { id: InventoryKpi; kp
         sub={
           <>
             <span className="sr-only">{info.definition} </span>
-            Hidden: needs permission to see costs and stock value.
+            Hidden: you need permission to see costs.
           </>
         }
       />
@@ -200,7 +200,7 @@ function KpiTile({ id, kpi, currency, data, rangeLabel }: { id: InventoryKpi; kp
           <span className="sr-only">{info.definition} </span>
           {kpi.note && <span className="block">{kpi.note}</span>}
           {id === "turnover" && <span className="block">{rangeLabel}</span>}
-          <span className="mt-1 block text-[11px]">{asOf ? `As of ${fmtRelative(asOf)}` : "Not synced yet"}</span>
+          <span className="mt-1 block text-[11px]">{asOf ? `Updated ${fmtRelative(asOf)}` : "Not checked yet"}</span>
         </>
       }
     />

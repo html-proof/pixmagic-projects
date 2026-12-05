@@ -17,7 +17,7 @@ import { campaignTypeLabel } from "@/lib/googleAds";
 import { BEING_READ } from "@/components/dashboard/AdsCommon";
 import { shownFigures } from "@/components/dashboard/adFigures";
 import { DemoChip } from "@/components/dashboard/Advertising";
-import { fmtTimes } from "@/components/dashboard/format";
+import { fmtMoneyWhole, fmtTimes } from "@/components/dashboard/format";
 import { ChartChoice, Panel } from "@/components/dashboard/Primitives";
 import type { AdsModule, Overview } from "@/components/dashboard/types";
 import { PLATFORM } from "./AdvertisingUi";
@@ -33,12 +33,12 @@ export type Campaign = NonNullable<AdsModule["campaigns"]>[number];
 type SortKey = "spend" | "purchaseValue" | "roas" | "linkClicks" | "ctr" | "cpc" | "impressions";
 const SORTS: Array<[SortKey, string]> = [
   ["spend", "Spend"],
-  ["purchaseValue", "Purchase value"],
-  ["roas", "ROAS"],
-  ["linkClicks", "Link clicks"],
-  ["ctr", "Click-through rate"],
+  ["purchaseValue", "Sales value"],
+  ["roas", "Sales vs spend (ROAS)"],
+  ["linkClicks", "Clicks"],
+  ["ctr", "% who clicked"],
   ["cpc", "Cost per click"],
-  ["impressions", "Impressions"],
+  ["impressions", "Times shown"],
 ];
 
 type StatusFilter = "all" | CampaignStatusGroup | "unknown";
@@ -117,7 +117,7 @@ export function CampaignComparison({ ov }: { ov: Overview }) {
     <Panel
       id="ad-campaigns"
       title={`${fmtNum(campaigns.length)} ${campaigns.length === 1 ? "campaign" : "campaigns"}${providers.length > 1 ? " across Meta and Google" : ""}`}
-      help={`Their stored days for these dates, in ${a.currency}.`}
+      help={`Their figures for these dates, in ${a.currency}.`}
       aside={<ChartChoice label="Sort by" value={sort} options={SORTS} onChange={setSort} />}
     >
       {campaigns.length > 0 && (
@@ -134,13 +134,13 @@ export function CampaignComparison({ ov }: { ov: Overview }) {
           <ChartChoice label="Campaign status" value={status} options={STATUS_FILTERS} onChange={setStatus} />
           {filtered && (
             <span className="text-xs text-muted" data-testid="campaign-filter-count" aria-live="polite">
-              Showing {fmtNum(rows.length)} of {fmtNum(campaigns.length)}. Share of spend is still of all spend.
+              Showing {fmtNum(rows.length)} of {fmtNum(campaigns.length)}. Share of spend is still out of all your spend.
             </span>
           )}
         </div>
       )}
       {campaigns.length === 0 ? (
-        <p className="text-sm text-muted">No campaign spent anything in these dates.</p>
+        <p className="text-sm text-muted">You didn&apos;t spend on any campaign in these dates.</p>
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted" data-testid="campaign-filter-empty">
           No campaign here matches.{" "}
@@ -166,14 +166,14 @@ export function CampaignComparison({ ov }: { ov: Overview }) {
                 <th className="px-1 pb-2 font-normal">Budget</th>
                 <th className="px-1 pb-2 text-right font-normal">Spend</th>
                 <th className="px-1 pb-2 text-right font-normal">Share of spend</th>
-                <th className="px-1 pb-2 text-right font-normal">Impressions</th>
-                <th className="px-1 pb-2 text-right font-normal">Link clicks</th>
-                <th className="px-1 pb-2 text-right font-normal">Click-through rate</th>
+                <th className="px-1 pb-2 text-right font-normal">Times shown</th>
+                <th className="px-1 pb-2 text-right font-normal">Clicks</th>
+                <th className="px-1 pb-2 text-right font-normal">% who clicked</th>
                 <th className="px-1 pb-2 text-right font-normal">Cost per click</th>
-                <th className="px-1 pb-2 text-right font-normal">Purchases (platform&apos;s count)</th>
-                <th className="px-1 pb-2 text-right font-normal">Purchase value (platform&apos;s count)</th>
-                <th className="px-1 pb-2 text-right font-normal">ROAS (platform&apos;s own)</th>
-                <th className="px-1 pb-2 text-right font-normal">Conversions (all actions, Google)</th>
+                <th className="px-1 pb-2 text-right font-normal">Sales (platform&apos;s count)</th>
+                <th className="px-1 pb-2 text-right font-normal">Sales value (platform&apos;s count)</th>
+                <th className="px-1 pb-2 text-right font-normal">Sales per {fmtMoneyWhole(1, a.currency)} (ROAS)</th>
+                <th className="px-1 pb-2 text-right font-normal">All results Google counted</th>
               </tr>
             </thead>
             <tbody>
@@ -208,7 +208,7 @@ export function CampaignComparison({ ov }: { ov: Overview }) {
                       </span>
                       <span className="block text-xs text-muted">
                         {P.name} · {account?.name ?? c.accountId}
-                        {c.complete === false ? " · its account's figures stop before these dates end" : ""}
+                        {c.complete === false ? " · its figures stop before these dates end" : ""}
                       </span>
                     </td>
                     <td className="max-w-[12rem] px-1 py-2 text-xs" title={c.primaryStatus ? `${P.name} says ${c.primaryStatus}` : c.status ? `${P.name} says ${c.status}` : undefined}>
@@ -238,8 +238,8 @@ export function CampaignComparison({ ov }: { ov: Overview }) {
         </div>
       )}
       <p className="mt-3 text-xs text-muted">
-        Purchases, their value and ROAS are what each platform credits to its own ads: a sale can be counted by both, and they aren&apos;t your Shopify orders. A status, Google&apos;s campaign type and a budget
-        are the platform&apos;s own as of the account&apos;s last sync: what they are now, not during these dates. A Meta campaign without a budget of its own has its budgets on
+        Sales are what each platform says its own ads brought: both can count the same sale, and they aren&apos;t your Shopify orders. &ldquo;All results Google counted&rdquo; adds
+        sign-ups, calls and other actions to sales. Status, type and budget are as they are now, not during these dates. A Meta campaign with no budget of its own has its budgets on
         its ad sets.
       </p>
     </Panel>

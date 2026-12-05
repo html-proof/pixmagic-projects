@@ -167,7 +167,7 @@ export function Shifts({
             <h2 id={`${id}-h`} className="home-h2">
               Shifts
             </h2>
-            <p className="mt-0.5 text-xs text-muted">The hours to check and approve, with the dates and people below. Only approved hours go into payroll.</p>
+            <p className="mt-0.5 text-xs text-muted">Check and approve the hours people worked. Only approved hours get paid in a pay run.</p>
           </div>
           {manage && (
             <button type="button" className="btn-secondary" onClick={() => setDialog({ kind: "add" })}>
@@ -261,9 +261,9 @@ export function Shifts({
                     <Th>Day</Th>
                     <Th>Clock in</Th>
                     <Th>Clock out</Th>
-                    <Th right>Breaks (unpaid)</Th>
-                    <Th right>Worked</Th>
-                    <Th>Flags</Th>
+                    <Th right>Unpaid breaks</Th>
+                    <Th right>Hours worked</Th>
+                    <Th>Things to check</Th>
                     <Th>Status</Th>
                     {manage && <Th>Actions</Th>}
                   </tr>

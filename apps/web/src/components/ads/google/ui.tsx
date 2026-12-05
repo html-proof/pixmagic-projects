@@ -40,15 +40,15 @@ export type Writers = ReturnType<typeof figureWriters>;
 /** The columns every metrics table shares, in order, with how each is written. */
 export const METRIC_COLUMNS: Array<{ key: keyof AdsMetrics; label: string; kind: "money" | "num" | "pct" | "times" }> = [
   { key: "spend", label: "Spend", kind: "money" },
-  { key: "impressions", label: "Impressions", kind: "num" },
+  { key: "impressions", label: "Times shown", kind: "num" },
   { key: "clicks", label: "Clicks", kind: "num" },
-  { key: "ctr", label: "CTR", kind: "pct" },
-  { key: "cpc", label: "Avg. CPC", kind: "money" },
-  { key: "conversions", label: "Conversions", kind: "num" },
-  { key: "conversionRate", label: "Conv. rate", kind: "pct" },
-  { key: "costPerConversion", label: "Cost / conv.", kind: "money" },
-  { key: "conversionValue", label: "Conv. value", kind: "money" },
-  { key: "roas", label: "ROAS", kind: "times" },
+  { key: "ctr", label: "% who clicked", kind: "pct" },
+  { key: "cpc", label: "Cost per click", kind: "money" },
+  { key: "conversions", label: "Sales & sign-ups", kind: "num" },
+  { key: "conversionRate", label: "% of clicks that converted", kind: "pct" },
+  { key: "costPerConversion", label: "Cost per sale or sign-up", kind: "money" },
+  { key: "conversionValue", label: "Value of those sales", kind: "money" },
+  { key: "roas", label: "Sales vs spend (ROAS)", kind: "times" },
 ];
 
 export const writeMetric = (w: Writers, kind: (typeof METRIC_COLUMNS)[number]["kind"], v: number | null) => (kind === "money" ? w.money(v) : kind === "num" ? w.num(v) : kind === "pct" ? w.pct(v) : w.times(v));
@@ -64,13 +64,13 @@ export function SplitTable({ rows, w, what, testid, empty = "Nothing in these da
           <tr>
             <th className="px-1 pb-2 font-normal">{what}</th>
             <th className="px-1 pb-2 font-normal">Share of spend</th>
-            <th className="px-1 pb-2 text-right font-normal">Impressions</th>
+            <th className="px-1 pb-2 text-right font-normal">Times shown</th>
             <th className="px-1 pb-2 text-right font-normal">Clicks</th>
-            <th className="px-1 pb-2 text-right font-normal">CTR</th>
+            <th className="px-1 pb-2 text-right font-normal">% who clicked</th>
             <th className="px-1 pb-2 text-right font-normal">Spend</th>
-            <th className="px-1 pb-2 text-right font-normal">Conversions</th>
-            <th className="px-1 pb-2 text-right font-normal">Conv. value</th>
-            <th className="px-1 pb-2 text-right font-normal">ROAS</th>
+            <th className="px-1 pb-2 text-right font-normal">Sales &amp; sign-ups</th>
+            <th className="px-1 pb-2 text-right font-normal">Value of those sales</th>
+            <th className="px-1 pb-2 text-right font-normal">Sales vs spend (ROAS)</th>
           </tr>
         </thead>
         <tbody>

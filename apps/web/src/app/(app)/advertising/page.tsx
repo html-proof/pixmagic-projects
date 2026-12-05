@@ -41,7 +41,7 @@ export default function AdvertisingOverviewPage() {
       <AdvertisingHeader
         title="Advertising Performance"
         icon={<Megaphone aria-hidden className="h-5 w-5 text-accent" />}
-        sub="Your Meta Ads and Google Ads together: what you spent, what the platforms credit to their ads, what reached your Shopify store, and whether it paid. AdSense's earnings are money in, kept apart from the spend."
+        sub="Your Meta and Google ads in one place: what you spent, what sales the ads brought in, and whether they paid off. AdSense (money you earn from ads on your own site) is kept separate."
         r={s.dates}
         shown={s.shown}
         actions={
@@ -106,12 +106,12 @@ export default function AdvertisingOverviewPage() {
               {left.length > 0 && (
                 <p className="text-xs text-muted">
                   Left out of these figures: {left.map((acc) => `${acc.name ?? acc.accountId} (${acc.currency ?? "currency not known yet"})`).join(", ")}, because{" "}
-                  {left.length === 1 ? "it's" : "they're"} in another currency. Amounts in different currencies are never added together.
+                  {left.length === 1 ? "it's" : "they're"} in another currency. We never add up amounts in different currencies.
                 </p>
               )}
               {a && <MeasuresDiffer />}
               {a && <Definitions items={AD_DEFINITIONS} title="What the ad figures mean" />}
-              <p className="text-xs text-muted">{plural(accounts.length, "account")} connected · updated about every hour, the last 30 days again daily.</p>
+              <p className="text-xs text-muted">{plural(accounts.length, "account")} connected · updated about every hour, and the last 30 days are checked again each day.</p>
             </div>
           );
         }}

@@ -92,7 +92,7 @@ export function OverviewTab({ employee, config, onChanged, onShowAudit }: { empl
                   {employee.rateEffectiveFrom && <p className="mt-1 text-xs text-muted">Since {fmtDay(employee.rateEffectiveFrom)}</p>}
                 </>
               ) : (
-                <p className="text-sm text-muted">No pay rate in force yet. Hours worked without a rate aren&apos;t paid until one is set.</p>
+                <p className="text-sm text-muted">No pay rate set yet. Hours worked without a rate aren&apos;t paid until you add one.</p>
               )}
             </Panel>
           )}
@@ -129,12 +129,12 @@ function TodayCard({ employee, config }: { employee: EmployeeRow; config: StaffC
             <Detail label="Unpaid breaks">{fmtHours(row.breakSeconds)}</Detail>
             {row.overtimeSeconds > 0 && <Detail label="Overtime">{fmtHours(row.overtimeSeconds)}</Detail>}
             {row.onBreakSince && <Detail label="On break since">{fmtTime(row.onBreakSince, tz)}</Detail>}
-            {row.estimatedEarnings !== undefined && <Detail label="Estimated earnings today">{fmtMoney(row.estimatedEarnings, row.currency)}</Detail>}
+            {row.estimatedEarnings !== undefined && <Detail label="Pay so far today (estimate)">{fmtMoney(row.estimatedEarnings, row.currency)}</Detail>}
           </dl>
           {row.lateToday && <p className="text-xs text-warn">Started late today.</p>}
           {row.pendingCorrections > 0 && <p className="text-xs text-warn">{row.pendingCorrections === 1 ? "1 correction request is" : `${row.pendingCorrections} correction requests are`} waiting for review.</p>}
           {row.rateMissing && <p className="text-xs text-warn">Some of today&apos;s hours have no pay rate, so they aren&apos;t in the estimate.</p>}
-          {row.estimatedEarnings !== undefined && <p className="text-[11px] text-muted">Estimated gross pay from recorded hours, before approval, tax and deductions.</p>}
+          {row.estimatedEarnings !== undefined && <p className="text-[11px] text-muted">An estimate of pay before tax from recorded hours. The hours aren&apos;t approved yet, and deductions aren&apos;t taken off.</p>}
         </div>
       )}
     </Panel>
@@ -168,7 +168,7 @@ function PayRatesCard({ employee, config, onChanged }: { employee: EmployeeRow; 
     <Panel
       id="employee-pay-rates"
       title="Pay rates"
-      help="Each rate applies from its start day until the next one starts. Approved payroll never changes."
+      help="Each rate applies from its start day until the next one starts. Pay runs you've already approved don't change."
       aside={
         manage && (
           <button type="button" className="btn-secondary" onClick={() => setAdding(true)}>
@@ -274,7 +274,7 @@ function PayRateForm({ employee, today, onSaved, onCancel }: { employee: Employe
       <Field label={`New hourly rate (${employee.currency})`} htmlFor={`${uid}-rate`} error={errors.rate} required>
         <input id={`${uid}-rate`} className="input" inputMode="decimal" value={rate} placeholder="e.g. 27.50" onChange={(e) => setRate(e.target.value)} aria-invalid={!!errors.rate} />
       </Field>
-      <Field label="Starts on" htmlFor={`${uid}-from`} error={errors.from} required hint="Can be in the past (back pay in the next payroll) or the future.">
+      <Field label="Starts on" htmlFor={`${uid}-from`} error={errors.from} required hint="Can be in the past (any back pay goes into the next pay run) or in the future.">
         <input id={`${uid}-from`} type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} aria-invalid={!!errors.from} />
       </Field>
       <Field label="Reason (optional)" htmlFor={`${uid}-reason`} error={errors.reason} hint="For example: Annual review, or New position.">

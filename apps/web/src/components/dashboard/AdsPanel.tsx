@@ -124,11 +124,11 @@ function Glance({ a, t }: { a: AdsModule; t: AdTotals }) {
           <Stat label="Cost per purchase" value={t.purchases === null ? BEING_READ : t.costPerPurchase !== null ? money(t.costPerPurchase) : "—"} />
         </>
       )}
-      <Stat label="Cost per click" value={t.linkClicks === null ? BEING_READ : t.cpc !== null ? money(t.cpc) : "—"} note="Spend ÷ link clicks" />
+      <Stat label="Cost per click" value={t.linkClicks === null ? BEING_READ : t.cpc !== null ? money(t.cpc) : "—"} note="What each click on your ads cost" />
       <Stat label="Click-through rate" value={t.linkClicks === null ? BEING_READ : fmtPct(t.ctr)} note={`${fmtNum(t.impressions)} impressions`} />
       <Stat label="Cost per 1,000 impressions" value={t.cpm !== null ? money(t.cpm) : "—"} />
       {/* Every day of the range only: the store's sales include the days still to come in. Not for one platform or account (the Advertising pages). */}
-      {a.current && a.shareOfSales !== null && <Stat label="Ads as share of sales" value={fmtPct(a.shareOfSales)} note="Ad spend ÷ your net sales" />}
+      {a.current && a.shareOfSales !== null && <Stat label="Ads as share of sales" value={fmtPct(a.shareOfSales)} note="How much of your net sales went on ads" />}
       {t.leads > 0 && <Stat label="Leads" value={fmtNum(t.leads)} />}
     </div>
   );
@@ -183,13 +183,13 @@ export function SalesVsSpend({ a, ov }: { a: AdsModule; ov: Overview }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5" data-testid="ads-vs-sales">
         <Stat label="Net sales (Shopify)" value={money(s.netSales)} note="Every sale, whatever brought it" />
         <Stat label="Orders (Shopify)" value={fmtNum(s.orders)} note="Every order, whatever brought it" />
-        <Stat label={`Sales per ${one} of ads (MER)`} value={fmtTimes(s.salesPerSpend)} note="Net sales ÷ ad spend" />
-        <Stat label="Ads as share of sales" value={fmtPct(s.shareOfSales)} note="Ad spend ÷ net sales" />
-        <Stat label="Cost per Shopify order" value={s.costPerOrder === null ? "—" : money(s.costPerOrder)} note="Ad spend ÷ every order, whatever brought it" />
+        <Stat label={`Sales per ${one} of ads`} value={fmtTimes(s.salesPerSpend)} note={`Your net sales for each ${one} spent on ads`} />
+        <Stat label="Ads as share of sales" value={fmtPct(s.shareOfSales)} note="How much of your net sales went on ads" />
+        <Stat label="Cost per Shopify order" value={s.costPerOrder === null ? "—" : money(s.costPerOrder)} note="Ad spend shared across every order, whatever brought it" />
       </div>
       <p className="mt-3 text-xs text-muted">
-        Sales per {one} of ads (the marketing efficiency ratio) counts every sale your store made, not only the ones the platforms credit to their ads: it is your store&apos;s own measure, and
-        it is not the same thing as a platform&apos;s ROAS. Cost per order is likewise spent ÷ every order, not what an order from an ad cost.
+        Sales per {one} of ads counts every sale your store made, not only the ones Meta or Google say their ads brought, so it won&apos;t match their own
+        return on ad spend. Cost per order likewise shares the spend across every order, not only the orders that came from an ad.
       </p>
       {sourced && sourced.length > 0 && (
         <div className="mt-4" data-testid="ads-attribution">

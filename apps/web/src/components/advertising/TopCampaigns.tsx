@@ -5,7 +5,7 @@ import { Megaphone } from "lucide-react";
 import { fmtMoney, fmtNum } from "@/lib/api";
 import { BEING_READ } from "@/components/dashboard/AdsCommon";
 import { DemoChip } from "@/components/dashboard/Advertising";
-import { fmtTimes } from "@/components/dashboard/format";
+import { fmtMoneyWhole, fmtTimes } from "@/components/dashboard/format";
 import type { AdsModule } from "@/components/dashboard/types";
 import { AdCard, CardLink, EmptyNote } from "./AdCard";
 import { PLATFORM } from "./AdvertisingUi";
@@ -30,12 +30,12 @@ export function TopCampaigns({ a }: { a: AdsModule }) {
     <AdCard
       id="ads-top-campaigns"
       title="Top campaigns"
-      sub={`The ${SHOWN} that spent most in these dates, in ${a.currency}. Purchases and ROAS are each platform's own count.`}
+      sub={`The ${SHOWN} campaigns you spent most on in these dates, in ${a.currency}. Sales are counted by each ad platform.`}
       icon={Megaphone}
       action={<CardLink href="/advertising/campaigns">View all campaigns</CardLink>}
     >
       {top.length === 0 ? (
-        <EmptyNote>No campaign spent anything in these dates.</EmptyNote>
+        <EmptyNote>You didn&apos;t spend on any campaign in these dates.</EmptyNote>
       ) : (
         <div className="-mx-1 overflow-x-auto">
           <table className="w-full min-w-[40rem] text-sm">
@@ -44,10 +44,10 @@ export function TopCampaigns({ a }: { a: AdsModule }) {
                 <th className="rounded-l-lg px-2 py-2 font-medium">Campaign</th>
                 <th className="px-2 py-2 font-medium">Platform</th>
                 <th className="px-2 py-2 text-right font-medium">Spend</th>
-                <th className="px-2 py-2 text-right font-medium">Link clicks</th>
-                <th className="px-2 py-2 text-right font-medium">Purchases</th>
-                <th className="px-2 py-2 text-right font-medium">Purchase value</th>
-                <th className="px-2 py-2 text-right font-medium">ROAS</th>
+                <th className="px-2 py-2 text-right font-medium">Clicks</th>
+                <th className="px-2 py-2 text-right font-medium">Sales</th>
+                <th className="px-2 py-2 text-right font-medium">Sales value</th>
+                <th className="px-2 py-2 text-right font-medium">Sales per {fmtMoneyWhole(1, a.currency)} (ROAS)</th>
                 <th className="rounded-r-lg px-2 py-2 font-medium">Status</th>
               </tr>
             </thead>

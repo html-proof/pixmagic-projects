@@ -27,14 +27,14 @@ export function SalesBySite({ ov }: { ov: Overview }) {
   return (
     <AdCard
       id="ads-sales-by-site"
-      title="Audience: where buyers came from"
-      sub="Your Shopify orders whose last visit came from each site: ads, posts and search results together."
+      title="Where your buyers came from"
+      sub="Your Shopify orders, by the site each buyer came from just before buying: ads, posts and search together."
       icon={Users}
       tint="violet"
       action={m ? <SourceBadge provider="meta" source="shopify" /> : undefined}
     >
       {!m ? (
-        <EmptyNote>Your orders&apos; visit sources aren&apos;t available to you here.</EmptyNote>
+        <EmptyNote>You don&apos;t have access to where your orders came from.</EmptyNote>
       ) : total <= 0 ? (
         <EmptyNote>No sales from Facebook, Instagram, Google or YouTube in these dates.</EmptyNote>
       ) : (

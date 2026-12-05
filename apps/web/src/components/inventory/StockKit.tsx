@@ -118,10 +118,10 @@ export function AttentionChips({ active, out, low }: { active: AttentionView; ou
 const TAG = "inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium whitespace-nowrap";
 
 /** Why a row has no days left: too few days of orders, or nothing sold (`daysOfStock` is null either way). */
-const noForecast = (r: Pick<StockRow, "dailyRate">) => (r.dailyRate === null ? "Not enough sales history" : "No sales in 30 days");
+const noForecast = (r: Pick<StockRow, "dailyRate">) => (r.dailyRate === null ? "Not enough sales yet" : "No sales in 30 days");
 
 /** What the "Keeps selling" tag means: Shopify's own setting, often a made-to-order item. */
-const KEEPS_SELLING = "Shopify keeps selling this item when it's out of stock (Continue selling when out of stock), as made-to-order items often are.";
+const KEEPS_SELLING = "Shopify lets customers keep buying this item when it's out of stock (\"Continue selling when out of stock\"), as with made-to-order items.";
 
 /** An out-of-stock item Shopify goes on selling: shown as "Keeps selling" rather than "Out now" (the owner's call, 2026-11-06). */
 const keepsSelling = (r: Pick<StockRow, "status" | "continueSelling">) => r.status === "out" && r.continueSelling;
@@ -160,7 +160,7 @@ export function LeftLine({ r }: { r: StockRow }) {
   const tone = r.status === "out" ? "bg-danger/10 text-danger" : r.status === "low" ? "bg-warn/10 text-warn" : "bg-home-tag text-text";
   return (
     <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-      <span className={`${TAG} ${tone}`}>{a === null ? "—" : a < 0 ? `${fmtNum(-a)} oversold` : `${fmtNum(a)} left`}</span>
+      <span className={`${TAG} ${tone}`}>{a === null ? "—" : a < 0 ? `${fmtNum(-a)} sold with no stock` : `${fmtNum(a)} left`}</span>
       {keepsSelling(r) ? (
         <span className="text-muted" title={KEEPS_SELLING}>
           keeps selling
@@ -184,21 +184,21 @@ export function SuggestedOrderNote({ settings, salesDays, canAdjust }: { setting
   return (
     <div className="space-y-1 bg-home-soft px-5 py-3 text-xs text-muted sm:px-6" data-testid="suggested-order-note">
       <p>
-        Suggested order = sold per day ×{" "}
+        Suggested order: how many you sell a day, times{" "}
         {settings ? (
           <>
-            ({plural(settings.leadTimeDays, "day")} lead time + {plural(settings.coverDays, "day")} to keep)
+            the {plural(settings.leadTimeDays, "day")} a delivery takes plus the {plural(settings.coverDays, "day")} it should last
           </>
         ) : (
-          "(the lead time + the days to keep)"
-        )}{" "}
-        − available − incoming, from{" "}
+          "the days a delivery takes plus the days it should last"
+        )}
+        , minus what you have and what&apos;s already on its way. Change these days in{" "}
         <Link href="/inventory/settings" className="underline hover:text-text">
           Stock settings
         </Link>
-        . Oversold units count while their orders are unfulfilled. bizinsights doesn&apos;t order from suppliers: {canAdjust ? "add stock here when it arrives, and Shopify is updated." : "when stock arrives, add it in Shopify."}
+        . Items you sold with no stock left, and haven&apos;t sent yet, are added on. bizinsights doesn&apos;t order from suppliers: {canAdjust ? "add stock here when it arrives, and Shopify is updated." : "when stock arrives, add it in Shopify."}
       </p>
-      {salesDays !== null && salesDays < 14 && <p>Sales rates need at least 14 days of imported orders; bizinsights has {fmtNum(salesDays)}.</p>}
+      {salesDays !== null && salesDays < 14 && <p>Daily sales need at least 14 days of orders; bizinsights has {fmtNum(salesDays)} so far.</p>}
     </div>
   );
 }

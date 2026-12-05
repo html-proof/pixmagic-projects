@@ -166,7 +166,7 @@ function ShiftTable({ items, tz }: { items: SessionRow[]; tz: string }) {
           <Th>Clock in</Th>
           <Th>Clock out</Th>
           <Th>Breaks</Th>
-          <Th right>Worked</Th>
+          <Th right>Hours worked</Th>
           <Th>Status</Th>
           <Th>Notes</Th>
         </tr>
@@ -302,7 +302,7 @@ function AddShiftForm({ employee, config, onSaved, onCancel }: { employee: Emplo
 
       <fieldset className="space-y-2">
         <legend className="label">Breaks (optional)</legend>
-        {breaks.length === 0 && <p className="text-xs text-muted">No breaks. Add any breaks taken during the shift so unpaid time is taken off.</p>}
+        {breaks.length === 0 && <p className="text-xs text-muted">No breaks. Add any breaks they took so the unpaid time comes off.</p>}
         {breaks.map((b, i) => (
           <div key={b.key} className="rounded-lg border border-border p-3">
             <div className="grid gap-3 sm:grid-cols-[10rem_1fr_1fr]">

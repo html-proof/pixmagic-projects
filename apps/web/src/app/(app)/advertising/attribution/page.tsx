@@ -21,7 +21,7 @@ export default function ShopifyAttributionPage() {
       <AdvertisingHeader
         title="Shopify attribution"
         icon={<ShopifyIcon size={20} />}
-        sub="What your store recorded of Meta and Google: visits from their sites, carts, checkouts, orders and sales, by site and by campaign. It works without an ad account connected, and sits beside what each platform credits to its own ads."
+        sub="Which sales came from Meta and Google, as your own store recorded them: visits from their sites, carts, checkouts, orders and sales, by site and by campaign. This works even without an ad account connected."
         r={s.dates}
         shown={s.shown}
       />

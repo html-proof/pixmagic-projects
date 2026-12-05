@@ -135,16 +135,16 @@ function Notes({ s }: { s: SheetState }) {
   const { allowed, access } = useApp();
   const sheet = s.sheet!;
   const notes: string[] = [];
-  if (!sheet.visitsTracked) notes.push("Store visits, and the rates worked out on them, need the bizinsights storefront pixel (Shopping Funnel), which this store doesn't share with you yet.");
+  if (!sheet.visitsTracked) notes.push("Store visits, and the figures based on them, need the bizinsights tracking on your store (Shopping Funnel), which isn't shared with you yet.");
   if (!sheet.ads && allowed("marketing.ads")) notes.push("Connect Meta Ads or Google Ads in Settings → Integrations to see your ad spend day by day beside your sales.");
-  else if (sheet.ads && !sheet.comparable) notes.push(sheet.ads.demo ? "The Google Ads demo's figures are simulated, so they aren't set against your sales." : `Your ad accounts report in ${sheet.ads.currency}, not the store's ${s.ov!.store.currency}, so the spend isn't set against your sales.`);
+  else if (sheet.ads && !sheet.comparable) notes.push(sheet.ads.demo ? "The Google Ads demo's figures are made up, so they aren't compared with your sales." : `Your ad accounts report in ${sheet.ads.currency}, not the store's ${s.ov!.store.currency}, so the spend isn't compared with your sales.`);
   if (sheet.profit) {
     // Each blank profit cell's reasons, once: those of the days shown as a whole.
     const gaps = new Set<ProfitLossGap>([...(sheet.total.profit?.gaps ?? []), ...sheet.columns.flatMap((c) => c.totals.profit?.gaps ?? [])]);
     // A spend in the store's currency that leaves accounts out: the profit says whose spend it lacks.
     const leftOut = gaps.has("ad_spend") && sheet.comparable && sheet.leftOut ? ` ${sheet.leftOut}` : "";
-    if (gaps.size) notes.push(`Profit is blank where an input isn't known: ${[...gaps].map((g) => PROFIT_LOSS_GAP_WORDS[g].replace(/\.$/, "")).join("; ")}.${leftOut}`);
-    notes.push("Product costs here are the items sold at each product's cost per item in Shopify, day by day; Business profit overview on the dashboard takes Shopify's profit report, the cost recorded with each sale, when it has one, so the two can differ where a cost per item changed.");
+    if (gaps.size) notes.push(`Profit is blank where a cost isn't known yet: ${[...gaps].map((g) => PROFIT_LOSS_GAP_WORDS[g].replace(/\.$/, "")).join("; ")}.${leftOut}`);
+    notes.push("Product costs here use each product's cost per item in Shopify. Business profit overview on the dashboard uses the cost saved with each sale, so the two can differ a little if you changed a cost per item.");
   } else {
     // Without the breakdown and the costs (Team & Access), the sheet stops before profit. Each cost is
     // named only to a member the dashboard shows it to, so no one is sent to a panel for costs it won't
@@ -152,7 +152,7 @@ function Notes({ s }: { s: SheetState }) {
     const productCosts = seesModule(access, "profit");
     const ownCosts = seesModule(access, "expenses");
     const taken = [productCosts && "Shopify's product costs", ownCosts && "your costs"].filter(Boolean);
-    notes.push(`The sheet stops at net sales less ad spend and never calls that profit.${taken.length ? ` Business profit overview on the dashboard takes off ${taken.join(" and ")}.` : ""}`);
+    notes.push(`This sheet shows your sales less ad spend, which isn't your profit.${taken.length ? ` Business profit overview on the dashboard takes off ${taken.join(" and ")}.` : ""}`);
   }
   return (
     <ul className="space-y-1 px-1 text-xs text-muted" data-testid="sheet-notes">

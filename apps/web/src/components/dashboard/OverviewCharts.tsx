@@ -252,9 +252,9 @@ function DailyPanel({ ov, currency }: { ov: Overview; currency: string }) {
       id="trend-sales-h"
       testId="trend-sales"
       i={0}
-      title={`${fmtSpan(ov.range.from, ov.range.to)} · ${by === "day" ? "daily" : by === "week" ? "weekly" : "monthly"}`}
+      title={`${fmtSpan(ov.range.from, ov.range.to)} · ${by === "day" ? "day by day" : by === "week" ? "week by week" : "month by month"}`}
       total={full(b.total)}
-      sub={notes.length ? notes.join(" · ") : `${name} per ${per}, with the running total`}
+      sub={notes.length ? notes.join(" · ") : `Each bar is one ${per} of ${name.toLowerCase()}; the line is the total so far`}
       aside={
         <div className="flex flex-wrap gap-2">
           {byOptions.length > 1 && <ChartChoice<PeriodGranularity> label="Sales chart groups" value={by} onChange={setBy} options={byOptions} />}
@@ -284,14 +284,14 @@ function DailyPanel({ ov, currency }: { ov: Overview; currency: string }) {
             <Key color={plain}>{name} per {per}</Key>
           )}
           {periods ? periods.some((p) => p.status === "partial") && <Key color={partial}>Partial {per}</Key> : hasToday && <Key color={partial}>Today (partial)</Key>}
-          <Key color="var(--viz-running)" line>Cumulative</Key>
+          <Key color="var(--viz-running)" line>Total so far</Key>
         </>
       }
     >
       <div className="relative">
         <ComboChart
           groups={groups}
-          label={`${name} per ${per}, ${fmtSpan(ov.range.from, ov.range.to)}, with the running total`}
+          label={`${name} per ${per}, ${fmtSpan(ov.range.from, ov.range.to)}, with the total so far`}
           fmtAxis={(v) => (money ? fmtMoneyCompact(v, currency) : fmtNum(v))}
           fmtRunning={(v) => (money ? fmtMoneyCompact(v, currency) : compact(v))}
           tooltip={tip}
@@ -378,7 +378,7 @@ function MonthlyComparison({ ov, year, currency }: { ov: Overview; year: NonNull
   const someMissing = years.some((y) => y.months.some((m) => m.coverage !== "full"));
   const sub = [
     view === "custom" && custom ? `Custom sales · ${custom.name}, not Shopify's figure` : null,
-    earlier.length ? `${year.year} so far vs the same months of ${listOf(earlier)}` : `${year.year} so far, month by month; no earlier year imported to compare with`,
+    earlier.length ? `${year.year} so far beside the same months of ${listOf(earlier)}` : `${year.year} so far; no earlier year to compare with yet`,
     someMissing && historyFrom ? `orders before ${fmtDay(historyFrom)} weren't shared by Shopify` : null,
   ].filter(Boolean);
 
@@ -398,7 +398,7 @@ function MonthlyComparison({ ov, year, currency }: { ov: Overview; year: NonNull
             </TipRow>
           );
         })}
-        <TipRow color="var(--viz-running)" line>{year.year} running: <b>{money(mine.months[i]?.cumulative ?? 0)}</b></TipRow>
+        <TipRow color="var(--viz-running)" line>{year.year} so far: <b>{money(mine.months[i]?.cumulative ?? 0)}</b></TipRow>
       </>
     );
   };
@@ -418,7 +418,7 @@ function MonthlyComparison({ ov, year, currency }: { ov: Overview; year: NonNull
       id="monthly-comparison-h"
       testId="monthly-comparison"
       i={1}
-      title={`Monthly comparison · YTD (${months})`}
+      title={`This year month by month (${months})`}
       total={money(mine.total)}
       sub={sub.join(" · ")}
       aside={
@@ -437,13 +437,13 @@ function MonthlyComparison({ ov, year, currency }: { ov: Overview; year: NonNull
             <Key key={y.year} color={YEAR_FILL[year.year - y.year] ?? YEAR_FILL[2]}>{y.year}</Key>
           ))}
           {current?.current && <Key color="var(--viz-day-partial)">{year.year} partial</Key>}
-          <Key color="var(--viz-running)" line>{year.year} cumulative</Key>
+          <Key color="var(--viz-running)" line>{year.year} total so far</Key>
         </>
       }
     >
       <ComboChart
         groups={groups}
-        label={`${name} per month, ${year.year} so far${earlier.length ? ` beside ${listOf(earlier)}` : ""}, with ${year.year}'s running total`}
+        label={`${name} per month, ${year.year} so far${earlier.length ? ` beside ${listOf(earlier)}` : ""}, with ${year.year}'s total so far`}
         fmtAxis={(v) => fmtMoneyCompact(v, currency)}
         fmtRunning={(v) => fmtMoneyCompact(v, currency)}
         plotHeight={260}

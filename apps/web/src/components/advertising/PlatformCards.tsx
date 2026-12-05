@@ -9,7 +9,7 @@ import { fmtMoney, fmtNum, fmtPct } from "@/lib/api";
 import { BEING_READ, timeZoneNote, UNAVAILABLE } from "@/components/dashboard/AdsCommon";
 import { shownFigures, upToWords } from "@/components/dashboard/adFigures";
 import { DemoChip } from "@/components/dashboard/Advertising";
-import { fmtRelative, fmtTimes, plural } from "@/components/dashboard/format";
+import { fmtMoneyWhole, fmtRelative, fmtTimes, plural } from "@/components/dashboard/format";
 import type { AdsModule, AdsProviderFigures, Overview } from "@/components/dashboard/types";
 import { AdCard, CardLink, EmptyNote, MiniFigure } from "./AdCard";
 import { PLATFORM_COLOR } from "./AdvertisingUi";
@@ -72,14 +72,14 @@ function OwnFigures({ a, p, ov, manage, lost }: { a: AdsModule; p: AdsProviderFi
   const figures: Array<[string, string, string]> = t
     ? [
         ["spend", "Spend", money(t.spend)],
-        ["impressions", "Impressions", fmtNum(t.impressions)],
-        ["clicks", "Link clicks", known(t.linkClicks, fmtNum)],
-        ["ctr", "CTR", t.linkClicks === null ? BEING_READ : t.ctr === null ? "—" : fmtPct(t.ctr)],
-        ["cpc", "CPC", t.linkClicks === null ? BEING_READ : t.cpc === null ? "—" : money(t.cpc)],
-        ["purchases", "Purchases", known(t.purchases, fmtNum)],
-        ["value", "Purchase value", known(t.purchaseValue, money)],
-        ["roas", "ROAS", t.purchases === null ? BEING_READ : fmtTimes(t.roas)],
-        ["cpp", "Cost per purchase", t.purchases === null ? BEING_READ : t.costPerPurchase === null ? "—" : money(t.costPerPurchase)],
+        ["impressions", "Times shown", fmtNum(t.impressions)],
+        ["clicks", "Clicks", known(t.linkClicks, fmtNum)],
+        ["ctr", "% who clicked", t.linkClicks === null ? BEING_READ : t.ctr === null ? "—" : fmtPct(t.ctr)],
+        ["cpc", "Cost per click", t.linkClicks === null ? BEING_READ : t.cpc === null ? "—" : money(t.cpc)],
+        ["purchases", "Sales from ads", known(t.purchases, fmtNum)],
+        ["value", "Money from those sales", known(t.purchaseValue, money)],
+        ["roas", `Sales per ${fmtMoneyWhole(1, a.currency)} (ROAS)`, t.purchases === null ? BEING_READ : fmtTimes(t.roas)],
+        ["cpp", "Cost per sale", t.purchases === null ? BEING_READ : t.costPerPurchase === null ? "—" : money(t.costPerPurchase)],
       ]
     : [];
   const updated = p.updatedAt ? fmtRelative(p.updatedAt) : null;
@@ -98,27 +98,27 @@ function OwnFigures({ a, p, ov, manage, lost }: { a: AdsModule; p: AdsProviderFi
             ))}
           </dl>
         ) : (
-          <EmptyNote>{UNAVAILABLE}: some days of these dates haven&apos;t been read from {NAME[p.provider]} yet.</EmptyNote>
+          <EmptyNote>{UNAVAILABLE}: we haven&apos;t brought in every day of these dates from {NAME[p.provider]} yet.</EmptyNote>
         )}
       </div>
       {t && through && <p className="mt-3 text-xs text-muted">Figures {upToWords(through)}.</p>}
-      {p.provider === "google" && t && <p className="mt-1 text-xs text-muted">Conversions, every conversion action: {fmtNum(t.conversions)}.</p>}
+      {p.provider === "google" && t && <p className="mt-1 text-xs text-muted">Sales or sign-ups Google counted (all kinds): {fmtNum(t.conversions)}.</p>}
       {sourced && (
         <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted" data-testid={`ads-card-${p.provider}-sourced`}>
           <SourceBadge provider={p.provider} source="shopify" />
-          {plural(sourced.orders, "order")} · {fmtMoney(sourced.sales, ov.store.currency)} from {SITES[p.provider]}&apos;s tagged ads
-          {sourced.salesPerSpend !== null && <> · {fmtTimes(sourced.salesPerSpend)} the spend in sales</>}
+          {plural(sourced.orders, "order")} · {fmtMoney(sourced.sales, ov.store.currency)} from your tagged ads on {SITES[p.provider]}
+          {sourced.salesPerSpend !== null && <> · {fmtTimes(sourced.salesPerSpend)} your spend back in sales</>}
         </p>
       )}
       {lost && (
         <p className="mt-2 text-xs text-warn">
-          bizinsights&apos; access to {NAME[p.provider]} has ended: these are the days it reported before. {manage ? <ConnectLink manage provider={p.provider} state="access_lost" /> : "A workspace admin can reconnect it."}
+          bizinsights can no longer read {NAME[p.provider]}: these are the figures from before. {manage ? <ConnectLink manage provider={p.provider} state="access_lost" /> : "A workspace admin can reconnect it."}
         </p>
       )}
       <p className="mt-auto pt-3 text-xs text-muted" data-testid={`ads-card-${p.provider}-source`}>
         Source: {NAME[p.provider]} · {updated ? `updated ${updated}` : "not read yet"}
         {timeZoneNote(accounts) ? ` · ${timeZoneNote(accounts)}` : ""}
-        {p.demo ? " · simulated figures from the Google Ads demo, not set against your store's sales" : ""}
+        {p.demo ? " · made-up figures from the Google Ads demo, not compared with your store's sales" : ""}
       </p>
     </>
   );
@@ -142,16 +142,16 @@ function ShopifyFigures({ ov, provider, state, manage }: { ov: Overview; provide
           <MiniFigure label={`Sales from ${SITES[provider]}`} value={money(p.sales)} testid={`ads-card-${provider}-sales`} />
           <MiniFigure label="Orders" value={fmtNum(p.orders)} />
           <MiniFigure label="Share of your sales" value={fmtPct(p.share)} />
-          {p.paidSales !== undefined && <MiniFigure label="From tagged ads" value={money(p.paidSales)} />}
+          {p.paidSales !== undefined && <MiniFigure label="From your tagged ads" value={money(p.paidSales)} />}
           {p.visits !== undefined && p.visits !== null && <MiniFigure label="Store visits" value={fmtNum(p.visits)} />}
-          {top && <MiniFigure label="Top campaign (utm)" value={top.campaign} />}
+          {top && <MiniFigure label="Top campaign" value={top.campaign} />}
         </dl>
       ) : (
         <EmptyNote>No sales from {SITES[provider]} recorded in these dates.</EmptyNote>
       )}
       <p className="mt-3 text-xs text-muted">
-        The visit Shopify recorded before each order (the last click). Spend, impressions, clicks and ROAS come only from {NAME[provider]} itself
-        {state === "access_lost" ? ": its access has ended." : ": connect it to add them."}
+        Based on where each buyer came from just before ordering (the last click), as Shopify recorded it. What you spent, times shown and clicks come only from {NAME[provider]} itself
+        {state === "access_lost" ? ": bizinsights can no longer read it." : ": connect it to add them."}
       </p>
       <div className="mt-auto pt-3">
         <ConnectLink manage={manage} provider={provider} state={state} />
@@ -166,7 +166,7 @@ function NoFigures({ provider, state, manage }: { provider: AdSpendProvider; sta
     <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border px-4 py-6 text-center">
       <Logo size={26} />
       <p className="max-w-xs text-sm text-muted">
-        {state === "access_lost" ? `bizinsights' access to ${NAME[provider]} has ended.` : `${NAME[provider]} isn't connected.`} Connect it to see what its ads cost and what they bring back.
+        {state === "access_lost" ? `bizinsights can no longer read ${NAME[provider]}.` : `${NAME[provider]} isn't connected.`} Connect it to see what your ads cost and what they bring in.
       </p>
       <ConnectLink manage={manage} provider={provider} state={state} />
     </div>
@@ -197,7 +197,7 @@ export function PlatformCard({ ov, provider, manage }: { ov: Overview; provider:
           <OwnFigures a={a} p={p} ov={ov} manage={manage} lost={src.state === "access_lost"} />
         ) : src.source === "platform" ? (
           <EmptyNote>
-            Your {NAME[provider]} accounts report in another currency than your other ad accounts, so they aren&apos;t added up here: see {NAME[provider]}.
+            Your {NAME[provider]} accounts use a different currency from your other ad accounts, so they aren&apos;t added in here: open {NAME[provider]} to see them.
           </EmptyNote>
         ) : src.marketing && ov.modules.shopify_marketing ? (
           <>
@@ -242,15 +242,15 @@ export function PlatformsVs({ a }: { a: AdsModule }) {
   const money = (n: number) => fmtMoney(n, a.currency);
   const rows: VsRow[] = [
     { key: "spend", label: "Spend", pick: (t) => t.spend, show: money, better: null },
-    { key: "impressions", label: "Impressions", pick: (t) => t.impressions, show: fmtNum, better: null },
-    { key: "clicks", label: "Link clicks", pick: (t) => t.linkClicks, show: fmtNum, better: null },
-    { key: "ctr", label: "Click-through rate", pick: (t) => t.ctr, show: fmtPct, better: "higher" },
+    { key: "impressions", label: "Times shown", pick: (t) => t.impressions, show: fmtNum, better: null },
+    { key: "clicks", label: "Clicks", pick: (t) => t.linkClicks, show: fmtNum, better: null },
+    { key: "ctr", label: "% of people who clicked", pick: (t) => t.ctr, show: fmtPct, better: "higher" },
     { key: "cpc", label: "Cost per click", pick: (t) => t.cpc, show: money, better: "lower" },
-    { key: "cpm", label: "Cost per 1,000 impressions", pick: (t) => t.cpm, show: money, better: "lower" },
-    { key: "purchases", label: "Purchases (platform's count)", pick: (t) => t.purchases, show: fmtNum, better: null },
-    { key: "value", label: "Purchase value (platform's count)", pick: (t) => t.purchaseValue, show: money, better: null },
-    { key: "roas", label: "ROAS (platform's own)", pick: (t) => (t.purchases ? t.roas : null), show: fmtTimes, better: "higher" },
-    { key: "cpp", label: "Cost per purchase", pick: (t) => t.costPerPurchase, show: money, better: "lower" },
+    { key: "cpm", label: "Cost per 1,000 views", pick: (t) => t.cpm, show: money, better: "lower" },
+    { key: "purchases", label: "Sales (each platform's count)", pick: (t) => t.purchases, show: fmtNum, better: null },
+    { key: "value", label: "Money from those sales", pick: (t) => t.purchaseValue, show: money, better: null },
+    { key: "roas", label: `Sales per ${fmtMoneyWhole(1, a.currency)} spent (ROAS)`, pick: (t) => (t.purchases ? t.roas : null), show: fmtTimes, better: "higher" },
+    { key: "cpp", label: "Cost per sale", pick: (t) => t.costPerPurchase, show: money, better: "lower" },
   ];
   const winner = (r: VsRow): AdSpendProvider | null => {
     const mv = r.pick(m);
@@ -264,20 +264,20 @@ export function PlatformsVs({ a }: { a: AdsModule }) {
     <AdCard
       id="ads-vs"
       title="Meta Ads vs Google Ads"
-      sub="Each platform's own figures for these dates. The marked one does better on that measure; spend, impressions, clicks and purchases are sizes, so neither is marked."
+      sub="Each platform's own figures for these dates. A tick marks the one doing better. Spend, times shown, clicks and sales are just sizes, so neither is marked."
       icon={Scale}
       tint="violet"
     >
       {lead && (
         <p className="mb-3 rounded-lg bg-good/10 px-3 py-2 text-sm text-good" data-testid="ads-vs-lead">
-          {NAME[lead]} does better on {wins[lead]} of the {wins.meta + wins.google} measures where one is better, by each platform&apos;s own count.
+          {NAME[lead]} does better on {wins[lead]} of {wins.meta + wins.google} measures, by each platform&apos;s own count.
         </p>
       )}
       <div className="-mx-1 overflow-x-auto">
         <table className="w-full min-w-[34rem] text-sm">
           <thead className="text-left text-xs text-muted">
             <tr>
-              <th className="px-1 pb-2 font-normal">Measure</th>
+              <th className="px-1 pb-2 font-normal">What</th>
               {(["meta", "google"] as const).map((p) => {
                 const Logo = LOGO[p];
                 return (
@@ -323,8 +323,8 @@ export function PlatformsVs({ a }: { a: AdsModule }) {
         </table>
       </div>
       <p className="mt-2 text-xs text-muted">
-        Purchases and ROAS are each platform&apos;s own claim, under its own attribution (Meta&apos;s window per ad set, Google&apos;s conversion settings), so they can overlap and aren&apos;t your Shopify
-        orders.{through ? ` Figures ${upToWords(through)}.` : ""}
+        Sales are what each platform says its ads brought, by its own rules, so both can claim the same order and neither matches your Shopify
+        orders exactly.{through ? ` Figures ${upToWords(through)}.` : ""}
       </p>
     </AdCard>
   );

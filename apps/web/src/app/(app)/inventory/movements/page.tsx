@@ -16,7 +16,7 @@ import { ADJUSTMENT_INFO, ADJUSTMENT_REASON_LABEL, QUANTITY_INFO, type Adjustmen
 const ADJUSTMENT_STATUS: Record<AdjustmentRow["status"], { label: string; tone: "good" | "warn" | "danger" | "neutral" }> = {
   confirmed: { label: "Confirmed by Shopify", tone: "good" },
   failed: { label: "Refused, nothing changed", tone: "danger" },
-  unknown: { label: "Not confirmed", tone: "warn" },
+  unknown: { label: "Shopify didn't confirm", tone: "warn" },
   pending: { label: "Sending…", tone: "neutral" },
 };
 
@@ -60,7 +60,7 @@ export default function MovementsPage() {
     <>
       <PageHeader
         title="Inventory movements"
-        sub="Where each change came from: every stock change bizinsights has seen in Shopify, and every change made here with who made it."
+        sub="Every change to your stock: what changed in Shopify, and what was changed here and by whom."
         actions={
           status && (
             <>
@@ -88,7 +88,7 @@ export default function MovementsPage() {
             <span className="text-muted">Source:</span>
             <select className={FILTER_INPUT} aria-label="Source" value={source} onChange={(e) => (setSource(e.target.value as typeof source), setPage(1))}>
               <option value="">All sources</option>
-              <option value="observed">Seen changing in Shopify</option>
+              <option value="observed">Changed in Shopify</option>
               <option value="bizinsights">Made in bizinsights</option>
             </select>
           </label>
@@ -132,7 +132,7 @@ export default function MovementsPage() {
             ))}
           </div>
         ) : moves.data.total === 0 ? (
-          <EmptyState title="No stock changes yet" body="Changes appear here as bizinsights sees them in Shopify (webhooks and the scheduled check) and when stock is changed here." />
+          <EmptyState title="No stock changes yet" body="Changes show up here as they happen in Shopify, and when you change stock here." />
         ) : (
           <div className={moves.loading ? "opacity-70" : ""} aria-busy={moves.loading}>
             <MovementList rows={moves.data.rows} />
@@ -154,9 +154,9 @@ export default function MovementsPage() {
                 <KitTh>Item</KitTh>
                 <KitTh>Location</KitTh>
                 <KitTh>Change</KitTh>
-                <KitTh right>Asked</KitTh>
-                <KitTh right>Result</KitTh>
-                <KitTh>Outcome</KitTh>
+                <KitTh right>Change asked for</KitTh>
+                <KitTh right>Stock after</KitTh>
+                <KitTh>Did it work?</KitTh>
                 <KitTh>By</KitTh>
               </tr>
             </KitHead>
@@ -195,7 +195,7 @@ export default function MovementsPage() {
       )}
       <p className="flex items-start gap-1.5 text-xs text-muted">
         <Info aria-hidden className="mt-px h-3.5 w-3.5 shrink-0" />
-        Shopify doesn&apos;t share its own adjustment history, so changes before bizinsights started following the stock aren&apos;t here.
+        Shopify doesn&apos;t share older stock changes, so changes from before bizinsights started watching your stock aren&apos;t here.
       </p>
     </>
   );

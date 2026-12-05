@@ -57,16 +57,16 @@ export function ProductPanel({ productId }: { productId: string }) {
     if (!threshold) return;
     const value = threshold.value.trim() === "" ? null : Number(threshold.value);
     if (value !== null && (!Number.isInteger(value) || value < 0)) {
-      toast("error", "Enter a whole number of units, or leave it empty to use the store's threshold.");
+      toast("error", "Enter a whole number of units, or leave it empty to use your store's usual low-stock level.");
       return;
     }
     try {
       await api(`${base}/thresholds`, { method: "PUT", body: { target: "variant", id: threshold.variant.id, threshold: value } });
-      toast("success", value === null ? "Back to the store's low-stock threshold." : `Low stock now means ${value} or fewer available.`);
+      toast("success", value === null ? "Back to your store's usual low-stock level." : `Low stock now means ${value} or fewer available.`);
       setThreshold(null);
       void reload();
     } catch (e) {
-      toast("error", e instanceof Error ? e.message : "The threshold couldn't be saved.");
+      toast("error", e instanceof Error ? e.message : "The low-stock level couldn't be saved.");
     }
   };
 
@@ -161,14 +161,14 @@ export function ProductPanel({ productId }: { productId: string }) {
                         <Item label="Price">{fmtMoney(v.price, currency)}</Item>
                         {can?.products && <Item label="Compare-at price">{v.compareAtPrice === null ? "—" : fmtMoney(v.compareAtPrice, currency)}</Item>}
                         {can?.costs && <Item label="Cost per item">{v.unitCost === null || v.unitCost === undefined ? "Not recorded" : fmtMoney(v.unitCost, currency)}</Item>}
-                        <Item label="Tracking">{v.tracked ? (v.continueSelling ? "Tracked · keeps selling when out" : "Tracked") : "Not tracked"}</Item>
+                        <Item label="Stock counted by Shopify">{v.tracked ? (v.continueSelling ? "Counted · keeps selling when out" : "Counted") : "Not counted"}</Item>
                         {can?.products && <Item label="Taxable">{v.taxable === null ? "—" : v.taxable ? "Yes" : "No"}</Item>}
                         {can?.products && <Item label="Ships">{v.requiresShipping === null ? "—" : v.requiresShipping ? `Yes${v.weight !== null ? ` · ${fmtNum(v.weight)} ${weightUnit(v.weightUnit)}` : ""}` : "No (digital or service)"}</Item>}
                         {v.options.length > 0 && <Item label="Options">{v.options.map((o) => `${o.name}: ${o.value}`).join(", ")}</Item>}
-                        <Item label="Low-stock threshold">
+                        <Item label="Low when stock gets to">
                           {threshold?.variant.id === v.id ? (
                             <span className="flex items-center gap-1">
-                              <input className="input h-8 w-20 px-2 py-1" inputMode="numeric" aria-label="Low-stock threshold" value={threshold.value} onChange={(e) => setThreshold({ variant: v, value: e.target.value })} />
+                              <input className="input h-8 w-20 px-2 py-1" inputMode="numeric" aria-label="Low when stock gets to" value={threshold.value} onChange={(e) => setThreshold({ variant: v, value: e.target.value })} />
                               <button type="button" className="btn-primary h-8 px-2 py-1 text-xs" onClick={saveThreshold}>
                                 Save
                               </button>
@@ -176,7 +176,7 @@ export function ProductPanel({ productId }: { productId: string }) {
                           ) : (
                             <span>
                               {fmtNum(v.threshold)}
-                              {v.lowStockThreshold === null ? " (store's)" : " (this item's)"}
+                              {v.lowStockThreshold === null ? " (store default)" : " (set for this item)"}
                               {can?.alerts && (
                                 <button type="button" className="ml-1 text-xs text-accent underline" onClick={() => setThreshold({ variant: v, value: v.lowStockThreshold === null ? "" : String(v.lowStockThreshold) })}>
                                   Change
@@ -189,8 +189,8 @@ export function ProductPanel({ productId }: { productId: string }) {
                       <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
                         <Figure label="Sold, 7 days" value={fmtNum(v.sales.units7)} />
                         <Figure label="Sold, 30 days" value={fmtNum(v.sales.units30)} />
-                        <Figure label="Days of stock left" value={v.daysOfStock === null ? "—" : fmtNum(v.daysOfStock)} sub={v.depletionDate ? `Runs out around ${fmtDay(v.depletionDate)}` : data.sales.salesDays < 14 ? "Not enough sales history" : undefined} />
-                        <Figure label="Suggested reorder" value={v.restock === null ? "—" : fmtNum(v.restock)} sub={v.restock === null ? undefined : "To cover lead time and 30 days"} />
+                        <Figure label="Days until it runs out" value={v.daysOfStock === null ? "—" : fmtNum(v.daysOfStock)} sub={v.depletionDate ? `Runs out around ${fmtDay(v.depletionDate)}` : data.sales.salesDays < 14 ? "Not enough sales yet" : undefined} />
+                        <Figure label="Suggested order" value={v.restock === null ? "—" : fmtNum(v.restock)} sub={v.restock === null ? undefined : "Lasts through delivery and after"} />
                       </div>
                       {v.tracked && levelsKnown ? (
                         v.levels.length ? (
@@ -203,8 +203,8 @@ export function ProductPanel({ productId }: { productId: string }) {
                                   <Th right>{QUANTITY_INFO.on_hand.label}</Th>
                                   <Th right>{QUANTITY_INFO.committed.label}</Th>
                                   <Th right>{QUANTITY_INFO.incoming.label}</Th>
-                                  <Th right>Unavailable</Th>
-                                  <Th>Updated in Shopify</Th>
+                                  <Th right>Can&apos;t sell</Th>
+                                  <Th>Last changed in Shopify</Th>
                                 </tr>
                               </thead>
                               <tbody>
@@ -246,7 +246,7 @@ export function ProductPanel({ productId }: { productId: string }) {
                 </div>
               </Section>
 
-              <Section title="Sales, last 30 days">
+              <Section title="Sales">
                 <div className="grid grid-cols-3 gap-2 text-sm">
                   <Figure label="Units, 7 days" value={fmtNum(data.sales.units7)} />
                   <Figure label="Units, 30 days" value={fmtNum(data.sales.units30)} />
@@ -262,7 +262,7 @@ export function ProductPanel({ productId }: { productId: string }) {
                     height="h-28"
                   />
                 </div>
-                <p className="mt-2 text-xs text-muted">Items sold less items returned, from the Shopify sales records bizinsights has imported ({fmtNum(data.sales.salesDays)} of the last 30 days covered).</p>
+                <p className="mt-2 text-xs text-muted">Items sold, minus returns, each day for the last 30 days. bizinsights has orders for {fmtNum(data.sales.salesDays)} of those 30 days.</p>
               </Section>
 
               {data.history && (
@@ -270,7 +270,7 @@ export function ProductPanel({ productId }: { productId: string }) {
                   {data.history.rows.length ? (
                     <MovementList rows={data.history.rows} compact heading="h4" />
                   ) : (
-                    <p className="text-sm text-muted">No stock changes recorded yet. Changes appear here from when bizinsights started following this store&apos;s stock.</p>
+                    <p className="text-sm text-muted">No stock changes yet. Changes show here from the day bizinsights started watching your stock.</p>
                   )}
                 </Section>
               )}

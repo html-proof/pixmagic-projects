@@ -8,7 +8,7 @@ import { Section, SplitTable, figureWriters } from "./ui";
 export function DevicesSection({ devices, currency, demo, range, note }: { devices: DemoBreakdownRow[] | null; currency: string; demo: boolean; range: { from: string; to: string }; note: string | null }) {
   const w = figureWriters(currency);
   return (
-    <Section id="devices" title="Device analytics" help={`${fmtSpan(range.from, range.to)}: impressions, clicks, spend and conversions by the device the ads were seen on.`} demo={demo}>
+    <Section id="devices" title="By device" help={`${fmtSpan(range.from, range.to)}: times shown, clicks, spend and sales or sign-ups, by the device people saw your ads on.`} demo={demo}>
       {devices ? <SplitTable rows={devices} w={w} what="Device" testid="ga-devices-table" /> : <p className="text-sm text-muted">{note ?? "No device split for this account."}</p>}
     </Section>
   );
@@ -24,7 +24,7 @@ export function AudienceSection({ audience, currency, demo, range }: { audience:
     { id: "devices", title: "Device categories", what: "Device", rows: audience.devices },
   ];
   return (
-    <Section id="audience" title="Audience analytics" help={`${fmtSpan(range.from, range.to)}. ${audience.note ?? ""}`} demo={demo}>
+    <Section id="audience" title="Who saw your ads" help={`${fmtSpan(range.from, range.to)}. ${audience.note ?? ""}`} demo={demo}>
       <div className="space-y-5">
         {parts.map((p) => (
           <div key={p.id}>

@@ -88,7 +88,7 @@ export default function CostsPage() {
     if (!path) return;
     const ok = await run("complete", "save whether your costs list is complete", async () => {
       await api(`${path}/settings`, { method: "PUT", body: { completeFrom: next.on ? next.from : null } });
-      return next.on ? `Net profit can now be shown for dates from ${fmtDay(next.from)}.` : "Your costs list is no longer marked complete.";
+      return next.on ? `Your profit can now be shown for dates from ${fmtDay(next.from)}.` : "Your costs list is no longer marked complete.";
     });
     if (ok) {
       setComplete(null);
@@ -114,11 +114,10 @@ export default function CostsPage() {
         <div className="min-w-0 flex-1 basis-80">
           <h1 className="page-title">Costs</h1>
           <p className="mt-1 max-w-3xl text-sm text-muted">
-              The costs bizinsights can&apos;t read from Shopify or your ad accounts: rent, salaries, software, your Shopify plan and apps,
+              The costs bizinsights can&apos;t see in Shopify or your ad accounts: rent, salaries, software, your Shopify plan and apps,
               shipping labels, packaging, payment fees, ads on platforms you haven&apos;t connected, and loan interest or income tax. Each is
-              spread over the days it covers (a monthly cost counts in full for a whole month), in {data.currency}, and shown on the dashboard
-              and in Profit &amp; Loss as fixed, variable or below operating profit. They are your own figures: bizinsights
-            doesn&apos;t check them.
+              spread over the days it covers (a monthly cost across its month), in {data.currency}, and taken off your profit on the dashboard
+              and in Profit &amp; Loss. They are your own figures: bizinsights doesn&apos;t check them.
           </p>
         </div>
         {editable && !editing && (
@@ -196,11 +195,11 @@ export default function CostsPage() {
         )}
       </Card>
 
-      <Card id="net-profit" title="Net profit" testId="costs-complete" aside="Sales › Profit & Loss uses it too">
+      <Card id="net-profit" title="Is your costs list complete?" testId="costs-complete" aside="Sales › Profit & Loss uses it too">
         <p className="max-w-3xl text-sm text-muted">
-          The dashboard shows net profit only once you say this list holds every cost your store has, and only for dates from that day: it is
-          your revenue (net sales, shipping and fees, without tax) less Shopify&apos;s product costs, your connected ad accounts&apos; spend and the
-          costs above. Until then it shows what&apos;s left after the costs it can see, and says that isn&apos;t net profit.
+          Your profit is only shown once you confirm this list holds every cost your store has, and only for dates from that day. Profit is
+          your revenue (sales after discounts, plus shipping and fees, without tax) less what your products cost you, your connected ad
+          accounts&apos; spend and the costs above. Until then you see what&apos;s left after the costs we know about, marked as not yet your profit.
         </p>
         {data.settings.completeFrom ? (
           <p className="mt-3 text-sm">
