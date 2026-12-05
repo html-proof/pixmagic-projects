@@ -47,7 +47,6 @@ export function Footer() {
                 <li key={l.href}>
                   <Link
                     href={l.href}
-                    data-cursor="OPEN"
                     className="lp-focus inline-flex min-h-11 items-center rounded-lg px-3 text-[15px] text-lp-text-2 transition-colors duration-300 ease-lp hover:text-lp-text"
                   >
                     {l.label}

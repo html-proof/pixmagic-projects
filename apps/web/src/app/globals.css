@@ -1138,3 +1138,8 @@ html.lp-cursor-on,
 html.lp-cursor-on * {
   cursor: none !important;
 }
+/* Over links and buttons the custom cursor hides (Cursor.tsx) and the system pointer shows. */
+html.lp-cursor-on :is(a, button, [role="button"], summary, label),
+html.lp-cursor-on :is(a, button, [role="button"], summary, label) * {
+  cursor: pointer !important;
+}

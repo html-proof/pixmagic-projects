@@ -3,11 +3,14 @@ import { motion, useMotionValue, useSpring } from "motion/react";
 import { useEffect, useState } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
+/** What counts as clickable: over these the system pointer shows instead (globals.css matches it). */
+const INTERACTIVE = "a, button, [role='button'], summary, label";
+
 /**
  * Desktop-only cursor: a 5px dot that tracks the pointer exactly, and a ring that trails it.
- * Over links and buttons the ring opens to 36px; over anything with `data-cursor="VIEW"` (or
- * EXPLORE, OPEN…) it also shows that word. Never rendered on touch or coarse pointers, and the
- * system cursor comes back whenever this one is inactive.
+ * Over anything with `data-cursor="VIEW"` (or EXPLORE…) the ring opens and shows that word.
+ * Over links and buttons it hides and the system pointer shows. Never rendered on touch or
+ * coarse pointers, and the system cursor comes back whenever this one is inactive.
  */
 export function Cursor() {
   const reduced = useReducedMotion();
@@ -40,10 +43,12 @@ export function Cursor() {
       x.set(e.clientX);
       y.set(e.clientY);
       const el = e.target instanceof Element ? e.target : null;
-      const labelled = el?.closest<HTMLElement>("[data-cursor]");
-      const interactive = el?.closest("a, button, [role='button'], summary, label");
+      // Over links and buttons this cursor steps aside and the system pointer shows (globals.css):
+      // a bubble over "Log in" / "Sign up" read as something else to click.
+      const interactive = Boolean(el?.closest(INTERACTIVE));
+      const labelled = interactive ? null : el?.closest<HTMLElement>("[data-cursor]");
       const label = labelled?.dataset.cursor || null;
-      const hover = Boolean(interactive || labelled);
+      const hover = interactive;
       setState((s) => (s.hover === hover && s.label === label && s.visible ? s : { ...s, hover, label, visible: true }));
     };
     const onLeave = () => setState((s) => ({ ...s, visible: false }));
@@ -65,9 +70,13 @@ export function Cursor() {
   }, [enabled, x, y]);
 
   if (!enabled) return null;
-  const ring = state.label ? 64 : state.hover ? 36 : 22;
+  const ring = state.label ? 64 : 22;
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 z-[1000]" style={{ opacity: state.visible ? 1 : 0, transition: "opacity .25s" }}>
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 z-[1000]"
+      style={{ opacity: state.visible && !state.hover ? 1 : 0, transition: state.hover ? "none" : "opacity .25s" }}
+    >
       {/* Both pieces are their own layers: following the pointer only moves them, never repaints the page. */}
       <motion.div
         className="lp-layer absolute left-0 top-0 flex items-center justify-center rounded-full border"
@@ -78,9 +87,9 @@ export function Cursor() {
           height: ring,
           marginLeft: -ring / 2,
           marginTop: -ring / 2,
-          borderColor: state.hover ? "rgb(167 152 255 / 0.7)" : "rgb(255 255 255 / 0.18)",
+          borderColor: state.label ? "rgb(167 152 255 / 0.7)" : "rgb(255 255 255 / 0.18)",
           // No backdrop blur: under a moving ring it re-blurred the page behind it on every frame.
-          background: state.label ? "rgb(20 22 34 / 0.72)" : state.hover ? "rgb(140 123 255 / 0.08)" : "transparent",
+          background: state.label ? "rgb(20 22 34 / 0.72)" : "transparent",
           // Plain CSS transitions for size and colour only: `transform` (the position) must not ease.
           transition: "width .35s var(--lp-ease), height .35s var(--lp-ease), margin .35s var(--lp-ease), background-color .3s, border-color .3s, opacity .2s",
           opacity: state.down ? 0.6 : 1,
