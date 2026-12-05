@@ -375,11 +375,13 @@ export function requireFullAccess(a: WorkspaceAccess) {
 }
 
 /**
- * The client's address, as the host in front of the API passes it on. On AWS that is the address
- * CloudFront saw (apps/aws/src/index.ts drops whatever the client sent under this name and sets
- * it), so a client can't forge it; the local server passes on what it is given (tests use that to
- * be many visitors). x-real-ip can be sent by anyone, so it only counts outside production (local
- * tools and tests), where it can't be used to dodge a per-IP limit.
+ * The client's address, as the host in front of the API passes it on. In production that is the
+ * server's web handler (apps/aws/src/selfhost.ts, webHandler): it drops whatever the client sent
+ * under this name and sets it from Cloudflare's CF-Connecting-IP (TRUSTED_IP_HEADER), or from the
+ * socket for requests that didn't come through Cloudflare, so a client can't forge it. The local
+ * server passes on what it is given (tests use that to be many visitors). x-real-ip can be sent by
+ * anyone, so it only counts outside production (local tools and tests), where it can't be used to
+ * dodge a per-IP limit.
  */
 export const CLIENT_IP_HEADER = "x-insights-client-ip";
 
