@@ -133,7 +133,8 @@ test("lays the store out day by day, and marks, filters and compares business ev
   await page.getByTestId("sheet-clear-filter").click();
 
   // Weeks: the same six days, added up by Monday-to-Sunday weeks.
-  await page.getByTestId("pl-grain").getByRole("button", { name: "Weekly" }).click();
+  // (The page has no Daily / Weekly / Monthly / Yearly buttons any more: ?grain= still picks.)
+  await page.goto(withGrain(page.url(), "week"));
   await expect(page).toHaveURL(/grain=week/);
   expect(await cols.count()).toBeLessThanOrEqual(2);
   await expect(totalOf(page, "orders")).toHaveText("21");
@@ -147,7 +148,7 @@ test("lays the store out day by day, and marks, filters and compares business ev
   expect(csv).toMatch(/Ads as share of sales,14\.29%,/);
 
   // The event comes off again.
-  await page.getByTestId("pl-grain").getByRole("button", { name: "Daily" }).click();
+  await page.goto(withGrain(page.url(), "day"));
   await page.getByTestId("sheet-event-chip").first().click();
   await expect(page.getByTestId("event-title")).toHaveValue("Spring sale");
   await page.getByTestId("event-remove").click();
@@ -160,3 +161,9 @@ test("lays the store out day by day, and marks, filters and compares business ev
   await expect(totalOf(page, "orders")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
+
+function withGrain(url: string, grain: string): string {
+  const u = new URL(url);
+  u.searchParams.set("grain", grain);
+  return u.toString();
+}
