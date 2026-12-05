@@ -37,8 +37,8 @@ type Raw = Record<"units" | "gross_units" | "returned_units" | "revenue" | "gros
 /**
  * Whether the product sales of `range` are all in and each tied to its product: the dates are
  * imported (`historyFrom`), the store isn't mid-import, no order's sales are provisional or waiting
- * to be read, and every sale has its line item with a product id. `complete` false: nothing is
- * ranked or grouped (Top products, Sales by collection), rather than a partial population.
+ * to be read, and every sale has its line item with a product id. `complete` false: Top products
+ * still ranks what is in, with a note; Sales by collection groups nothing.
  */
 export async function productSalesCoverage(tx: Tx, { ws, storeId }: Scope, store: Pick<Store, "ordersHistoryFrom" | "status">, range: DateRange, historyFrom: string | null) {
   const current = Prisma.sql`s.local_day BETWEEN ${range.from} AND ${range.to}`;
@@ -71,7 +71,6 @@ export async function productPerformance(tx: Tx, scope: Scope, store: Store, ran
   const { ws, storeId } = scope;
   const data = await importedData(tx, scope, store);
   const coverage = await productSalesCoverage(tx, scope, store, range, data.historyFrom);
-  const { complete } = coverage;
   const current = Prisma.sql`s.local_day BETWEEN ${range.from} AND ${range.to}`;
   const rows = await tx.$queryRaw<Raw[]>`
     SELECT COALESCE(li.product_shopify_id, 'variant:' || li.variant_shopify_id, 'line:' || li.shopify_id) AS key,
@@ -149,9 +148,13 @@ export async function productPerformance(tx: Tx, scope: Scope, store: Store, ran
   }
   const search = options.search?.trim().toLowerCase();
   for (const p of products.values()) for (const field of ["revenue", "grossSales", "discounts", "returns"] as const) p[field] = r2(p[field]);
-  const eligible = [...products.values()].filter(p => active.has(p.key) && (!search || [p.title, p.productId, ...p.variants.map(v => v.sku)].some(v => v?.toLowerCase().includes(search))));
+  // A sale with neither product nor variant id (a custom item, a deleted product) can't be grouped
+  // with anything: it stays out of the ranking, and `unknownIdentitySales` counts it.
+  const eligible = [...products.values()].filter(p => active.has(p.key) && !p.key.startsWith("line:") && (!search || [p.title, p.productId, ...p.variants.map(v => v.sku)].some(v => v?.toLowerCase().includes(search))));
   const result = rankProducts(eligible, options);
-  return { ...result, items: complete ? result.items.map(p => ({ ...p, variants: products.get(p.key)!.variants })) : [], total: complete ? result.total : 0,
+  // Ranked whether or not `complete`: what is imported is shown, and `complete` false says some sales
+  // aren't in it yet (the pages say so) rather than leaving Top products empty.
+  return { ...result, items: result.items.map(p => ({ ...p, variants: products.get(p.key)!.variants })),
     ...coverage, historyFrom: data.historyFrom, lastSyncedAt: store.lastSyncedAt };
 }
 
