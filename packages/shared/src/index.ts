@@ -30,3 +30,4 @@ export * from "./partialUpdate.js";
 export * from "./orders.js";
 export * from "./expenses.js";
 export * from "./profit.js";
+export * from "./adCostImport.js";

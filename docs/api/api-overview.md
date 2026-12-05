@@ -237,6 +237,13 @@ Shopify HMAC of the raw body ||||||||||| GET | `/workspaces/:ws/stores/:storeId/
 | POST | `/workspaces/:ws/stores/:storeId/expense-categories` | finance.costs | expenses.ts |
 | PUT | `/workspaces/:ws/stores/:storeId/expense-categories/:id` | finance.costs | expenses.ts |
 | DELETE | `/workspaces/:ws/stores/:storeId/expense-categories/:id` | finance.costs | expenses.ts |
+| GET | `/workspaces/:ws/stores/:storeId/ad-cost-imports` | finance.breakdown | adCostImports.ts |
+| POST | `/workspaces/:ws/stores/:storeId/ad-cost-imports/preview` (the CSV as text, up to 5 MB; changes nothing) | finance.costs | adCostImports.ts |
+| POST | `/workspaces/:ws/stores/:storeId/ad-cost-imports` | finance.costs | adCostImports.ts |
+| GET | `/workspaces/:ws/stores/:storeId/ad-cost-imports/records` (`importId`, `platform`, `page`, `pageSize`) | finance.breakdown | adCostImports.ts |
+| PATCH | `/workspaces/:ws/stores/:storeId/ad-cost-imports/records/:id` | finance.costs | adCostImports.ts |
+| DELETE | `/workspaces/:ws/stores/:storeId/ad-cost-imports/records/:id` | finance.costs | adCostImports.ts |
+| POST | `/workspaces/:ws/stores/:storeId/ad-cost-imports/:id/rollback` | finance.costs | adCostImports.ts |
 | GET | `/workspaces/:ws/stores/:storeId/profit` (`?month=`) | finance.breakdown + analytics.sales | profit.ts |
 | GET | `/workspaces/:ws/stores/:storeId/profit/statement` (dates, `grain`) | finance.breakdown + analytics.sales | profit.ts |
 | GET | `/workspaces/:ws/stores/:storeId/integrations` | integrations.status | integrations.ts |

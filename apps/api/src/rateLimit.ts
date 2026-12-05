@@ -104,6 +104,8 @@ export const LIMITS = {
   adsDemo: { max: 10, windowSec: 600 },
   /** Meta, Google Ads and AdSense reports, per store and user: each one is a few platform calls (a cached answer doesn't count). */
   adsReport: { max: 30, windowSec: 600 },
+  /** Advertising cost CSV files read (previews and imports, up to 5 MB each), per store. */
+  adCostImport: { max: 60, windowSec: 600 },
   /**
    * Google Ads keyword and search-term reports asked of Google, per ad account a day (a cached answer
    * doesn't count; the demo's never do): two operations each, four with a comparison, so one account

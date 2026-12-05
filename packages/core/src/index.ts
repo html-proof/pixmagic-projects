@@ -33,5 +33,6 @@ export * from "./inventory/index.js";
 export * from "./salesCalculation.js";
 export * from "./businessEvents.js";
 export * from "./expenses.js";
+export * from "./adCostImports.js";
 export * from "./orderHistory.js";
 export * from "./workspaceDeletion.js";

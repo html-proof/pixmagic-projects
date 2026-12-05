@@ -24,6 +24,7 @@ import {
   type ExpenseSettingsInput,
   type ProfitCost,
 } from "@app/shared";
+import { importedAdCosts } from "./adCostImports.js";
 import { AppError } from "./errors.js";
 import { dailyRows } from "./reports/sales.js";
 
@@ -449,11 +450,14 @@ export async function saveExpenseSettings(tx: Tx, scope: Scope, input: ExpenseSe
  * store's categories and its settings.
  */
 export async function expenseTerms(tx: Tx, scope: Scope) {
-  const [rows, entries, categories, settings] = await Promise.all([
+  const [rows, entries, categories, settings, imported] = await Promise.all([
     tx.storeExpense.findMany({ where: store(scope), select: { id: true, category: true, method: true, amount: true, percentBase: true, cadence: true, startsOn: true, endsOn: true, pausedFrom: true } }),
     tx.expenseEntry.findMany({ where: { ...store(scope), OR: [{ editedAt: { not: null } }, { status: "skipped" }] }, select: { expenseId: true, dueOn: true, amount: true } }),
     listCategories(tx, scope),
     expenseSettings(tx, scope),
+    // Advertising costs imported from CSV files (adCostImports.ts): a cost a day per platform, the
+    // days a connected account of that platform reports left out so no spend counts twice.
+    tx.store.findFirst({ where: { id: scope.storeId, workspaceId: scope.ws }, select: { timezone: true } }).then((s) => (s ? importedAdCosts(tx, scope, s.timezone) : [])),
   ]);
   const payments = new Map<string, Array<{ due: string; amount: number }>>();
   for (const p of entries) payments.set(p.expenseId, [...(payments.get(p.expenseId) ?? []), { due: p.dueOn, amount: money(p.amount) }]);
@@ -470,7 +474,14 @@ export async function expenseTerms(tx: Tx, scope: Scope) {
     pausedFrom: r.pausedFrom,
     ...(payments.has(r.id) ? { payments: payments.get(r.id) } : {}),
   }));
-  return { costs, categories, completeFrom: settings.completeFrom, operatingWeekdays: settings.operatingWeekdays };
+  return {
+    costs: [...costs, ...imported],
+    /** How many of `costs` the owner keeps (the rest are imported advertising costs, a cost a day). */
+    ownCount: costs.length,
+    categories,
+    completeFrom: settings.completeFrom,
+    operatingWeekdays: settings.operatingWeekdays,
+  };
 }
 
 /** The store's sales day by day as the costs that follow them read them (a percentage, an amount per order or item). */
@@ -510,14 +521,14 @@ export async function expensesReady(tx: Tx): Promise<boolean> {
  */
 export async function expensesModule(tx: Tx, scope: Scope, currency: string, range: DateRange, opts: { withTerms?: boolean } = {}) {
   if (!(await expensesReady(tx))) return null;
-  const { costs, categories, completeFrom, operatingWeekdays } = await expenseTerms(tx, scope);
+  const { costs, ownCount, categories, completeFrom, operatingWeekdays } = await expenseTerms(tx, scope);
   const follows = costs.some((c) => (c.method ?? "amount") !== "amount");
   const figures = follows ? await dayFigures(tx, scope, range) : undefined;
   const current = expenseTotals(costs, range, operatingWeekdays, figures);
   return {
     currency,
-    /** Every cost the store keeps, whether or not it falls in the dates. */
-    count: costs.length,
+    /** Every cost the store keeps, whether or not it falls in the dates (imported advertising costs aside). */
+    count: ownCount,
     current,
     completeFrom,
     /** The list holds every cost for all of the dates (expensesComplete). */

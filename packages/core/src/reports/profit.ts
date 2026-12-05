@@ -18,6 +18,7 @@ import {
   type StatementGrain,
 } from "@app/shared";
 import { addMonths } from "@app/shared/customers";
+import { importCoverage } from "../adCostImports.js";
 import { expenseLines, expenseTerms } from "../expenses.js";
 import { requiredScopesFor, optionalScopesFor } from "../scopes.js";
 import { adsModule } from "./ads.js";
@@ -60,7 +61,8 @@ async function profitInputs(tx: Tx, store: Store, span: DateRange, now: Date, se
   const capabilities = resolveCapabilities(store.grantedScopes, { pixelInstalled: store.pixelInstalled, optionalScopes: optionalScopesFor(store), declaredScopes: requiredScopesFor(store) });
   // Each product's cost per item comes with the store's products, as the dashboard's product costs do.
   const productsShared = capabilities.some((c) => c.id === "top_products" && c.enabled);
-  const [data, rows, costs, products, ...ads] = await Promise.all([
+  const [fill, data, rows, costs, products, ...ads] = await Promise.all([
+    importCoverage(tx, scope, store.timezone, now),
     importedData(tx, scope, store),
     dailyRows(tx, scope.ws, scope.storeId, span),
     expenseTerms(tx, scope),
@@ -94,6 +96,21 @@ async function profitInputs(tx: Tx, store: Store, span: DateRange, now: Date, se
     completeFrom: costs.completeFrom,
   });
 
+  /**
+   * A day's connected spend, in all and by platform. A platform whose accounts have no figures for the
+   * day (before their history starts) counts 0 from them when an imported file covers the day: its
+   * spend is then among the imported costs (adCostImports.ts), so the day's profit can be given.
+   */
+  const adsOf = (day: string, known: boolean): Pick<ProfitDay, "adSpend" | "adSpendBy"> => {
+    if (!known) return { adSpend: null };
+    const total = spend.get(day) ?? null;
+    if (!providers.length) return { adSpend: total };
+    const raw = Object.fromEntries(providers.map((pr) => [pr, byProvider.get(pr)!.get(day) ?? null]));
+    if (total !== null) return { adSpend: total, adSpendBy: raw };
+    const by = fill(day, raw);
+    const values = Object.values(by);
+    return { adSpend: values.every((v) => v !== null) ? Math.round(values.reduce<number>((a, v) => a + (v as number) * 100, 0)) / 100 : null, adSpendBy: by };
+  };
   const metrics = new Map(rows.map((r) => [r.day, r]));
   const cost = new Map(products?.map((p) => [p.day, p]) ?? []);
   const days: ProfitDay[] = eachDay(span.from, span.to).map((day) => {
@@ -113,8 +130,7 @@ async function profitInputs(tx: Tx, store: Store, span: DateRange, now: Date, se
       totalSales: r?.totalSales ?? 0,
       units: r?.units ?? 0,
       products: p ? { cost: p.costOfGoodsSold, withCost: p.netSalesWithCost, withoutCost: p.netSalesWithoutCost } : null,
-      adSpend: known ? (spend.get(day) ?? null) : null,
-      ...(known && providers.length ? { adSpendBy: Object.fromEntries(providers.map((pr) => [pr, byProvider.get(pr)!.get(day) ?? null])) } : {}),
+      ...adsOf(day, known),
     };
   });
   return { data, days, costs, ads, states, adsState, setupOf, providers };
@@ -168,7 +184,7 @@ export async function profitReport(tx: Tx, store: Store, month: string, now: Dat
       ...adsSetup(ads[0] ?? null, store.currency),
       operatingWeekdays: setup.operatingWeekdays,
       completeFrom: setup.completeFrom,
-      costsCount: setup.costs.length,
+      costsCount: costs.ownCount,
     },
     /** The store's own cost categories, for their names. */
     categories: costs.categories,
@@ -235,7 +251,7 @@ export async function profitStatement(tx: Tx, store: Store, range: DateRange, no
       adProviders: providers,
       operatingWeekdays: setup.operatingWeekdays,
       completeFrom: setup.completeFrom,
-      costsCount: setup.costs.length,
+      costsCount: costs.ownCount,
     },
     /** The store's own categories, for their names. */
     categories: costs.categories,

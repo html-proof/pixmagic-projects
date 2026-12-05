@@ -157,6 +157,12 @@ export interface CustomCategory {
   section: ExpenseSection;
 }
 
+/**
+ * Advertising costs imported from CSV files (./adCostImport): a category per platform, in the
+ * advertising section. Never a category a cost of the owner's list can take.
+ */
+export const IMPORTED_AD_CATEGORY_LABEL: Record<string, string> = { "imported_ads:meta": "Meta ads (imported)", "imported_ads:google": "Google ads (imported)" };
+
 /** The most categories one store makes: enough for any chart of accounts, few enough for one menu. */
 export const MAX_CUSTOM_CATEGORIES = 50;
 
@@ -169,6 +175,8 @@ export const customCategoryId = (key: string) => (isCustomCategoryKey(key) ? key
 /** The section a category's costs go in; a custom category's own, or null when the store has no such category. */
 export function categorySection(key: string, customs: readonly CustomCategory[] = []): ExpenseSection | null {
   if (isExpenseCategory(key)) return EXPENSE_CATEGORY_SECTION[key];
+  // Advertising costs imported from a CSV file (./adCostImport), one category per platform.
+  if (key in IMPORTED_AD_CATEGORY_LABEL) return "advertising";
   const id = customCategoryId(key);
   return customs.find((c) => c.id === id)?.section ?? null;
 }
@@ -176,6 +184,7 @@ export function categorySection(key: string, customs: readonly CustomCategory[] 
 /** A category's name as the pages show it. */
 export function categoryLabel(key: string, customs: readonly CustomCategory[] = []): string {
   if (isExpenseCategory(key)) return EXPENSE_CATEGORY_LABEL[key];
+  if (key in IMPORTED_AD_CATEGORY_LABEL) return IMPORTED_AD_CATEGORY_LABEL[key]!;
   const id = customCategoryId(key);
   return customs.find((c) => c.id === id)?.name ?? "Category removed";
 }
@@ -574,7 +583,8 @@ export function expenseInRange(e: ExpenseTerms, range: DateRange, open: readonly
 export type CostOfCategory = ExpenseTerms & { category: string; section?: ExpenseSection };
 
 /** The section a cost counts in: its own when given, else its built-in category's; a category no longer there is a fixed cost. */
-export const sectionOfCost = (e: { category: string; section?: ExpenseSection }): ExpenseSection => e.section ?? (isExpenseCategory(e.category) ? EXPENSE_CATEGORY_SECTION[e.category] : "fixed");
+export const sectionOfCost = (e: { category: string; section?: ExpenseSection }): ExpenseSection =>
+  e.section ?? (isExpenseCategory(e.category) ? EXPENSE_CATEGORY_SECTION[e.category] : e.category in IMPORTED_AD_CATEGORY_LABEL ? "advertising" : "fixed");
 
 /** The costs of a range added up: in all, by category (biggest first), by section and group, and how many costs count. */
 export interface ExpenseTotals {

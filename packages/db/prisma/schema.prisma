@@ -412,6 +412,8 @@ model Store {
   inventorySyncRuns     InventorySyncRun[]
   expenses              StoreExpense[]
   expenseSettings       StoreExpenseSettings?
+  adCostImports         AdCostImport[]
+  adCostRecords         AdCostRecord[]
   expenseCategories     ExpenseCategory[]
   expenseEntries        ExpenseEntry[]
   businessEvents        BusinessEvent[]
@@ -1151,6 +1153,94 @@ model StoreExpense {
   @@index([workspaceId])
   @@index([storeId])
   @@map("store_expenses")
+}
+
+// A CSV file of advertising costs a merchant imported (Profit & Loss → Expenses → Import advertising
+// costs, @app/shared/adCostImport): for spend on a Meta Ads or Google Ads account that isn't connected,
+// or from before it was. Kept after a roll back (status "rolled_back", its records gone) as the import
+// history says what happened. Added by migration 20261205120000 (tenant rows, RLS).
+model AdCostImport {
+  id                 String         @id @default(cuid())
+  workspaceId        String         @map("workspace_id")
+  storeId            String         @map("store_id")
+  /// meta | google (AD_IMPORT_PLATFORMS)
+  platform           String
+  fileName           String         @map("file_name")
+  /// sha256 of the file's text: the same file imported again is named on the preview.
+  fileHash           String         @map("file_hash")
+  /// The store's currency when imported: every record's amount is in it.
+  currency           String
+  /// imported | rolled_back
+  status             String         @default("imported")
+  /// The data rows the file had, those imported, and those left out (each with its reason on the preview).
+  rowsTotal          Int            @map("rows_total")
+  rowsImported       Int            @map("rows_imported")
+  rowsSkipped        Int            @map("rows_skipped")
+  rowsInvalid        Int            @map("rows_invalid")
+  /// What was imported, in the store's currency.
+  totalAmount        Decimal        @map("total_amount") @db.Decimal(18, 2)
+  /// The days the file covers: a platform's spend on those days is the file's (days without a row: none).
+  firstDay           String?        @map("first_day")
+  lastDay            String?        @map("last_day")
+  /// The columns read ({ field: column index }), the date format, and each other currency's rate to the store's.
+  mapping            Json
+  dateFormat         String?        @map("date_format")
+  rates              Json           @default("{}")
+  createdByUserId    String?        @map("created_by_user_id")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  rolledBackAt       DateTime?      @map("rolled_back_at")
+  rolledBackByUserId String?        @map("rolled_back_by_user_id")
+  store              Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  records            AdCostRecord[]
+
+  @@index([workspaceId])
+  @@index([storeId, createdAt])
+  @@map("ad_cost_imports")
+}
+
+// One row of an imported file: a platform's spend on a campaign on a day (or a run of days, spread
+// evenly over them). One per store and `fingerprint` (platform, account, campaign, ad set, ad, days),
+// so the same spend is never imported twice.
+model AdCostRecord {
+  id              String       @id @default(cuid())
+  workspaceId     String       @map("workspace_id")
+  storeId         String       @map("store_id")
+  importId        String       @map("import_id")
+  platform        String
+  /// The account's own calendar day; endDay: the last day of a run (null: one day).
+  day             String
+  endDay          String?      @map("end_day")
+  account         String?
+  campaignId      String?      @map("campaign_id")
+  campaignName    String       @map("campaign_name")
+  adSet           String?      @map("ad_set")
+  ad              String?
+  /// As the file says it, in its currency.
+  spend           Decimal      @db.Decimal(18, 2)
+  currency        String
+  /// 1 unit of `currency` in the store's currency (1 when the same).
+  rate            Decimal      @db.Decimal(18, 8)
+  /// spend × rate, in the store's currency: what profit takes off.
+  amount          Decimal      @db.Decimal(18, 2)
+  /// The platform's attributed revenue (conversion value), in the store's currency; null when the file has none.
+  revenue         Decimal?     @db.Decimal(18, 2)
+  impressions     Int?
+  clicks          Int?
+  /// sha256 of recordKey (@app/shared/adCostImport).
+  fingerprint     String
+  /// The file's line number.
+  line            Int
+  editedByUserId  String?      @map("edited_by_user_id")
+  editedAt        DateTime?    @map("edited_at")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  import          AdCostImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+  store           Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, fingerprint])
+  @@index([workspaceId])
+  @@index([storeId, platform, day])
+  @@index([importId])
+  @@map("ad_cost_records")
 }
 
 // A category a store made for its own costs (Profit & Loss → Categories), with the section of the profit

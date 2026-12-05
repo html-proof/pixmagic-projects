@@ -1,0 +1,554 @@
+import { createHash } from "node:crypto";
+import { Prisma, type AdCostImport, type AdCostRecord, type Tx } from "@app/db";
+import {
+  accountCoverage,
+  AD_IMPORT_PLATFORMS,
+  detectDateFormat,
+  detectMapping,
+  findHeaderRow,
+  headerCurrency,
+  IMPORT_FIELDS,
+  IMPORTED_AD_CATEGORY,
+  isReady,
+  isSkipped,
+  localDay,
+  MAX_IMPORT_FILE_BYTES,
+  MAX_IMPORT_ROWS,
+  MAX_LISTED_PROBLEMS,
+  MAX_PREVIEW_ROWS,
+  missingFields,
+  parseCsv,
+  readRows,
+  recordKey,
+  spreadCents,
+  trendOf,
+  type AdImportInput,
+  type AdImportPlatform,
+  type AdRecordUpdate,
+  type ColumnMapping,
+  type ImportRow,
+  type ProfitCost,
+} from "@app/shared";
+import { AppError } from "./errors.js";
+
+/**
+ * Advertising costs imported from CSV files (Profit & Loss → Expenses → Import advertising costs,
+ * docs/kpis.md "Imported advertising costs"; the file's rules in @app/shared/adCostImport). A preview
+ * reads the file and says what would be imported and what wouldn't, and why; the import reads it again
+ * (nothing is kept between the two) and keeps each row as a record of its batch. A batch is rolled
+ * back as a whole; a record is changed or removed one by one.
+ *
+ * Imported spend counts in profit as the owner's own advertising costs (`importedAdCosts`, read by
+ * expenseTerms): one category per platform, in the store's currency. A day that a connected,
+ * enabled ad account of the same platform covers (its stored history, `accountCoverage`) is counted
+ * from that account, never from the file as well, unless the file's row names another account.
+ *
+ * `tx` is a tenant transaction (`withTenant`): RLS keeps every workspace to its own stores, and the
+ * workspace is in every filter as well.
+ */
+
+export class AdImportError extends AppError {
+  constructor(message: string, status: number, code: string, detail?: unknown) {
+    super(message, status, code, detail);
+    this.name = "AdImportError";
+  }
+}
+
+type Scope = { ws: string; storeId: string };
+/** What an import needs to know of its store. */
+export type ImportStore = { currency: string; timezone: string };
+
+const where = (scope: Scope) => ({ workspaceId: scope.ws, storeId: scope.storeId });
+const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+const money = (n: unknown) => (n === null || n === undefined ? null : Number(n));
+const ALLOWED_EXTENSIONS = /\.(csv|tsv|txt)$/i;
+
+/** Bytes no text file has (NUL and the other control characters but tab, line feed and carriage return). */
+function hasControlCharacters(s: string) {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 32 && c !== 9 && c !== 10 && c !== 13) return true;
+  }
+  return false;
+}
+
+/** The file read and checked, before anything is compared with what the store holds. */
+function prepare(input: AdImportInput, store: ImportStore, today: string) {
+  if (!ALLOWED_EXTENSIONS.test(input.fileName)) throw new AdImportError("Choose a CSV file (.csv) exported from Meta Ads or Google Ads.", 400, "not_csv");
+  if (Buffer.byteLength(input.content, "utf8") > MAX_IMPORT_FILE_BYTES) throw new AdImportError("The file is larger than 5 MB. Export fewer days or fewer columns.", 413, "file_too_large");
+  // A spreadsheet saved as .xlsx, an image or anything else that isn't text.
+  if (hasControlCharacters(input.content.slice(0, 64 * 1024))) throw new AdImportError("This file isn't a CSV file. In Excel or Google Sheets, save it as CSV first.", 400, "not_csv");
+  const table = parseCsv(input.content);
+  const headerRow = findHeaderRow(table);
+  const headers = (table[headerRow] ?? []).map((h) => h.slice(0, 120));
+  if (headers.length < 2) throw new AdImportError("No columns were found in this file. Check it is a CSV export of your ads report.", 400, "no_columns");
+  if (table.length - headerRow - 1 > MAX_IMPORT_ROWS) throw new AdImportError(`The file has more than ${MAX_IMPORT_ROWS.toLocaleString("en")} rows. Split it into smaller date ranges.`, 413, "too_many_rows");
+  const detected = detectMapping(headers);
+  const mapping: ColumnMapping = { ...detected };
+  if (input.mapping) {
+    for (const f of IMPORT_FIELDS) {
+      const v = input.mapping[f];
+      if (v === undefined) continue;
+      if (v !== null && v >= headers.length) throw new AdImportError("A chosen column isn't in the file.", 400, "invalid_mapping");
+      mapping[f] = v;
+    }
+  }
+  const missing = missingFields(mapping);
+  const dateValues = mapping.date === null ? [] : table.slice(headerRow + 1).map((r) => r[mapping.date!] ?? "");
+  const detectedFormat = detectDateFormat(dateValues);
+  const dateFormat = input.dateFormat ?? detectedFormat.format;
+  const fileCurrency = input.currency ?? (mapping.spend !== null ? headerCurrency(headers[mapping.spend] ?? "") : null) ?? store.currency;
+  const rows = missing.length
+    ? []
+    : readRows(table, headerRow, { platform: input.platform, mapping, dateFormat, fileCurrency, storeCurrency: store.currency, rates: input.rates ?? {}, today });
+  return { headers, headerRow, detected, mapping, missing, dateFormat, dateAmbiguous: !input.dateFormat && detectedFormat.ambiguous, fileCurrency, rows, fileHash: sha256(input.content) };
+}
+
+/** Marks every ready row whose spend an earlier import already holds. */
+async function markImported(tx: Tx, scope: Scope, rows: ImportRow[]) {
+  const ready = rows.filter(isReady);
+  const prints = new Map(ready.map((r) => [sha256(r.key), r]));
+  const keys = [...prints.keys()];
+  for (let i = 0; i < keys.length; i += 5000) {
+    const found = await tx.adCostRecord.findMany({ where: { ...where(scope), fingerprint: { in: keys.slice(i, i + 5000) } }, select: { fingerprint: true } });
+    for (const f of found) prints.get(f.fingerprint)?.problems.push("already_imported");
+  }
+  return prints;
+}
+
+/** An account as compared: lowercase letters and digits only ("act_123" and "ACT 123" are the same). */
+const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const digits = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
+
+/** The connected, enabled ad accounts (the demo's aside), each with the days its stored history covers. */
+async function liveAccounts(tx: Tx, scope: Scope, storeTimeZone: string, now: Date) {
+  const conns = await tx.adConnection.findMany({
+    where: { ...where(scope), enabled: true, isDemo: false, provider: { in: [...AD_IMPORT_PLATFORMS] } },
+    select: { provider: true, accountId: true, accountName: true, historyFrom: true, syncedThrough: true, errorCode: true, accountStatus: true, timezone: true },
+  });
+  return conns.map((c) => ({
+    provider: c.provider as AdImportPlatform,
+    accountId: c.accountId,
+    accountName: c.accountName,
+    coverage: accountCoverage(c, localDay(now, c.timezone ?? storeTimeZone)),
+  }));
+}
+type LiveAccount = Awaited<ReturnType<typeof liveAccounts>>[number];
+
+/** Whether a record's account is this connected one: no account named in the file counts as the platform's connected ones. */
+function sameAccount(account: string | null, live: LiveAccount): boolean {
+  if (!account || !account.trim()) return true;
+  const d = digits(account);
+  if (d.length >= 5 && d === digits(live.accountId)) return true;
+  const n = norm(account);
+  return n === norm(live.accountId) || (!!live.accountName && n === norm(live.accountName));
+}
+
+/** The connected account that already reports this platform's spend on `day` for `account`, if any. */
+const coveredBy = (live: readonly LiveAccount[], platform: string, account: string | null, day: string) =>
+  live.find((a) => a.provider === platform && a.coverage.from !== null && a.coverage.through !== null && day >= a.coverage.from && day <= a.coverage.through && sameAccount(account, a)) ?? null;
+
+/**
+ * What a file would import, without importing it: the columns found (and those still to choose), the
+ * date format, each currency with its rate, every row it won't import with the reason, the first
+ * rows as they'd be kept, and what to look out for: the same file imported before, days a connected
+ * account already reports (those count once, from the account), and the owner's own advertising costs
+ * over the same dates (which may be the same spend entered by hand).
+ */
+export async function previewImport(tx: Tx, scope: Scope, store: ImportStore, input: AdImportInput, now: Date) {
+  const today = localDay(now, store.timezone);
+  const p = prepare(input, store, today);
+  await markImported(tx, scope, p.rows);
+  const ready = p.rows.filter(isReady);
+
+  // Each currency's rows: what they spent, and (with a rate) what they come to, row by row as imported.
+  const byCurrency = new Map<string, { rows: number; spend: number; amount: number }>();
+  for (const r of p.rows) {
+    if (r.spend === null || !r.currency || r.problems.some((x) => x !== "no_rate")) continue;
+    const c = byCurrency.get(r.currency) ?? { rows: 0, spend: 0, amount: 0 };
+    c.rows += 1;
+    c.spend += Math.round(r.spend * 100);
+    c.amount += Math.round((r.amount ?? 0) * 100);
+    byCurrency.set(r.currency, c);
+  }
+  const currencies = [...byCurrency].map(([currency, c]) => {
+    const rate = currency === store.currency ? 1 : (input.rates?.[currency] ?? null);
+    return { currency, rows: c.rows, spend: c.spend / 100, rate, amount: rate === null ? null : c.amount / 100 };
+  });
+  const needsRates = currencies.filter((c) => c.rate === null).map((c) => c.currency);
+  const days = ready.flatMap((r) => [r.day!, r.endDay ?? r.day!]).sort();
+  const from = days[0] ?? null;
+  const to = days.at(-1) ?? null;
+
+  const [sameFile, live, ownAds] = await Promise.all([
+    tx.adCostImport.findFirst({ where: { ...where(scope), fileHash: p.fileHash, status: "imported" }, select: { id: true, fileName: true, createdAt: true }, orderBy: { createdAt: "desc" } }),
+    liveAccounts(tx, scope, store.timezone, now),
+    from && to
+      ? tx.storeExpense.findMany({
+          where: { ...where(scope), category: { in: ["marketing", "fixed_ads", "ad_spend_adjustment"] }, startsOn: { lte: to }, OR: [{ endsOn: null }, { endsOn: { gte: from } }] },
+          select: { id: true, name: true, category: true, startsOn: true },
+          take: 20,
+        })
+      : Promise.resolve([]),
+  ]);
+  let coveredRows = 0;
+  for (const r of ready) if (coveredBy(live, input.platform, r.account, r.day!) || (r.endDay && coveredBy(live, input.platform, r.account, r.endDay))) coveredRows += 1;
+
+  // A row that only waits for its currency's rate isn't a problem of the row: the currencies ask for it.
+  const awaitsRate = (r: ImportRow) => r.problems.length > 0 && r.problems.every((x) => x === "no_rate");
+  const problems = p.rows.filter((r) => !isReady(r) && !awaitsRate(r));
+  const view = (r: ImportRow) => ({
+    line: r.line,
+    day: r.day,
+    endDay: r.endDay,
+    campaign: r.campaign,
+    adSet: r.adSet,
+    account: r.account,
+    spend: r.spend,
+    currency: r.currency,
+    amount: r.amount,
+    conversionValue: r.conversionValue,
+    problems: r.problems,
+  });
+  return {
+    platform: input.platform,
+    fileName: input.fileName,
+    storeCurrency: store.currency,
+    headers: p.headers,
+    headerRow: p.headerRow + 1,
+    detected: p.detected,
+    mapping: p.mapping,
+    missing: p.missing,
+    dateFormat: p.dateFormat,
+    dateAmbiguous: p.dateAmbiguous,
+    fileCurrency: p.fileCurrency,
+    currencies,
+    needsRates,
+    counts: {
+      rows: p.rows.length,
+      ready: ready.length,
+      invalid: problems.filter((r) => !isSkipped(r)).length,
+      skipped: p.rows.filter(isSkipped).length,
+      /** Rows ready but for their currency's exchange rate. */
+      awaitingRate: p.rows.filter(awaitsRate).length,
+      duplicateInFile: p.rows.filter((r) => r.problems.includes("duplicate_in_file")).length,
+      alreadyImported: p.rows.filter((r) => r.problems.includes("already_imported")).length,
+    },
+    total: needsRates.length ? null : Math.round(ready.reduce((a, r) => a + (r.amount ?? 0) * 100, 0)) / 100,
+    revenue: ready.some((r) => r.conversionValue !== null) && !needsRates.length ? Math.round(ready.reduce((a, r) => a + (r.conversionValue ?? 0) * (r.rate ?? 0) * 100, 0)) / 100 : null,
+    from,
+    to,
+    sample: ready.slice(0, MAX_PREVIEW_ROWS).map(view),
+    problems: problems.slice(0, MAX_LISTED_PROBLEMS).map(view),
+    warnings: {
+      sameFile: sameFile ? { id: sameFile.id, fileName: sameFile.fileName, importedAt: sameFile.createdAt.toISOString() } : null,
+      /** Rows on days a connected account of the platform already reports: those days count the account's spend. */
+      coveredByConnection: coveredRows,
+      /** The owner's own advertising costs over the same dates: the same spend may be entered by hand. */
+      manualAdCosts: ownAds,
+    },
+  };
+}
+
+export type ImportPreview = Awaited<ReturnType<typeof previewImport>>;
+
+/**
+ * Imports a file: reads it again exactly as the preview did and keeps every ready row. Refused while a
+ * required column isn't chosen, the dates could be read two ways, or a currency has no rate; and when
+ * nothing is left to import. A row another import holds is never imported twice (the store's unique
+ * fingerprint, even when two imports meet).
+ */
+export async function commitImport(tx: Tx, scope: Scope, store: ImportStore, input: AdImportInput, userId: string | null, now: Date) {
+  const today = localDay(now, store.timezone);
+  const p = prepare(input, store, today);
+  if (p.missing.length) throw new AdImportError("Choose the columns for the date and the amount spent first.", 400, "mapping_incomplete", { missing: p.missing });
+  if (p.rows.some((r) => r.problems.includes("ambiguous_date"))) throw new AdImportError("Choose the file's date format first.", 400, "date_format_needed");
+  const noRate = [...new Set(p.rows.filter((r) => r.problems.includes("no_rate")).map((r) => r.currency))];
+  if (noRate.length) throw new AdImportError("Give an exchange rate for each currency first.", 400, "rates_needed", { currencies: noRate });
+  const prints = await markImported(tx, scope, p.rows);
+  const ready = p.rows.filter(isReady);
+  if (!ready.length) throw new AdImportError("Nothing in this file can be imported: every row is already imported or has a problem.", 409, "nothing_to_import");
+
+  const days = ready.flatMap((r) => [r.day!, r.endDay ?? r.day!]).sort();
+  const batch = await tx.adCostImport.create({
+    data: {
+      ...where(scope),
+      platform: input.platform,
+      fileName: input.fileName,
+      fileHash: p.fileHash,
+      currency: store.currency,
+      rowsTotal: p.rows.length,
+      rowsImported: 0,
+      rowsSkipped: p.rows.filter(isSkipped).length,
+      rowsInvalid: p.rows.filter((r) => !isReady(r) && !isSkipped(r)).length,
+      totalAmount: 0,
+      firstDay: days[0]!,
+      lastDay: days.at(-1)!,
+      mapping: p.mapping,
+      dateFormat: p.dateFormat,
+      rates: Object.fromEntries(ready.filter((r) => r.currency !== store.currency).map((r) => [r.currency, r.rate])),
+      createdByUserId: userId,
+    },
+  });
+  const fp = new Map([...prints].map(([k, r]) => [r, k]));
+  let imported = 0;
+  for (let i = 0; i < ready.length; i += 2000) {
+    const res = await tx.adCostRecord.createMany({
+      data: ready.slice(i, i + 2000).map((r) => ({
+        ...where(scope),
+        importId: batch.id,
+        platform: input.platform,
+        day: r.day!,
+        endDay: r.endDay,
+        account: r.account,
+        campaignId: r.campaignId,
+        campaignName: r.campaign,
+        adSet: r.adSet,
+        ad: r.ad,
+        spend: r.spend!,
+        currency: r.currency!,
+        rate: r.rate!,
+        amount: r.amount!,
+        revenue: r.conversionValue === null ? null : Math.round(r.conversionValue * r.rate! * 100) / 100,
+        impressions: r.impressions,
+        clicks: r.clicks,
+        fingerprint: fp.get(r)!,
+        line: r.line,
+      })),
+      skipDuplicates: true,
+    });
+    imported += res.count;
+  }
+  if (!imported) throw new AdImportError("Everything in this file was imported a moment ago.", 409, "nothing_to_import");
+  const total = await tx.adCostRecord.aggregate({ where: { importId: batch.id }, _sum: { amount: true } });
+  const saved = await tx.adCostImport.update({
+    where: { id: batch.id },
+    data: { rowsImported: imported, rowsSkipped: { increment: ready.length - imported }, totalAmount: total._sum.amount ?? 0 },
+  });
+  return importView(saved);
+}
+
+const importView = (b: AdCostImport) => ({
+  id: b.id,
+  platform: b.platform as AdImportPlatform,
+  fileName: b.fileName,
+  currency: b.currency,
+  status: b.status as "imported" | "rolled_back",
+  rowsTotal: b.rowsTotal,
+  rowsImported: b.rowsImported,
+  rowsSkipped: b.rowsSkipped,
+  rowsInvalid: b.rowsInvalid,
+  totalAmount: Number(b.totalAmount),
+  firstDay: b.firstDay,
+  lastDay: b.lastDay,
+  rates: b.rates as Record<string, number>,
+  createdAt: b.createdAt.toISOString(),
+  createdByUserId: b.createdByUserId,
+  rolledBackAt: b.rolledBackAt?.toISOString() ?? null,
+});
+export type ImportView = ReturnType<typeof importView>;
+
+const recordView = (r: AdCostRecord) => ({
+  id: r.id,
+  importId: r.importId,
+  platform: r.platform as AdImportPlatform,
+  day: r.day,
+  endDay: r.endDay,
+  account: r.account,
+  campaign: r.campaignName,
+  adSet: r.adSet,
+  ad: r.ad,
+  spend: Number(r.spend),
+  currency: r.currency,
+  rate: Number(r.rate),
+  amount: Number(r.amount),
+  revenue: money(r.revenue),
+  line: r.line,
+  edited: r.editedAt !== null,
+});
+export type RecordView = ReturnType<typeof recordView>;
+
+/**
+ * Imported spend in the store's currency, day by day and platform by platform, each day counted once:
+ * a day a connected account of the platform reports (for the record's account) is left out, with
+ * what was left out. `revenueCents`: the attributed revenue on the days counted, where the file had it.
+ */
+async function importedDays(tx: Tx, scope: Scope, storeTimeZone: string, now: Date) {
+  const [groups, live] = await Promise.all([
+    tx.adCostRecord.groupBy({ by: ["platform", "account", "day", "endDay"], where: where(scope), _sum: { amount: true, revenue: true } }),
+    liveAccounts(tx, scope, storeTimeZone, now),
+  ]);
+  const counted = new Map<string, { platform: string; day: string; cents: number; revenueCents: number }>();
+  const left = new Map<string, number>();
+  for (const g of groups) {
+    const cents = Math.round(Number(g._sum.amount ?? 0) * 100);
+    const revenue = Math.round(Number(g._sum.revenue ?? 0) * 100);
+    const revenueByDay = new Map(spreadCents(revenue, g.day, g.endDay).map((x) => [x.day, x.cents]));
+    for (const d of spreadCents(cents, g.day, g.endDay)) {
+      if (coveredBy(live, g.platform, g.account, d.day)) {
+        left.set(g.platform, (left.get(g.platform) ?? 0) + d.cents);
+        continue;
+      }
+      const k = `${g.platform}|${d.day}`;
+      const was = counted.get(k) ?? { platform: g.platform, day: d.day, cents: 0, revenueCents: 0 };
+      was.cents += d.cents;
+      was.revenueCents += revenueByDay.get(d.day) ?? 0;
+      counted.set(k, was);
+    }
+  }
+  return { days: [...counted.values()], leftOut: Object.fromEntries([...left].map(([p, c]) => [p, c / 100])) as Partial<Record<AdImportPlatform, number>> };
+}
+
+/**
+ * Imported advertising costs as the owner's costs profit reads (expenseTerms): one cost paid once a
+ * day per platform, in the advertising section, under the platform's imported category.
+ */
+export async function importedAdCosts(tx: Tx, scope: Scope, storeTimeZone: string, now = new Date()): Promise<ProfitCost[]> {
+  const { days } = await importedDays(tx, scope, storeTimeZone, now);
+  return days
+    .filter((d) => d.cents !== 0)
+    .map((d) => ({
+      category: IMPORTED_AD_CATEGORY[d.platform as AdImportPlatform],
+      section: "advertising" as const,
+      method: "amount" as const,
+      amount: d.cents / 100,
+      cadence: "once" as const,
+      startsOn: d.day,
+      endsOn: d.day,
+    }));
+}
+
+/**
+ * The import page's figures and history: imported spend by platform and in all, month by month and
+ * year by year (as profit counts it: days a connected account reports left out, and said how much),
+ * the return on that spend where the files carried the attributed revenue, and every import, newest
+ * first.
+ */
+export async function importOverview(tx: Tx, scope: Scope, store: ImportStore, now: Date) {
+  const [{ days, leftOut }, imports] = await Promise.all([
+    importedDays(tx, scope, store.timezone, now),
+    tx.adCostImport.findMany({ where: where(scope), orderBy: { createdAt: "desc" }, take: 200 }),
+  ]);
+  const sum = (p?: string) => days.filter((d) => !p || d.platform === p).reduce((a, d) => a + d.cents, 0) / 100;
+  // ROAS only over the days whose records carried a revenue.
+  const withRevenue = days.filter((d) => d.revenueCents > 0);
+  const revenue = withRevenue.reduce((a, d) => a + d.revenueCents, 0) / 100;
+  const revenueSpend = withRevenue.reduce((a, d) => a + d.cents, 0) / 100;
+  return {
+    currency: store.currency,
+    totals: { meta: sum("meta"), google: sum("google"), total: sum() },
+    /** Imported spend not counted because a connected account reports those days. */
+    leftOut,
+    roas: withRevenue.length && revenueSpend > 0 ? { revenue, spend: revenueSpend, value: Math.round((revenue / revenueSpend) * 100) / 100 } : null,
+    ...trendOf(days),
+    imports: imports.map(importView),
+  };
+}
+
+/** Imported records, newest day first, a page at a time: one import's, or one platform's. */
+export async function listRecords(tx: Tx, scope: Scope, q: { importId?: string; platform?: AdImportPlatform; page: number; pageSize: number }) {
+  const filter = { ...where(scope), ...(q.importId ? { importId: q.importId } : {}), ...(q.platform ? { platform: q.platform } : {}) };
+  const [rows, total] = await Promise.all([
+    tx.adCostRecord.findMany({ where: filter, orderBy: [{ day: "desc" }, { line: "asc" }], skip: q.page * q.pageSize, take: q.pageSize }),
+    tx.adCostRecord.count({ where: filter }),
+  ]);
+  return { records: rows.map(recordView), total, page: q.page, pageSize: q.pageSize };
+}
+
+const notFound = () => new AdImportError("Not found", 404, "not_found");
+
+/** Brings a batch's total and count in line with its records (after a record is changed or removed). */
+async function refreshBatch(tx: Tx, importId: string) {
+  const agg = await tx.adCostRecord.aggregate({ where: { importId }, _sum: { amount: true }, _count: true });
+  await tx.adCostImport.update({ where: { id: importId }, data: { totalAmount: agg._sum.amount ?? 0, rowsImported: agg._count } });
+}
+
+/**
+ * Changes an imported record: its spend (in its own currency, at its own rate), its day, its campaign.
+ * Its fingerprint follows, so a change that makes it another record's twin is refused.
+ */
+export async function updateRecord(tx: Tx, scope: Scope, id: string, input: AdRecordUpdate, userId: string | null, today: string) {
+  const r = await tx.adCostRecord.findFirst({ where: { ...where(scope), id } });
+  if (!r) throw notFound();
+  if (input.day && input.day > today) throw new AdImportError("The day can't be in the future.", 400, "future_date");
+  const day = input.day ?? r.day;
+  // A run of days keeps its length when its first day moves.
+  const endDay = r.endDay && input.day ? shiftEnd(r.day, r.endDay, day) : r.endDay;
+  const campaign = input.campaign ?? r.campaignName;
+  const spend = input.spend ?? Number(r.spend);
+  const rate = Number(r.rate);
+  const key = recordKey(r.platform as AdImportPlatform, { account: r.account, campaign, campaignId: input.campaign ? null : r.campaignId, adSet: r.adSet, ad: r.ad, day, endDay });
+  try {
+    const saved = await tx.adCostRecord.update({
+      where: { id },
+      data: {
+        day,
+        endDay,
+        campaignName: campaign,
+        ...(input.campaign ? { campaignId: null } : {}),
+        spend,
+        amount: Math.round(spend * rate * 100) / 100,
+        fingerprint: sha256(key),
+        editedByUserId: userId,
+        editedAt: new Date(),
+      },
+    });
+    await refreshBatch(tx, r.importId);
+    return { before: recordView(r), after: recordView(saved) };
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") throw new AdImportError("Another imported record already has this campaign on this day.", 409, "duplicate_record");
+    throw err;
+  }
+}
+
+function shiftEnd(from: string, end: string, newFrom: string) {
+  const ms = (d: string) => Date.parse(`${d}T00:00:00Z`);
+  return new Date(ms(end) + (ms(newFrom) - ms(from))).toISOString().slice(0, 10);
+}
+
+/** Removes one imported record. */
+export async function deleteRecord(tx: Tx, scope: Scope, id: string) {
+  const r = await tx.adCostRecord.findFirst({ where: { ...where(scope), id } });
+  if (!r) throw notFound();
+  await tx.adCostRecord.delete({ where: { id } });
+  await refreshBatch(tx, r.importId);
+  return recordView(r);
+}
+
+/** Rolls a whole import back: its records go, the import stays in the history as rolled back. */
+export async function rollbackImport(tx: Tx, scope: Scope, id: string, userId: string | null) {
+  const b = await tx.adCostImport.findFirst({ where: { ...where(scope), id } });
+  if (!b) throw notFound();
+  if (b.status === "rolled_back") throw new AdImportError("This import was already rolled back.", 409, "already_rolled_back");
+  const { count } = await tx.adCostRecord.deleteMany({ where: { ...where(scope), importId: id } });
+  const saved = await tx.adCostImport.update({ where: { id }, data: { status: "rolled_back", rolledBackAt: new Date(), rolledBackByUserId: userId } });
+  return { import: importView(saved), removed: count, amount: Number(b.totalAmount) };
+}
+
+/**
+ * What profit needs to let an import stand in for a connected account on days that account has no
+ * history for: the connected accounts' coverage, and the days each platform's imports cover (a file's
+ * first to last day: a day in it without a row is a day nothing was spent).
+ */
+export async function importCoverage(tx: Tx, scope: Scope, storeTimeZone: string, now: Date) {
+  const [live, batches] = await Promise.all([
+    liveAccounts(tx, scope, storeTimeZone, now),
+    tx.adCostImport.findMany({ where: { ...where(scope), status: "imported", rowsImported: { gt: 0 } }, select: { platform: true, firstDay: true, lastDay: true } }),
+  ]);
+  const imported = new Map<string, Array<{ from: string; to: string }>>();
+  for (const b of batches) if (b.firstDay && b.lastDay) imported.set(b.platform, [...(imported.get(b.platform) ?? []), { from: b.firstDay, to: b.lastDay }]);
+  /**
+   * A day's connected spend by platform with the gaps an import fills: a platform no connected account
+   * of covers on `day` whose imports do counts 0 from its accounts (the import's costs carry its
+   * spend). Null when a gap is left.
+   */
+  return (day: string, by: Record<string, number | null>): Record<string, number | null> =>
+    Object.fromEntries(
+      Object.entries(by).map(([p, v]) => {
+        if (v !== null) return [p, v];
+        const accountCovers = live.some((a) => a.provider === p && a.coverage.from !== null && a.coverage.through !== null && day >= a.coverage.from && day <= a.coverage.through);
+        const importCovers = (imported.get(p) ?? []).some((r) => day >= r.from && day <= r.to);
+        return [p, !accountCovers && importCovers ? 0 : null];
+      }),
+    );
+}
