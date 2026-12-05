@@ -22,6 +22,7 @@ import { adsLeftOut, comparableAds, costsOf, leftOutWords, leftOverOf, leftOverW
 import { topProductsPartialNote } from "./TopProducts";
 import type { Topic } from "./topics";
 import type { Overview, RecentOrder } from "./types";
+import { FitAmount } from "@/components/FitAmount";
 
 // ---------------------------------------------------------------------------
 // The dashboard under its four headline numbers, in the owner's design (2026-10-24): sales against
@@ -90,7 +91,7 @@ function HomeCard({ id, title, sub, icon, action, className = "", children }: { 
 function Figure({ label, value, change }: { label: string; value: ReactNode; change?: ReactNode }) {
   return (
     <div className="min-w-0">
-      <p className="truncate text-lg font-bold tabular-nums tracking-tight sm:text-xl">{value}</p>
+      <FitAmount className="text-lg font-bold tabular-nums tracking-tight sm:text-xl">{value}</FitAmount>
       <p className="truncate text-xs text-muted">{label}</p>
       {change && <div className="mt-1.5">{change}</div>}
     </div>
@@ -145,7 +146,7 @@ function GlanceTile({ id, tone, icon: IconCmp, label, value, sub, onClick, class
         <IconCmp aria-hidden className={`h-4 w-4 shrink-0 ${t.ink}`} strokeWidth={2.25} />
         <span className="min-w-0">{label}</span>
       </span>
-      <span className="mt-1 block truncate text-2xl font-bold tabular-nums tracking-tight sm:text-[1.75rem] sm:leading-9">{value}</span>
+      <FitAmount as="span" className="mt-1 block text-2xl font-bold tabular-nums tracking-tight sm:text-[1.75rem] sm:leading-9">{value}</FitAmount>
       <span className="mt-1 block text-xs text-muted">{sub}</span>
     </>
   );
@@ -578,7 +579,7 @@ function PlatformAds({ ov, provider, state, manage }: { ov: Overview; provider: 
           {more.map(([label, value]) => (
             <div key={label} className="min-w-0">
               <dt className="truncate text-muted">{label}</dt>
-              <dd className="truncate font-semibold tabular-nums">{value}</dd>
+              <FitAmount as="dd" className="font-semibold tabular-nums">{value}</FitAmount>
             </div>
           ))}
         </dl>

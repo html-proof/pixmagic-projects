@@ -28,6 +28,7 @@ import { fmtRange } from "./format";
 import { Dot, Panel } from "./Primitives";
 import { salesLinesOf } from "./redacted";
 import type { Overview } from "./types";
+import { FitAmount } from "@/components/FitAmount";
 
 // ---------------------------------------------------------------------------
 // Total sales breakdown: Shopify's total sales line by line (net sales, additional fees, duties,
@@ -91,7 +92,7 @@ function Figure({ label, badge, value, children, testId }: { label: string; badg
         {label}
         {badge}
       </p>
-      <p className="mt-1 truncate text-xl font-semibold tabular-nums sm:text-2xl">{value}</p>
+      <FitAmount className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">{value}</FitAmount>
       {children && <div className="mt-1 text-xs text-muted">{children}</div>}
     </div>
   );

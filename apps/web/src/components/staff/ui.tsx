@@ -23,6 +23,7 @@ import type { Tone } from "@/components/dashboard/Primitives";
 import { FigureTile } from "@/components/PageKit";
 import { overlay } from "@/components/AppUi";
 import { fmtHours, fmtMoney } from "@/lib/staff";
+import { FitAmount } from "@/components/FitAmount";
 
 // ---------------------------------------------------------------------------------------------
 // Pieces shared by the Staff pages and the employee portal, in the owner's approved Stitch design
@@ -372,7 +373,7 @@ export function Figure({ label, value, sub }: { label: string; value: ReactNode;
   return (
     <div className="min-w-0 rounded bg-home-soft p-3">
       <p className="text-xs text-muted">{label}</p>
-      <p className="mt-1 truncate text-lg font-semibold tabular-nums">{value}</p>
+      <FitAmount className="mt-1 text-lg font-semibold tabular-nums">{value}</FitAmount>
       {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
     </div>
   );

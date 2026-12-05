@@ -1,5 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
+import { FitAmount } from "@/components/FitAmount";
 import { HelpTip } from "@/components/PageKit";
 import { toneOf, TONE_TEXT } from "./profitUi";
 
@@ -93,9 +94,9 @@ export function MiniTile({
         </span>
         {help && <HelpTip label={label}>{help}</HelpTip>}
       </p>
-      <p className={`mt-1 truncate text-xl font-semibold tracking-[-0.01em] tabular-nums ${tone ? (TONE_TEXT[tone] ?? "") : ""}`} title={value ?? MISSING} data-testid={testid && `${testid}-value`}>
+      <FitAmount className={`mt-1 text-xl font-semibold tracking-[-0.01em] tabular-nums ${tone ? (TONE_TEXT[tone] ?? "") : ""}`} data-testid={testid && `${testid}-value`}>
         {value ?? <span className="text-sm font-medium text-warn">{MISSING}</span>}
-      </p>
+      </FitAmount>
       {note && <p className="mt-1 text-xs text-muted">{note}</p>}
     </div>
   );

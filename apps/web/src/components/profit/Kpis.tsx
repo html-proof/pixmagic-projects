@@ -6,6 +6,7 @@ import { fmtMoney, fmtPct } from "@/lib/api";
 import { IconTile } from "./PlKit";
 import { knownCostsOf, marginHealth, toneOf, TONE_TEXT } from "./profitUi";
 import type { StatementAnswer } from "./useStatement";
+import { FitAmount } from "@/components/FitAmount";
 
 // ---------------------------------------------------------------------------
 // The four figures at the top of Profit & Loss (the owner's brief, 4 Dec 2026: "how much money they
@@ -38,9 +39,9 @@ function Kpi({ tone, icon, label, help, value, valueTone, badge, note, testid }:
           <HelpTip label={label}>{help}</HelpTip>
           {badge}
         </p>
-        <p className={`mt-1 truncate text-[1.7rem] leading-9 font-semibold tracking-[-0.02em] tabular-nums ${valueTone ?? ""}`} data-testid={`${testid}-value`}>
+        <FitAmount className={`mt-1 text-[1.7rem] leading-9 font-semibold tracking-[-0.02em] tabular-nums ${valueTone ?? ""}`} data-testid={`${testid}-value`}>
           {value}
-        </p>
+        </FitAmount>
         {note && <p className="mt-1 text-xs text-muted">{note}</p>}
       </div>
     </div>
