@@ -25,7 +25,7 @@ export function AbandonedCheckoutsCard({ qs, currency }: { qs: string | null; cu
     <Panel
       id="abandoned"
       title="Abandoned checkouts (Shopify)"
-      help={`Shopify's own abandoned checkouts list: checkouts where the shopper gave an email or phone number and didn't pay, counted on the day each was started (archived ones included). Recovered ones were completed later. Not the visits the bizinsights pixel saw leave at checkout, nor Shopify's sessions that reached checkout.${when ? ` ${when[0]!.toUpperCase()}${when.slice(1)}.` : ""}`}
+      help={`Shoppers who started checking out, gave an email or phone number, and didn't pay (from Shopify). "Recovered" means they came back and paid later.${when ? ` ${when[0]!.toUpperCase()}${when.slice(1)}.` : ""}`}
       aside={
         s.contacts ? (
           <Link href="/dashboard?view=customers" className="text-accent underline underline-offset-2">
@@ -113,7 +113,7 @@ function Figures({ c, currency }: { c: CheckoutFigures; currency: string }) {
             height={180}
           />
           <p className="mt-2 text-xs text-muted">
-            Vertical axis: checkouts, on the day each was started. Horizontal axis: date. A recovery counts on the day its checkout was started, so recent days&apos; recoveries can still come in.
+            Each bar is one day. A checkout that is paid later counts as recovered on the day it was started, so recent days can still go up.
           </p>
         </div>
       )}

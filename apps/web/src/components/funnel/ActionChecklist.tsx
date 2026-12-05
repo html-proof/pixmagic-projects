@@ -51,8 +51,8 @@ export function ActionChecklist({ f }: { f: FunnelPageModule }) {
   return (
     <FunnelSection
       id="actions"
-      title="Recommended actions by funnel stage"
-      sub={readOnly ? "Practical checks for each stage of the funnel." : "Practical checks for each stage. Tick them off as you go: the list is kept for this store and shared with your team, so you can come back and see whether the funnel improved."}
+      title="Things to try"
+      sub={readOnly ? "Simple checks for each step a shopper takes." : "Simple checks for each step a shopper takes. Tick them off as you go: your team sees the same list, and you can come back later to see if more shoppers buy."}
       aside={
         <span className="text-xs text-muted" data-testid="funnel-actions-count">
           {doneCount} of {FUNNEL_ACTIONS.length} done

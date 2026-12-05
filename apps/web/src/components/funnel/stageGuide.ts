@@ -37,8 +37,8 @@ export const STAGES: Record<FunnelStep, StageGuide> = {
     dropReasons: [],
   },
   viewed_product: {
-    name: "Product discovery",
-    short: "Visitors who explored your products and viewed product details.",
+    name: "Looked at a product",
+    short: "Visits that opened at least one product page.",
     meaning: "Visits that opened at least one product page. A visit that added something to cart straight from a collection page counts here too, because it saw the product.",
     why: "Shoppers can't buy what they don't find. Visits that never reach a product usually landed on the wrong page, couldn't find what they came for, or were only browsing.",
     counted: "A visit counts when the pixel records a product view (or any later step) during it.",
@@ -53,7 +53,7 @@ export const STAGES: Record<FunnelStep, StageGuide> = {
   },
   added_to_cart: {
     name: "Added to cart",
-    short: "Visitors who showed interest in buying by adding one or more products to their cart.",
+    short: "Visits that put one or more products in the cart.",
     meaning: "Visits that put at least one product in the cart. It shows real interest, but adding a product to the cart doesn't guarantee a purchase.",
     why: "This is the step where interest turns into intent. A low share here often points at the product page: price, photos, details, delivery information or stock.",
     counted: "A visit counts when the pixel records an add to cart (or a later step) during it.",
@@ -67,8 +67,8 @@ export const STAGES: Record<FunnelStep, StageGuide> = {
     ],
   },
   started_checkout: {
-    name: "Checkout started",
-    short: "Visitors who started the checkout process but may not have completed their order.",
+    name: "Went to checkout",
+    short: "Visits that opened the checkout page (some didn't pay).",
     meaning: "Visits that opened checkout after filling their cart. Shoppers here are close to buying.",
     why: "Visits that add to cart but never start checkout are the classic abandoned carts. Each one is a sale the shopper already chose.",
     counted: "A visit counts when the pixel records the start of checkout (or a completed purchase) during it.",
@@ -82,8 +82,8 @@ export const STAGES: Record<FunnelStep, StageGuide> = {
     ],
   },
   purchased: {
-    name: "Purchase completed",
-    short: "Visitors who completed a purchase successfully.",
+    name: "Bought",
+    short: "Visits that paid for an order.",
     meaning: "Visits that finished checkout. This is the visit-level count of purchases; your Shopify orders (all of them, from every channel) are shown beside it.",
     why: "It is the result everything above works towards. The share of visits that reach it is your conversion rate.",
     counted: "A visit counts when the pixel records a completed checkout during it.",

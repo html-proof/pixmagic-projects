@@ -48,7 +48,7 @@ test("shows the shopping funnel, explains a stage, filters it and keeps the chec
   await expect(page.getByTestId("funnel-kpi-visited")).not.toContainText("200%");
   await expect(page.getByTestId("funnel-kpi-conversion")).toContainText("16.7%");
   // Visits per stage 6, 5, 3, 2, 1: product discovery → added to cart lost the most (2).
-  await expect(page.getByTestId("funnel-transition-viewed_product")).toContainText("Largest drop-off");
+  await expect(page.getByTestId("funnel-transition-viewed_product")).toContainText("Most shoppers lost here");
   await expect(page.getByTestId("funnel-products")).toContainText("Linen Shirt");
   // The product's checkouts and purchases by tracked visits.
   await expect(page.getByTestId("funnel-products-table")).toContainText("Checkout (visits)");

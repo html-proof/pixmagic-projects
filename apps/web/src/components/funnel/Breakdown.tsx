@@ -11,17 +11,17 @@ const TABS: Array<[SegmentDimension, string]> = [
   ["device", "Device"],
   ["country", "Country"],
   ["landing", "Landing page"],
-  ["visitor", "New vs returning"],
+  ["visitor", "New or returning"],
   ["source", "Traffic source"],
 ];
 
 const WHAT: Record<SegmentDimension, string> = {
-  device: "The kind of device each visit came from, read from the browser's own description of itself.",
-  country: "The country each visit came from, as our network placed it. No address is kept.",
-  landing: "The part of your store each visit started on.",
-  visitor: "Returning visits are browsers the pixel saw on an earlier day; a shopper on a new device, or who cleared their cookies, counts as new.",
+  device: "Whether shoppers visited on a phone, tablet or computer.",
+  country: "Which country shoppers visited from. No address is kept.",
+  landing: "The first page shoppers saw on your store.",
+  visitor: "Returning shoppers visited before on an earlier day. Someone on a new device, or who cleared their cookies, counts as new.",
   source:
-    "Where each visit came from: the site that linked to your store and the link's tags, sorted by the same rules as your orders' sources below. A visit typed in, bookmarked or opened from an app without tags is Direct. A shopper who comes back from somewhere else the same day keeps the first source.",
+    "Where shoppers came from, like Google, Instagram or an email. Shoppers who typed your address or used a bookmark show as Direct.",
 };
 
 /** Up to three segments' progression at each step, side by side: the device comparison. */
@@ -33,9 +33,9 @@ function ProgressionBars({ segments, dim }: { segments: SegmentFunnel[]; dim: Se
   return (
     <figure className="mt-5" aria-labelledby={`progression-${dim}`}>
       <figcaption id={`progression-${dim}`} className="text-sm font-medium">
-        How often each {dim === "device" ? "device's" : "group's"} visits go on to the next step
+        Out of every 100 shoppers at each step, how many carried on
       </figcaption>
-      <p className="text-xs text-muted">Bar height: progression rate at each step, 0–100% (visits that went on ÷ visits at the step before). Hover or focus a bar for the visits behind it.</p>
+      <p className="text-xs text-muted">Taller is better. Hover over a bar to see the numbers.</p>
       <div className="mt-2 flex flex-wrap gap-3 text-xs" aria-hidden>
         {shown.map((s, i) => (
           <span key={s.key} className="flex items-center gap-1.5">
@@ -88,7 +88,7 @@ function SegmentTable({ dim, segments, onFilter, f }: { dim: SegmentDimension; s
               <th className="px-2 pb-2 text-right font-normal">Added to cart</th>
               <th className="px-2 pb-2 text-right font-normal">Started checkout</th>
               <th className="px-2 pb-2 text-right font-normal">Bought</th>
-              <th className="px-2 pb-2 font-normal">Conversion rate</th>
+              <th className="px-2 pb-2 font-normal">Visits that bought</th>
             </tr>
           </thead>
           <tbody>
@@ -122,7 +122,7 @@ function SegmentTable({ dim, segments, onFilter, f }: { dim: SegmentDimension; s
         </table>
       </div>
       <p className="mt-2 text-xs text-muted">
-        Percentages are of each row&apos;s own visits; counts under them. Select a name to narrow the whole page to those visits.
+        Each percent is out of that row&apos;s own visits, with the number under it. Tap a name to show only those shoppers on the whole page.
         {segments.some((s) => s.key === "not_recorded") && (dim === "device" || dim === "country")
           ? ` "Not recorded" is visits from before devices and countries were recorded${f.detailsFrom ? ` (from ${fmtDay(f.detailsFrom, { year: true })})` : ""}.`
           : ""}
@@ -141,9 +141,9 @@ function OrdersBySource({ ov }: { ov: Overview }) {
   const currency = ov.store.currency;
   return (
     <div className="mt-6 border-t border-border pt-4">
-      <h3 className="text-sm font-medium">Orders by traffic source</h3>
+      <h3 className="text-sm font-medium">Where your orders came from</h3>
       <p className="mb-3 text-xs text-muted">
-        Where your orders&apos; shoppers came from, as Shopify recorded each order&apos;s last visit before buying: every order in these dates, tracked or not, so the filter above doesn&apos;t apply to it. A different measure from the visits above, so read the two side by side rather than as a rate.
+        Every order in these dates, by where the buyer came from just before paying (Shopify&apos;s record). It counts all orders, so the filter above doesn&apos;t change it.
       </p>
       {traffic.items.length === 0 ? (
         <p className="text-sm text-muted">No orders with a recorded source in these dates.</p>
@@ -155,7 +155,7 @@ function OrdersBySource({ ov }: { ov: Overview }) {
                 <th className="px-2 pb-2 font-normal">Source</th>
                 <th className="px-2 pb-2 text-right font-normal">Orders</th>
                 <th className="px-2 pb-2 text-right font-normal">Net sales</th>
-                <th className="px-2 pb-2 font-normal">Share of sales</th>
+                <th className="px-2 pb-2 font-normal">% of sales</th>
               </tr>
             </thead>
             <tbody>
@@ -196,7 +196,7 @@ export function Breakdown({ f, ov, onFilter }: { f: FunnelPageModule; ov: Overvi
   // Visits by source weren't recorded in these dates (a pixel from before it sent them).
   const noSources = tab === "source" && !segments.some((s) => s.key !== "not_recorded");
   return (
-    <FunnelSection id="breakdown" title="Funnel performance breakdown" sub="Compare how different kinds of visits move through the funnel, and which bring more completed purchases.">
+    <FunnelSection id="breakdown" title="Who buys, and who doesn't" sub="Compare shoppers by device, country, first page and more, to see which groups buy most.">
       <div role="tablist" aria-label="Break the funnel down by" className="flex flex-wrap gap-1 rounded-xl border border-border bg-bg p-1" data-print-hide>
         {tabs.map(([t, label]) => (
           <button

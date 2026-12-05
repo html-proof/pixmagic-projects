@@ -125,7 +125,7 @@ function FunnelView() {
           ) : (
             <>
               <p className="text-xs text-muted">
-                Visits are counted by the bizinsights storefront pixel for shoppers who accept analytics tracking (one shopper on one day); orders and revenue come from your Shopify orders.{" "}
+                A visit is one shopper on your store on one day. We can only count shoppers who allow tracking, so the real numbers are a little higher. Orders and sales come from Shopify.{" "}
                 <a href="#about" className="underline underline-offset-2">
                   How these numbers work
                 </a>

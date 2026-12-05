@@ -9,7 +9,7 @@ import { FORMULAS, STAGES } from "./stageGuide";
 /** What one transition's result means, in a sentence. */
 function meaning(t: FunnelTransition): string {
   if (!t.fromCount) return `No visits reached "${STAGES[t.from].name.toLowerCase()}" in these dates.`;
-  return `${fmtNum(t.lost)} of ${fmtNum(t.fromCount)} visits stopped at "${STAGES[t.from].name.toLowerCase()}" and never ${STAGES[t.to].wentOn.replace(/^went on to /, "")}.`;
+  return `${fmtNum(t.lost)} of ${fmtNum(t.fromCount)} visits left after "${STAGES[t.from].name.toLowerCase()}" and didn't ${STAGES[t.to].wentOn.replace(/^went on to /, "")}.`;
 }
 
 /**
@@ -20,14 +20,14 @@ function meaning(t: FunnelTransition): string {
 export function DropOffs({ f }: { f: FunnelPageModule }) {
   const worst = largestDropOff(f.transitions);
   const tip = (
-    <InfoTip label="How drop-off is calculated">
-      <p>Progression rate = {FORMULAS.progression}.</p>
-      <p className="mt-1">Drop-off rate = {FORMULAS.dropOff}.</p>
-      <p className="mt-1">Overall conversion rate = {FORMULAS.conversion}.</p>
+    <InfoTip label="How these are worked out">
+      <p>Kept = {FORMULAS.progression}.</p>
+      <p className="mt-1">Left = {FORMULAS.dropOff}.</p>
+      <p className="mt-1">Visits that bought = {FORMULAS.conversion}.</p>
     </InfoTip>
   );
   return (
-    <FunnelSection id="drop-offs" title="Where you lose potential customers" sub="Each step to the next: how many visits went on and how many didn't." aside={tip}>
+    <FunnelSection id="drop-offs" title="Where you lose potential customers" sub="At each step, how many shoppers carried on and how many left. Start fixing where the most leave." aside={tip}>
       {/* Phones: one card per step. */}
       <ul className="space-y-3 md:hidden">
         {f.transitions.map((t, i) => (
@@ -38,13 +38,13 @@ export function DropOffs({ f }: { f: FunnelPageModule }) {
             {worst === i && (
               <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-danger">
                 <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
-                Largest drop-off
+                Most shoppers lost here
               </p>
             )}
             <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
-              <div><dt className="text-xs text-muted">Reached the step</dt><dd className="tabular-nums">{fmtNum(t.fromCount)}</dd></div>
-              <div><dt className="text-xs text-muted">Went on</dt><dd className="tabular-nums">{fmtNum(t.toCount)} ({fmtPct(t.progression)})</dd></div>
-              <div><dt className="text-xs text-muted">Lost</dt><dd className="tabular-nums">{fmtNum(t.lost)} ({fmtPct(t.dropOff)})</dd></div>
+              <div><dt className="text-xs text-muted">Got to this step</dt><dd className="tabular-nums">{fmtNum(t.fromCount)}</dd></div>
+              <div><dt className="text-xs text-muted">Carried on</dt><dd className="tabular-nums">{fmtNum(t.toCount)} ({fmtPct(t.progression)})</dd></div>
+              <div><dt className="text-xs text-muted">Left</dt><dd className="tabular-nums">{fmtNum(t.lost)} ({fmtPct(t.dropOff)})</dd></div>
             </dl>
             <p className="mt-2 text-xs text-muted">{meaning(t)}</p>
           </li>
@@ -55,11 +55,11 @@ export function DropOffs({ f }: { f: FunnelPageModule }) {
           <thead className="text-left text-xs text-muted">
             <tr>
               <th className="px-2 pb-2 font-normal">Step</th>
-              <th className="px-2 pb-2 text-right font-normal">Reached the step</th>
-              <th className="px-2 pb-2 text-right font-normal">Went on</th>
-              <th className="px-2 pb-2 text-right font-normal">Lost</th>
-              <th className="px-2 pb-2 text-right font-normal">Drop-off</th>
-              <th className="px-2 pb-2 text-right font-normal">Progression</th>
+              <th className="px-2 pb-2 text-right font-normal">Got to this step</th>
+              <th className="px-2 pb-2 text-right font-normal">Carried on</th>
+              <th className="px-2 pb-2 text-right font-normal">Left</th>
+              <th className="px-2 pb-2 text-right font-normal">% who left</th>
+              <th className="px-2 pb-2 text-right font-normal">% who carried on</th>
               <th className="px-2 pb-2 font-normal">What it means</th>
             </tr>
           </thead>
@@ -73,7 +73,7 @@ export function DropOffs({ f }: { f: FunnelPageModule }) {
                   {worst === i && (
                     <span className="mt-1 flex items-center gap-1 text-xs font-medium text-danger">
                       <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
-                      Largest drop-off
+                      Most shoppers lost here
                     </span>
                   )}
                 </td>
@@ -96,7 +96,7 @@ export function DropOffs({ f }: { f: FunnelPageModule }) {
         </table>
       </div>
       <p className="mt-3 text-xs text-muted">
-        Overall: <strong className="text-text">{fmtPct(f.conversionRate)}</strong> of visits ended in a purchase ({fmtNum(f.purchases)} of {fmtNum(f.visits)}). Rates aren&apos;t judged good or bad here.
+        Overall: <strong className="text-text">{fmtPct(f.conversionRate)}</strong> of visits ended in a purchase ({fmtNum(f.purchases)} of {fmtNum(f.visits)}).
       </p>
     </FunnelSection>
   );

@@ -59,13 +59,13 @@ function Kpi({
 
 const ICON: Record<FunnelStep, LucideIcon> = { visited: Store, viewed_product: Eye, added_to_cart: ShoppingCart, started_checkout: Wallet, purchased: ShoppingBag };
 const QUESTION: Record<FunnelStep, string> = {
-  visited: "How many people visited your online store?",
-  viewed_product: "How many visitors explored your products?",
-  added_to_cart: "How many visitors showed purchase intent?",
-  started_checkout: "How many visitors moved closer to completing a purchase?",
-  purchased: "How many customers completed their purchase?",
+  visited: "How many times shoppers came to your store.",
+  viewed_product: "How many of those visits looked at a product.",
+  added_to_cart: "How many put something in their cart.",
+  started_checkout: "How many went to the checkout page.",
+  purchased: "How many paid for an order.",
 };
-const TITLE: Record<FunnelStep, string> = { visited: "Store visitors", viewed_product: "Product views", added_to_cart: "Added to cart", started_checkout: "Reached checkout", purchased: "Completed purchases" };
+const TITLE: Record<FunnelStep, string> = { visited: "Visits", viewed_product: "Looked at a product", added_to_cart: "Added to cart", started_checkout: "Went to checkout", purchased: "Bought" };
 
 /**
  * The six headline figures over the funnel: visits reaching each stage, then the conversion rate.
@@ -97,23 +97,23 @@ export function FunnelKpis({ f, ov, onOpen }: { f: FunnelPageModule; ov: Overvie
             onOpen={() => onOpen(step)}
             measure={
               k === 0 ? (
-                <>Tracked visits, from {fmtNum(f.browsers)} {f.browsers === 1 ? "browser" : "browsers"}</>
+                <>From about {fmtNum(f.browsers)} {f.browsers === 1 ? "shopper" : "different shoppers"}</>
               ) : step === "purchased" && orders !== undefined ? (
                 <>
-                  {fmtPct(s.shareOfVisits)} of visits · Shopify recorded {fmtNum(orders)} {orders === 1 ? "order" : "orders"} in all
+                  {fmtPct(s.shareOfVisits)} of visits · {fmtNum(orders)} {orders === 1 ? "order" : "orders"} in Shopify in all
                 </>
               ) : (
-                <>{fmtPct(s.shareOfVisits)} of visits</>
+                <>{fmtPct(s.shareOfVisits)} of all visits</>
               )
             }
             tip={
               <>
                 <p className="font-medium">{guide.name}</p>
                 <p className="mt-1">{guide.counted}</p>
-                {k > 0 && <p className="mt-1 text-muted">Share of visits: {FORMULAS.share}.</p>}
+                {k > 0 && <p className="mt-1 text-muted">The percent is out of all visits: {FORMULAS.share}.</p>}
                 {step === "purchased" && orders !== undefined && (
                   <p className="mt-1 text-muted">
-                    Shopify&apos;s order count includes every order in these dates (all sales channels, shoppers who declined tracking), so it is usually higher than the visits that bought.
+                    Shopify&apos;s order count includes every order in these dates, also from shoppers we couldn&apos;t count (they said no to tracking) and from other sales channels, so it is usually higher.
                   </p>
                 )}
               </>
@@ -123,19 +123,19 @@ export function FunnelKpis({ f, ov, onOpen }: { f: FunnelPageModule; ov: Overvie
       })}
       <Kpi
         testId="funnel-kpi-conversion"
-        title="Conversion rate"
+        title="Visits that bought"
         icon={Percent}
         value={fmtPct(f.conversionRate)}
-        question="What share of visits ended in a purchase?"
+        question="Out of every 100 visits, how many paid. Higher is better."
         // Of a bar's visits, the share that bought: never an average of the days' own rates. No visits, no bar.
         trend={bars((days) => (reached(days, 0) > 0 ? reached(days, 4) / reached(days, 0) : null), (n) => fmtPct(n))}
         onOpen={() => onOpen("purchased")}
         measure={<>{fmtNum(f.purchases)} of {fmtNum(f.visits)} visits bought</>}
         tip={
           <>
-            <p className="font-medium">Overall conversion rate</p>
+            <p className="font-medium">Visits that bought (your conversion rate)</p>
             <p className="mt-1">{FORMULAS.conversion}.</p>
-            <p className="mt-1 text-muted">Shopify Analytics divides by its own sessions instead, so its rate differs.</p>
+            <p className="mt-1 text-muted">Shopify counts visits its own way, so its rate can differ a little.</p>
           </>
         }
       />

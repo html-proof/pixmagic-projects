@@ -22,8 +22,8 @@ export function FunnelChart({ f, onOpen }: { f: FunnelPageModule; onOpen: (step:
   return (
     <FunnelSection
       id="stages"
-      title="Customer journey"
-      sub="How far each tracked visit got, from arriving to buying. A visit counts at every stage up to the furthest one it reached. Select a stage to see what it means and what you can do about it."
+      title="From visit to purchase"
+      sub="Out of all your visits, how many got to each step on the way to buying. The bar gets shorter each time shoppers leave. Tap a step to see what it means and how to improve it."
     >
       <ol aria-label="Funnel stages" className="max-w-4xl">
         {FUNNEL_STEPS.map((step, k) => {
@@ -50,7 +50,7 @@ export function FunnelChart({ f, onOpen }: { f: FunnelPageModule; onOpen: (step:
                     </span>
                     <span className="flex flex-wrap items-baseline gap-x-2 text-sm">
                       <strong className="text-lg tabular-nums">{fmtNum(s.reached)}</strong>
-                      <span className="text-muted">visits · {fmtPct(share)} of all visits</span>
+                      <span className="text-muted">visits · {fmtPct(share)} of all</span>
                     </span>
                   </span>
                   <span className="mt-0.5 block text-xs text-muted">{g.short}</span>
@@ -69,12 +69,12 @@ export function FunnelChart({ f, onOpen }: { f: FunnelPageModule; onOpen: (step:
                     ·
                   </span>
                   <span className={worst === k ? "font-medium text-danger" : "text-muted"}>
-                    {fmtNum(t.lost)} {t.lost === 1 ? "visit" : "visits"} didn&apos;t ({fmtPct(t.dropOff)} drop-off)
+                    {fmtNum(t.lost)} {t.lost === 1 ? "visit" : "visits"} left here ({fmtPct(t.dropOff)})
                   </span>
                   {worst === k && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-danger/40 bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger">
                       <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
-                      Largest drop-off
+                      Most shoppers lost here
                     </span>
                   )}
                 </div>
