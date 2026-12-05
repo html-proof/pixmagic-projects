@@ -18,7 +18,6 @@
  */
 // Extensionless imports: the web app imports this file directly (@app/shared/adCostImport).
 import { addDays, daysBetweenInclusive, isDay } from "./dates";
-import { IMPORTED_AD_CATEGORY_LABEL } from "./expenses";
 import { z } from "./zod";
 
 export const AD_IMPORT_PLATFORMS = ["meta", "google"] as const;
@@ -27,8 +26,6 @@ export const AD_IMPORT_PLATFORM_LABEL: Record<AdImportPlatform, string> = { meta
 
 /** The cost category each platform's imported spend counts under (advertising section). */
 export const IMPORTED_AD_CATEGORY: Record<AdImportPlatform, string> = { meta: "imported_ads:meta", google: "imported_ads:google" };
-export const isImportedAdCategory = (key: string) => key in IMPORTED_AD_CATEGORY_LABEL;
-
 /** Limits: a file of a few years of daily campaign rows fits well inside them. */
 export const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_IMPORT_ROWS = 50_000;
