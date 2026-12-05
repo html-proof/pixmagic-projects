@@ -29,8 +29,9 @@ function periods(daily: FunnelPageModule["daily"], grain: Grain) {
 const COLORS = ["var(--viz-cat-1)", "var(--viz-cat-2)", "var(--viz-cat-3)", "var(--viz-tier-2)", "var(--viz-total)"];
 
 /**
- * How the funnel changed over the dates: visits reaching each stage (or each stage's share of the
- * visits) day by day, and the conversion rate. Days before visits were counted are gaps, never 0.
+ * How the funnel changed over the dates, in words a shop owner reads at a glance: visits reaching
+ * each step (or the percent of visits) day by day, and how many visits buy. Days before visits were
+ * counted are gaps, never 0; with fewer than two days of visits the cards say there is no trend yet.
  */
 export function FunnelTrends({ f, today }: { f: FunnelPageModule; today: string }) {
   const long = f.daily.length >= WEEKS_FROM;
@@ -47,20 +48,31 @@ export function FunnelTrends({ f, today }: { f: FunnelPageModule; today: string 
     values: rows.map((d) => (!d.reached ? null : measure === "visits" ? d.reached[k]! : d.reached[0]! > 0 ? d.reached[k]! / d.reached[0]! : null)),
   }));
   const conversion: LineSeries[] = [
-    { key: "conversion", label: "Conversion rate", color: "var(--viz-cat-1)", values: rows.map((d) => (d.reached && d.reached[0]! > 0 ? d.reached[4]! / d.reached[0]! : null)) },
-    { key: "checkout", label: "Checkout completion", color: "var(--viz-cat-2)", values: rows.map((d) => (d.reached && d.reached[3]! > 0 ? d.reached[4]! / d.reached[3]! : null)) },
+    { key: "conversion", label: "Visits that bought", color: "var(--viz-cat-1)", values: rows.map((d) => (d.reached && d.reached[0]! > 0 ? d.reached[4]! / d.reached[0]! : null)) },
+    { key: "checkout", label: "Checkouts finished", color: "var(--viz-cat-2)", values: rows.map((d) => (d.reached && d.reached[3]! > 0 ? d.reached[4]! / d.reached[3]! : null)) },
   ];
-  const note = grain === "week" ? "Each point is the seven days from the date shown." : "Each point is one day; today's is still running.";
+  const unit = grain === "week" ? "week" : "day";
+  // A trend needs at least two points; with fewer, the chart is a lone dot, so say so.
+  const points = rows.filter((d) => d.reached && d.reached[0]! > 0).length;
+  const tooFew = points < 2 && (
+    <p className="mt-2 rounded-lg bg-home-soft px-3 py-2 text-xs text-muted" data-testid="funnel-trend-too-few">
+      Only {points} {unit} with visits so far, so there is no trend to see yet. Pick longer dates, or come back in a few days.
+    </p>
+  );
+  const note = grain === "week" ? "Each dot is one week, starting on the date below it." : "Each dot is one day. Today is still being counted.";
+  // The whole dates in one plain sentence: out of every 100 visits, how many bought.
+  const sum = (k: number) => rows.reduce((a, d) => a + (d.reached?.[k] ?? 0), 0);
+  const [visits, checkouts, bought] = [sum(0), sum(3), sum(4)];
   return (
     <div className="grid gap-4 xl:grid-cols-2">
       <FunnelSection
         id="trend"
-        title="Funnel trend over time"
-        sub="How many visits reached each stage, so you can see whether a change at one stage came from more visits or from a different share going on."
+        title="Shopping steps over time"
+        sub="Each line is one step a shopper takes, from visiting your store to paying. If a line drops, fewer shoppers got to that step."
         aside={
           <>
-            <ChartChoice<Measure> label="Show" value={measure} options={[["visits", "Visits (count)"], ["share", "Share of visits (%)"]]} onChange={setMeasure} />
-            {!long && <ChartChoice<Grain> label="Group by" value={grainChoice} options={[["day", "Daily"], ["week", "Weekly"]]} onChange={setGrain} />}
+            <ChartChoice<Measure> label="Show" value={measure} options={[["visits", "Number of visits"], ["share", "% of all visits"]]} onChange={setMeasure} />
+            {!long && <ChartChoice<Grain> label="Group by" value={grainChoice} options={[["day", "By day"], ["week", "By week"]]} onChange={setGrain} />}
           </>
         }
       >
@@ -69,7 +81,7 @@ export function FunnelTrends({ f, today }: { f: FunnelPageModule; today: string 
             <LineChart
               days={days}
               series={series}
-              label={`${measure === "visits" ? "Visits" : "Share of visits"} reaching each stage, ${grain === "week" ? "week" : "day"} by ${grain === "week" ? "week" : "day"}`}
+              label={`${measure === "visits" ? "Visits" : "Percent of visits"} reaching each step, ${unit} by ${unit}`}
               format={(v) => (measure === "visits" ? count(v, "visit") : fmtPct(v))}
               fmtAxis={(v) => (measure === "visits" ? fmtNum(v) : fmtPct(v))}
               integer={measure === "visits"}
@@ -77,33 +89,46 @@ export function FunnelTrends({ f, today }: { f: FunnelPageModule; today: string 
               height={220}
               grid
             />
+            {tooFew}
             <p className="mt-2 text-xs text-muted">
-              Vertical axis: {measure === "visits" ? "tracked visits" : "share of the day's visits"}. Horizontal axis: date. {note}
+              {measure === "visits" ? "The height is how many visits reached each step." : "The height is the percent of that day's visits that reached each step: 100% is everyone who visited."} {note}
             </p>
           </>
         ) : (
-          <Empty>No visits recorded in these dates to chart.</Empty>
+          <Empty>No visits recorded in these dates yet.</Empty>
         )}
       </FunnelSection>
-      <FunnelSection id="conversion-trend" title="Conversion rate trend" sub="Whether the share of visits that buy is improving or declining, with how often a started checkout is completed.">
+      <FunnelSection id="conversion-trend" title="How many visitors buy" sub="Is your store getting better or worse at turning visits into sales?">
         {any ? (
           <>
+            {visits > 0 && (
+              <p className="mb-3 text-sm" data-testid="funnel-trend-summary">
+                In these dates, <strong>{fmtPct(bought / visits)}</strong> of visits ended in a purchase
+                {checkouts > 0 && (
+                  <>
+                    , and <strong>{fmtPct(bought / checkouts)}</strong> of shoppers who started checkout finished paying
+                  </>
+                )}
+                .
+              </p>
+            )}
             <LineChart
               days={days}
               series={conversion}
-              label={`Conversion rate and checkout completion, ${grain === "week" ? "week" : "day"} by ${grain === "week" ? "week" : "day"}`}
+              label={`Visits that bought and checkouts finished, ${unit} by ${unit}`}
               format={fmtPct}
               fmtAxis={(v) => fmtPct(v)}
               today={grain === "day" ? today : undefined}
               height={220}
               grid
             />
+            {tooFew}
             <p className="mt-2 text-xs text-muted">
-              Vertical axis: percentage. Conversion rate = visits that bought ÷ visits; checkout completion = visits that bought ÷ visits that started checkout. A day without visits (or checkouts) is a gap. {note}
+              <strong className="font-medium text-text">Visits that bought</strong>: out of every 100 visits, how many paid. <strong className="font-medium text-text">Checkouts finished</strong>: out of every 100 shoppers who started checkout, how many paid. Higher is better for both. A {unit} with no visits is left blank. {note}
             </p>
           </>
         ) : (
-          <Empty>No visits recorded in these dates to chart.</Empty>
+          <Empty>No visits recorded in these dates yet.</Empty>
         )}
       </FunnelSection>
     </div>
