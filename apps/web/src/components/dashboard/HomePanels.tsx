@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronRight, CircleCheck, CircleX, ClipboardCheck, Clock, Info, Lightbulb, Megaphone, OctagonAlert, Package, PackageCheck, Plus, ReceiptText, Rocket, ShoppingCart, Split, TriangleAlert, Wallet, type LucideIcon } from "lucide-react";
 import type { Health } from "@app/shared/health";
 import type { AdSpendProvider } from "@app/shared/ads";
@@ -409,7 +409,27 @@ export function ProfitOverview({ ov, currency, adsOn, adsOffered, costsOn, manag
 
 // ---- Sales performance --------------------------------------------------------------------------
 
+/** The sales chart's least height. */
+const SALES_CHART_H = 190;
+
+/** An element's height as it is laid out, kept up to date. */
+function useHeight() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [h, setH] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setH(el.clientHeight);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => setH(Math.floor(e!.contentRect.height)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, h] as const;
+}
+
 export function SalesPerformance({ ov, currency, onOpen }: { ov: Overview; currency: string; onOpen: (t: Topic) => void }) {
+  const [chartBox, chartH] = useHeight();
   const s = ov.modules.sales_overview!;
   const total = s.current.totalSales !== undefined;
   const money = (n: number) => fmtMoney(n, currency);
@@ -434,17 +454,21 @@ export function SalesPerformance({ ov, currency, onOpen }: { ov: Overview; curre
           <Figure label="Average order" value={s.current.averageOrderValue !== null ? money(s.current.averageOrderValue) : "—"} />
         </div>
       </div>
-      <div className="mt-4 flex-1">
+      {/* The chart fills what the card has left (a taller panel beside it in the row), never under 190px.
+          It sits out of the flow, so its own height never props the card up and it can shrink again. */}
+      <div ref={chartBox} className="relative mt-4 flex-1" style={{ minHeight: SALES_CHART_H }}>
+        <div className="absolute inset-x-0 top-0">
         <LineChart
           days={s.series.map((d) => d.day)}
           series={[{ key: "sales", label: total ? "Total sales" : "Net sales", color: SALES, negativeColor: "var(--danger)", values: s.series.map((d) => (total ? (d.totalSales ?? d.netSales) : d.netSales)) }]}
           bars
           today={ov.today}
-          height={190}
+          height={Math.max(SALES_CHART_H, chartH)}
           label={total ? "Total sales by day" : "Net sales by day"}
           format={money}
           fmtAxis={(v) => fmtMoneyCompact(v, currency)}
         />
+        </div>
       </div>
     </HomeCard>
   );
