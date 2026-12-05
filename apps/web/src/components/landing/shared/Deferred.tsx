@@ -15,6 +15,12 @@ import { Suspense, use, useEffect, useRef, type ReactNode } from "react";
 
 interface Gate {
   released: boolean;
+  /**
+   * Whether this scene waits for its release, decided once at its first render. It must not
+   * change between renders: a render that suspended in use() and a retry that skips use() make
+   * React warn "called use() to suspend in a previous render but did not call use()".
+   */
+  waits?: boolean;
   promise: Promise<void>;
   release: () => void;
 }
@@ -32,6 +38,9 @@ function gate(id: string): Gate {
       release: () => {
         if (created.released) return;
         created.released = true;
+        // Marked settled the way React reads it, so use() returns at once instead of
+        // suspending for a tick on a promise it has not seen settle.
+        Object.assign(promise, { status: "fulfilled", value: undefined });
         resolve();
       },
     };
@@ -69,7 +78,8 @@ const hasServerHtml = (id: string) => typeof document !== "undefined" && documen
 
 function Gated({ id, children }: { id: string; children: ReactNode }) {
   const g = gate(id);
-  if (!g.released && hasServerHtml(id)) use(g.promise);
+  g.waits ??= !g.released && hasServerHtml(id);
+  if (g.waits) use(g.promise);
   return children;
 }
 
