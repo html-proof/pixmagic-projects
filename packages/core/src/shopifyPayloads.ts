@@ -243,9 +243,6 @@ export const fulfillmentSchema = obj({
   updated_at: timestamp.nullish(),
 });
 
-/** fulfillments/create and /update: a parcel, naming its order. */
-export const fulfillmentWebhookSchema = fulfillmentSchema.extend({ order_id: restId });
-
 /** orders/* (create, updated, paid, cancelled, fulfilled, partially_fulfilled). */
 export const automationOrderSchema = obj({
   ...buyer,
@@ -291,24 +288,6 @@ export const customerConsentSchema = obj({
   default_address: address,
   created_at: timestamp.nullish(),
   updated_at: timestamp.nullish(),
-});
-
-/** refunds/create, for what was paid back. */
-export const automationRefundSchema = obj({
-  id: restId,
-  order_id: restId,
-  created_at: timestamp.nullish(),
-  transactions: z.array(obj({ kind: str, status: str, amount: amount.nullish() })).nullish(),
-});
-
-/** fulfillment_events/create: a courier's progress report on one parcel. */
-export const fulfillmentEventSchema = obj({
-  order_id: restId,
-  fulfillment_id: restId,
-  status: str,
-  happened_at: timestamp.nullish(),
-  created_at: timestamp.nullish(),
-  estimated_delivery_at: timestamp.nullish(),
 });
 
 export type AutomationOrder = z.output<typeof automationOrderSchema>;

@@ -754,7 +754,6 @@ export const waAutomationSchema = z
   });
 export type WaAutomationInput = z.output<typeof waAutomationSchema>;
 
-export const WA_AUTOMATION_STATUSES = ["draft", "active", "paused"] as const;
 
 /** The cool-down a reply automation gets when none is set: a day. */
 export const WA_DEFAULT_REPLY_COOLDOWN = 24 * 60;
@@ -799,7 +798,6 @@ export const waCampaignSchema = z.object({
   audience: waAudienceSchema,
 });
 
-export const WA_CAMPAIGN_STATUSES = ["draft", "scheduled", "sending", "completed", "cancelled"] as const;
 
 /** The most recipients one campaign may have, per provider: a linked phone isn't for broadcasts. */
 export const WA_CAMPAIGN_MAX: Record<WaProvider, number> = { qr: 250, cloud_api: 100_000 };

@@ -250,7 +250,6 @@ export async function previewImport(tx: Tx, scope: Scope, store: ImportStore, in
   };
 }
 
-export type ImportPreview = Awaited<ReturnType<typeof previewImport>>;
 
 /**
  * Imports a file: reads it again exactly as the preview did and keeps every ready row. Refused while a
@@ -346,7 +345,6 @@ const importView = (b: AdCostImport) => ({
   createdByUserId: b.createdByUserId,
   rolledBackAt: b.rolledBackAt?.toISOString() ?? null,
 });
-export type ImportView = ReturnType<typeof importView>;
 
 const recordView = (r: AdCostRecord) => ({
   id: r.id,
@@ -366,7 +364,6 @@ const recordView = (r: AdCostRecord) => ({
   line: r.line,
   edited: r.editedAt !== null,
 });
-export type RecordView = ReturnType<typeof recordView>;
 
 /**
  * Imported spend in the store's currency, day by day and platform by platform, each day counted once:

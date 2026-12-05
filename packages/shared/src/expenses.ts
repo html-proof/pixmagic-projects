@@ -140,7 +140,6 @@ export type ExpenseGroup = (typeof EXPENSE_GROUPS)[number];
 
 export const groupOfSection = (s: ExpenseSection): ExpenseGroup => (s === "advertising" ? "variable" : s);
 
-export const EXPENSE_CATEGORY_GROUP = Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c, groupOfSection(EXPENSE_CATEGORY_SECTION[c])])) as Record<ExpenseCategory, ExpenseGroup>;
 
 /** The categories of one section, in EXPENSE_CATEGORIES' order. */
 export const categoriesIn = (s: ExpenseSection): ExpenseCategory[] => EXPENSE_CATEGORIES.filter((c) => EXPENSE_CATEGORY_SECTION[c] === s);

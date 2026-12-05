@@ -3,12 +3,9 @@ import type { z } from "zod";
 import {
   automationCheckoutSchema,
   automationOrderSchema,
-  automationRefundSchema,
   customersDataRequestSchema,
   customersRedactSchema,
-  fulfillmentEventSchema,
   fulfillmentSchema,
-  fulfillmentWebhookSchema,
   parseShopify,
   scopesUpdateSchema,
   subscriptionUpdateSchema,
@@ -107,15 +104,9 @@ const parsed = <S extends z.ZodTypeAny>(schema: S, raw: unknown): z.output<S> =>
 };
 
 describe("Shopify payloads the automations read", () => {
-  it("an order, a checkout, a refund and a parcel as Shopify sends them pass as they came", () => {
+  it("an order and a checkout as Shopify sends them pass as they came", () => {
     expect(parsed(automationOrderSchema, order())).toEqual(order());
     expect(parsed(automationCheckoutSchema, checkout())).toEqual(checkout());
-    const refund = { id: 5, order_id: 820982911946154500, created_at: "2026-03-05T12:00:00Z", transactions: [{ kind: "refund", status: "success", amount: "100.00", gateway: "manual" }], refund_line_items: [] };
-    expect(parsed(automationRefundSchema, refund)).toEqual(refund);
-    const parcel = { ...order().fulfillments[0]!, order_id: 820982911946154500 };
-    expect(parsed(fulfillmentWebhookSchema, parcel)).toEqual(parcel);
-    const courier = { id: 1, fulfillment_id: 91, order_id: 820982911946154500, status: "out_for_delivery", happened_at: "2026-03-03T08:00:00Z", estimated_delivery_at: null };
-    expect(parsed(fulfillmentEventSchema, courier)).toEqual(courier);
   });
 
   it("the minimal bodies the tests and the demo seeds send still fit", () => {
@@ -139,9 +130,7 @@ describe("Shopify payloads the automations read", () => {
     ["order with a quantity that isn't a number", automationOrderSchema, order({ line_items: [{ title: "Tee", quantity: "2 units" }] }), "line_items.0.quantity"],
     ["checkout without its token", automationCheckoutSchema, checkout({ token: "" }), "token"],
     ["checkout with a number where its phone goes", automationCheckoutSchema, checkout({ phone: 919876543210 }), "phone"],
-    ["refund that doesn't name its order", automationRefundSchema, { id: 5, created_at: "2026-03-05T12:00:00Z" }, "order_id"],
     ["parcel without its id", fulfillmentSchema, { status: "success" }, "id"],
-    ["courier report without its parcel", fulfillmentEventSchema, { order_id: 1, status: "delivered" }, "fulfillment_id"],
   ];
 
   it.each(cases)("%s: skipped, with a warning naming the field", (_name, schema, raw, path) => {
