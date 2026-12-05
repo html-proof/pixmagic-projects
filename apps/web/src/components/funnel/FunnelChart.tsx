@@ -25,7 +25,7 @@ export function FunnelChart({ f, onOpen }: { f: FunnelPageModule; onOpen: (step:
       title="Customer journey"
       sub="How far each tracked visit got, from arriving to buying. A visit counts at every stage up to the furthest one it reached. Select a stage to see what it means and what you can do about it."
     >
-      <ol aria-label="Funnel stages" className="mx-auto max-w-4xl">
+      <ol aria-label="Funnel stages" className="max-w-4xl">
         {FUNNEL_STEPS.map((step, k) => {
           const s = f.steps[k]!;
           const share = s.shareOfVisits ?? 0;
