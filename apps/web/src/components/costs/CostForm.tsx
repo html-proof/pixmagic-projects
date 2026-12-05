@@ -243,7 +243,7 @@ export function CostFields({
               className="input h-9 w-auto min-w-0 flex-1"
               autoFocus
               maxLength={60}
-              placeholder={`A new ${EXPENSE_SECTION_LABEL[draft.section].toLowerCase().replace(/ costs$/, "")} category`}
+              placeholder={draft.section === "non_operating" ? "A new category" : `A new ${EXPENSE_SECTION_LABEL[draft.section].toLowerCase().replace(/ costs$/, "")} category`}
               aria-label="New category's name"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
