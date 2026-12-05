@@ -620,7 +620,7 @@ test("a workspace installed from the App Store shows only what the listing descr
   // Every page listed, so an entry that is missing is missing, not folded away.
   await showEveryPage(page);
   await expect(nav.getByRole("link", { name: "Settings" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Sales" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Sales", exact: true })).toBeVisible();
   for (const name of ["WhatsApp", "Staff", "Advertising"]) await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0);
   await expect(page.getByTestId("about-data")).toBeVisible();
   await expect(page.getByTestId("ads-onboarding")).toHaveCount(0);
