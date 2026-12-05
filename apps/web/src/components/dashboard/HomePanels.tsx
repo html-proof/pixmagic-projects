@@ -892,8 +892,9 @@ export function PaidVsOrganic({ ov, currency, onOpen }: { ov: Overview; currency
               <Figure label="Organic" value={fmtShare(organic?.share ?? null)} change={<span className="text-xs tabular-nums text-muted">{organic ? money(organic.sales) : "—"}</span>} />
             </div>
           </div>
-          <div className="mt-4">
-            <TrafficSplitBar split={split} currency={currency} />
+          {/* The rows spread over what the card has left beside a taller panel, rather than a gap above the note. */}
+          <div className="mt-4 flex flex-1 flex-col">
+            <TrafficSplitBar split={split} currency={currency} fill />
           </div>
         </>
       ) : (
