@@ -429,8 +429,20 @@ function useHeight() {
   return [ref, h] as const;
 }
 
+/**
+ * A card's chart that fills what the card has left (a taller panel beside it in the row), never under
+ * `min`. The chart sits out of the flow, so its own height never props the card up and it can shrink again.
+ */
+function FillChart({ min, children }: { min: number; children: (height: number) => ReactNode }) {
+  const [box, h] = useHeight();
+  return (
+    <div ref={box} className="relative mt-4 flex-1" style={{ minHeight: min }}>
+      <div className="absolute inset-x-0 top-0">{children(Math.max(min, h))}</div>
+    </div>
+  );
+}
+
 export function SalesPerformance({ ov, currency, onOpen }: { ov: Overview; currency: string; onOpen: (t: Topic) => void }) {
-  const [chartBox, chartH] = useHeight();
   const s = ov.modules.sales_overview!;
   const total = s.current.totalSales !== undefined;
   const money = (n: number) => fmtMoney(n, currency);
@@ -455,22 +467,20 @@ export function SalesPerformance({ ov, currency, onOpen }: { ov: Overview; curre
           <Figure label="Average order" value={s.current.averageOrderValue !== null ? money(s.current.averageOrderValue) : "—"} />
         </div>
       </div>
-      {/* The chart fills what the card has left (a taller panel beside it in the row), never under 190px.
-          It sits out of the flow, so its own height never props the card up and it can shrink again. */}
-      <div ref={chartBox} className="relative mt-4 flex-1" style={{ minHeight: SALES_CHART_H }}>
-        <div className="absolute inset-x-0 top-0">
+      <FillChart min={SALES_CHART_H}>
+        {(height) => (
         <LineChart
           days={s.series.map((d) => d.day)}
           series={[{ key: "sales", label: total ? "Total sales" : "Net sales", color: SALES, negativeColor: "var(--danger)", values: s.series.map((d) => (total ? (d.totalSales ?? d.netSales) : d.netSales)) }]}
           bars
           today={ov.today}
-          height={Math.max(SALES_CHART_H, chartH)}
+          height={height}
           label={total ? "Total sales by day" : "Net sales by day"}
           format={money}
           fmtAxis={(v) => fmtMoneyCompact(v, currency)}
         />
-        </div>
-      </div>
+        )}
+      </FillChart>
     </HomeCard>
   );
 }
@@ -583,18 +593,20 @@ function PlatformAds({ ov, provider, state, manage }: { ov: Overview; provider: 
           {sourced.salesPerSpend !== null && <> · {fmtTimes(sourced.salesPerSpend)} the spend in sales</>}
         </p>
       )}
-      <div className="mt-4 flex-1">
+      <FillChart min={150}>
+        {(height) => (
         <LineChart
           days={series.map((d) => d.day)}
           series={[{ key: "spend", label: "Ad spend", color: AD_SPEND, values: series.map((d) => d.spend) }]}
           bars
           today={ov.today}
-          height={150}
+          height={height}
           label={`${name} spend by day`}
           format={money}
           fmtAxis={(v) => fmtMoneyCompact(v, ads.currency)}
         />
-      </div>
+        )}
+      </FillChart>
     </>
   );
 }
@@ -655,18 +667,21 @@ function ShopifyAds({ ov, provider, state, manage }: { ov: Overview; provider: A
               </>
             )}
           </p>
-          <div className="mt-4 flex-1">
+          <FillChart min={150}>
+            {(height) => (
             <LineChart
+              flush
               days={p.daily.map((d) => d.day)}
               series={[{ key: "sales", label: `Sales from ${SITES[provider]}`, color: SALES, values: p.daily.map((d) => d.sales) }]}
               area
               today={ov.today}
-              height={150}
+              height={height}
               label={`Sales from ${SITES[provider]} by day, from your Shopify orders`}
               format={money}
               fmtAxis={(v) => fmtMoneyCompact(v, m.currency)}
             />
-          </div>
+            )}
+          </FillChart>
         </>
       )}
       <p className="mt-3 text-xs text-muted">
@@ -717,18 +732,21 @@ function MarketingAds({ ov, provider, state, manage }: { ov: Overview; provider:
         {orders && (orders.orders !== 0 || orders.sales !== 0) && <> · {money(orders.sales)} of your Shopify sales came from {SITES[provider]}</>}
       </p>
       {g.availability === "reported" && (
-        <div className="mt-4 flex-1">
+        <FillChart min={150}>
+          {(height) => (
           <LineChart
+            flush
             days={g.daily.map((d) => d.day)}
             series={[{ key: "spend", label: `${name} spend reported to Shopify`, color: AD_SPEND, values: g.daily.map((d) => d.spend) }]}
             area
             today={ov.today}
-            height={150}
+            height={height}
             label={`${name} spend by day, as its app reports it to Shopify`}
             format={money}
             fmtAxis={(v) => fmtMoneyCompact(v, m.currency)}
           />
-        </div>
+          )}
+        </FillChart>
       )}
       <p className="mt-3 text-xs text-muted">
         What {g.apps.join(", ") || name} reports to Shopify, {m.sync.lastSyncedAt ? `read ${fmtDateTime(m.sync.lastSyncedAt, ov.store.timezone)}` : "not read yet"}. Connect {name} for its own report: it then replaces these, never adds to them.

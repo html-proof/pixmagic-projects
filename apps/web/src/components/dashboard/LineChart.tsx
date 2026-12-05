@@ -67,6 +67,7 @@ export function LineChart({
   grid = false,
   floor = 0,
   bars = false,
+  flush = false,
   periods,
 }: {
   days: string[];
@@ -89,6 +90,8 @@ export function LineChart({
   floor?: number;
   /** A column per day instead of a line (`area` is ignored). Today's column is lighter: the day isn't over. */
   bars?: boolean;
+  /** A line runs to the right edge too (no room kept for its end dot), in line with its card's heading. */
+  flush?: boolean;
   /** When each point is a week or month, not a day: its words under the axis and in the tooltip (`fmtPeriod`). */
   periods?: Array<{ tick: string; long: string }>;
 }) {
@@ -110,11 +113,11 @@ export function LineChart({
   const bottom = ticks[0]!;
   const top = ticks.length > 1 ? ticks[ticks.length - 1]! : bottom + 1;
   // The widest gridline value starts at the chart's left edge, in line with the card's text above it;
-  // columns end at its right edge, in line with the card's heading (a line keeps room for its end dot).
+  // columns (and a `flush` line) end at its right edge, in line with the card's heading; another line keeps room for its end dot.
   const yLabels = ticks.map((t) => fmtAxis(t, step));
   const widest = width > 0 ? Math.max(0, ...yLabels.map((t) => labelWidth(t, ref.current) ?? NaN)) : NaN;
   const left = Number.isFinite(widest) ? Math.ceil(widest) + Y_LABEL_GAP : MARGIN.left;
-  const right = bars ? 0 : MARGIN.right;
+  const right = bars || flush ? 0 : MARGIN.right;
   const M = { ...MARGIN, left, right };
   const plotW = Math.max(0, width - M.left - M.right - END_LABEL_W);
   const plotH = height - MARGIN.top - MARGIN.bottom;
