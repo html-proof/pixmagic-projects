@@ -1698,7 +1698,8 @@ describe("top 100 product performance", () => {
     await systemDb.store.update({ where: { id: store.id }, data: { ordersHistoryFrom: new Date(0), status: "active" } });
     await seedOrder(store, { id: "deleted", createdAt: "2026-03-08T18:00:00Z", lines: [{ qty: 2, price: 10 }, { qty: 3, price: 20 }] });
     const res = await request(a.headers, ws, store.id);
-    expect(res.json()).toMatchObject({ complete: false, unknownIdentitySales: 2, items: [] });
+    // Each line stays out of the ranking rather than becoming a "product" of its own.
+    expect(res.json()).toMatchObject({ complete: false, unknownIdentitySales: 2, items: [], total: 0 });
   });
   it("validates filters, checks scopes and isolates tenant stores", async () => {
     const { a, ws, store } = await owner();
@@ -1718,14 +1719,14 @@ describe("product reporting completeness and reversals", () => {
   async function report(headers: Record<string, string>, ws: string, storeId: string, from = "2026-03-08", to = from) {
     return ctx.app.inject({ method: "GET", url: `/workspaces/${ws}/stores/${storeId}/analytics/products/top-selling?dateFrom=${from}&dateTo=${to}`, headers });
   }
-  it("withholds rankings for an incomplete import instead of ranking a partial population", async () => {
+  it("ranks what is imported and flags an incomplete import, instead of showing nothing", async () => {
     const { a, ws, store } = await owner();
     await seedOrder(store, { id: "partial", createdAt: "2026-03-08T18:00:00Z", lines: [{ product: "p", qty: 3, price: 10 }] });
-    expect((await report(a.headers, ws, store.id)).json()).toMatchObject({ complete: false, items: [], total: 0 });
+    expect((await report(a.headers, ws, store.id)).json()).toMatchObject({ complete: false, total: 1, items: [{ productId: "p", units: 3 }] });
     await systemDb.store.update({ where: { id: store.id }, data: { ordersHistoryFrom: new Date("2026-03-01T00:00:00Z"), status: "active" } });
     const order = await systemDb.order.findFirstOrThrow({ where: { storeId: store.id } });
     await systemDb.order.update({ where: { id: order.id }, data: { salesUpdatedAt: null } });
-    expect((await report(a.headers, ws, store.id)).json()).toMatchObject({ complete: false, pendingOrders: 1, items: [] });
+    expect((await report(a.headers, ws, store.id)).json()).toMatchObject({ complete: false, pendingOrders: 1, items: [{ productId: "p", units: 3 }] });
   });
   it("books partial refunds on the reversal date and retains return-only negative products", async () => {
     const { a, ws, store } = await owner();

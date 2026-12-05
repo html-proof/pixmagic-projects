@@ -19,6 +19,7 @@ import { LineChart } from "./LineChart";
 import { OrderName, TrafficSplitBar, TrafficSplitNote } from "./Modules";
 import { businessHealth } from "./Overview";
 import { adsLeftOut, comparableAds, costsOf, leftOutWords, leftOverOf, leftOverWords, marginKnown, type CostState, type ProductCostState } from "./profitFigures";
+import { topProductsPartialNote } from "./TopProducts";
 import type { Topic } from "./topics";
 import type { Overview, RecentOrder } from "./types";
 
@@ -903,11 +904,11 @@ export function TopProductsHome({ ov, currency, onOpen }: { ov: Overview; curren
       icon={<Disc icon={Package} className="bg-blue-600 text-white dark:bg-blue-500" />}
       action={<DetailsLink onClick={() => onOpen("products")}>View all</DetailsLink>}
     >
-      {!tp.complete ? (
-        <p className="text-sm text-muted">Rankings show once every sale of these dates is imported and verified.</p>
-      ) : items.length === 0 ? (
-        <p className="text-sm text-muted">No products sold in these dates.</p>
+      {items.length === 0 ? (
+        <p className="text-sm text-muted">{tp.complete ? "No products sold in these dates." : "Products show here as this period's sales come in from Shopify."}</p>
       ) : (
+        <>
+
         <ol className="space-y-3.5">
           {items.map((p, i) => (
             <li key={p.key} className="flex min-w-0 items-center gap-3">
@@ -934,6 +935,8 @@ export function TopProductsHome({ ov, currency, onOpen }: { ov: Overview; curren
             </li>
           ))}
         </ol>
+        {!tp.complete && <p className="mt-3 text-xs text-muted">{topProductsPartialNote(tp, ov.range.from)}</p>}
+        </>
       )}
     </HomeCard>
   );

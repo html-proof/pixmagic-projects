@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useApp } from "@/components/AppContext";
 import { fmtMoney, useLiveApi } from "@/lib/api";
 import type { CollectionChoice } from "./CollectionSales";
+import { fmtDay } from "./format";
 import { Panel } from "./Primitives";
 import type { Overview, ProductPerformance } from "./types";
 
@@ -54,7 +55,7 @@ export function TopProducts({ ov, currency, collection = null, collections = [],
     </div>
     {error && <p role="alert">Product sales could not be loaded: {error.message}</p>}
     {failing && report && <p role="status">Refresh is delayed. Showing the last successful response.</p>}
-    {report && !report.complete && <p role="status" className="mb-3 text-sm">{report.unknownIdentitySales ? "Some historical sales no longer have a recoverable product ID. Rankings are withheld because those sales cannot be grouped reliably; historical records are needed to repair them." : <>Rankings are unavailable until all sales for this period are imported and verified. Imported history starts {report.historyFrom ?? "after synchronization completes"}. A longer range may require approved historical order access.</>}</p>}
+    {report && !report.complete && <p role="status" className="mb-3 text-sm">{topProductsPartialNote(report, ov.range.from)}</p>}
     {ov.freshness && (ov.freshness.waiting > 0 || ov.freshness.failed > 0) && <p role="status">Sales updates are pending or failed. Figures may be behind Shopify.</p>}
     {loading && !report ? <div aria-label="Loading product sales" className="h-48 animate-pulse rounded bg-border" /> : !error && items.length === 0 ? report?.complete && <p>No product sales match these dates and filters.</p> : <div className="max-h-[620px] overflow-auto">
       <table className="w-full whitespace-nowrap text-left text-sm">
@@ -81,4 +82,12 @@ export function TopProducts({ ov, currency, collection = null, collections = [],
       <ul>{detail.variants.map((v,i) => <li key={v.variantId ?? i}>{v.sku ?? "No SKU"} · Variant {v.variantId ?? "unavailable"}: {v.units} units · {money(v.revenue)}</li>)}</ul>
     </aside>}
   </Panel>;
+}
+
+/** Why a ranking may not have every sale of the dates yet (`complete` false), in a line. */
+export function topProductsPartialNote(tp: { unknownIdentitySales?: number; historyFrom: string | null }, from: string) {
+  if (tp.historyFrom && from < tp.historyFrom) return `Sales before ${fmtDay(tp.historyFrom)} aren't imported, so they aren't ranked.`;
+  return tp.unknownIdentitySales
+    ? "Sales of items with no product in Shopify (custom or deleted items) aren't ranked."
+    : "Some sales of these dates are still being read from Shopify, so the order may still change.";
 }

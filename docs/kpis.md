@@ -349,9 +349,10 @@ breakdown, the check against Shopify, gross profit, returns, sales by day and by
   - **Discount codes**: the three most used, the money each took off, and the total discounts.
 - **Products**:
   - **Items sold**: units less returns, with items per order.
-  - **Top product**: the first of `top_products`, its share of net sales. While the ranking is held back
-    (`top_products.complete` false: some sales can't be grouped by product yet) it reads "Not
-    available", never "no sales".
+  - **Top product**: the first of `top_products`, its share of net sales. `top_products.complete`
+    false (some sales not imported yet, or with no product to group by) still ranks what is in, with
+    a note; sales with neither product nor variant id are left out of the ranking. With nothing
+    ranked yet it reads "Not available", never "no sales".
   - **Products in your shop**: the catalogue's active products, with draft and archived.
   - Then Top 100 products, Sales by collection and Catalog, unchanged.
 - **Customers**: customers who ordered, new and returning (and the returning rate), as "Repeat
