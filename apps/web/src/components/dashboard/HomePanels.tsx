@@ -16,7 +16,7 @@ import { shownFigures, upToWords } from "./adFigures";
 import { Donut, type DonutSlice } from "./Charts";
 import { fmtDateTime, fmtDay, fmtMoneyCompact, fmtTimes, humanize, plural } from "./format";
 import { LineChart } from "./LineChart";
-import { OrderName, TrafficSplitBar, TrafficSplitNote } from "./Modules";
+import { fmtShare, OrderName, TrafficSplitBar, TrafficSplitNote } from "./Modules";
 import { businessHealth } from "./Overview";
 import { adsLeftOut, comparableAds, costsOf, leftOutWords, leftOverOf, leftOverWords, marginKnown, type CostState, type ProductCostState } from "./profitFigures";
 import { topProductsPartialNote } from "./TopProducts";
@@ -866,10 +866,12 @@ export function PaidVsOrganic({ ov, currency, onOpen }: { ov: Overview; currency
     >
       {any ? (
         <>
-          <div className="grid grid-cols-2 gap-3 divide-x divide-border">
-            <Figure label="From paid ads" value={fmtPct(paid?.share ?? null)} change={<span className="text-xs tabular-nums text-muted">{paid ? money(paid.sales) : "—"}</span>} />
-            <div className="pl-3">
-              <Figure label="Organic" value={fmtPct(organic?.share ?? null)} change={<span className="text-xs tabular-nums text-muted">{organic ? money(organic.sales) : "—"}</span>} />
+          <div className="grid grid-cols-2 divide-x divide-border">
+            <div className="pr-4">
+              <Figure label="From paid ads" value={fmtShare(paid?.share ?? null)} change={<span className="text-xs tabular-nums text-muted">{paid ? money(paid.sales) : "—"}</span>} />
+            </div>
+            <div className="pl-4">
+              <Figure label="Organic" value={fmtShare(organic?.share ?? null)} change={<span className="text-xs tabular-nums text-muted">{organic ? money(organic.sales) : "—"}</span>} />
             </div>
           </div>
           <div className="mt-4">
@@ -884,7 +886,10 @@ export function PaidVsOrganic({ ov, currency, onOpen }: { ov: Overview; currency
           {fmtNum(t.pending)} more {t.pending === 1 ? "order is" : "orders are"} still being read from Shopify, and {t.pending === 1 ? "isn't" : "aren't"} in these figures yet.
         </p>
       )}
-      <TrafficSplitNote />
+      {/* At the card's foot, so it lines up with the panel beside it when that one is taller. */}
+      <div className="mt-auto">
+        <TrafficSplitNote />
+      </div>
     </HomeCard>
   );
 }

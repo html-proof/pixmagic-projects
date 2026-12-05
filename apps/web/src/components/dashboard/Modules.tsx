@@ -56,6 +56,10 @@ const SPLIT_COLOR: Record<TrafficSplit, string> = { paid: "var(--viz-cat-2)", or
  * and orders. A split whose sales come to nothing or less (returns) has no width in the bar; its figure
  * is still written as it is.
  */
+/** A share with one decimal always ("17.0%", not "17%"), so a column of shares lines up on the point. */
+export const fmtShare = (n: number | null | undefined) =>
+  n === null || n === undefined ? "—" : new Intl.NumberFormat(undefined, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
+
 export function TrafficSplitBar({ split, currency }: { split: NonNullable<TrafficModule["split"]>; currency: string }) {
   return (
     <figure className="min-w-0" data-testid="traffic-split">
@@ -77,8 +81,8 @@ export function TrafficSplitBar({ split, currency }: { split: NonNullable<Traffi
             <span className="min-w-0 flex-1 truncate">
               {p.label} <span className="text-xs text-muted">· {plural(p.orders, "order")}</span>
             </span>
-            <span className="font-medium tabular-nums">{fmtMoney(p.sales, currency)}</span>
-            <span className="w-12 text-right text-xs tabular-nums text-muted">{fmtPct(p.share)}</span>
+            <span className="shrink-0 text-right font-medium tabular-nums">{fmtMoney(p.sales, currency)}</span>
+            <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted">{fmtShare(p.share)}</span>
           </li>
         ))}
       </ul>
