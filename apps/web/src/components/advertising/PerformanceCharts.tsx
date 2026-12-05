@@ -50,23 +50,23 @@ export function PerformanceOverview({ a, ov }: { a: AdsModule; ov: Overview }) {
   // Each platform's own periods: the same days as the module's series, missing where its accounts have none.
   const own = a.seriesByProvider.map((s) => ({ provider: s.provider, points: group(s.series) }));
   const values: LineSeries[] = apart
-    ? own.map((s) => ({ key: `value-${s.provider}`, label: `${PLATFORM[s.provider].name} purchase value (its own)`, color: PLATFORM_COLOR[s.provider], values: s.points.map((d) => d.purchaseValue) }))
-    : [{ key: "value", label: "Purchase value (platforms')", color: VALUE, values: points.map((d) => d.purchaseValue) }];
+    ? own.map((s) => ({ key: `value-${s.provider}`, label: `Sales value ${PLATFORM[s.provider].name} claims`, color: PLATFORM_COLOR[s.provider], values: s.points.map((d) => d.purchaseValue) }))
+    : [{ key: "value", label: "Money from ad sales", color: VALUE, values: points.map((d) => d.purchaseValue) }];
   const roas: LineSeries[] = apart
-    ? own.map((s) => ({ key: `roas-${s.provider}`, label: `${PLATFORM[s.provider].name} ROAS (its own)`, color: PLATFORM_COLOR[s.provider], values: s.points.map(roasOf) }))
-    : [{ key: "roas", label: "ROAS", color: ROAS, values: points.map(roasOf) }];
+    ? own.map((s) => ({ key: `roas-${s.provider}`, label: `${PLATFORM[s.provider].name} sales per ${fmtMoneyWhole(1, a.currency)} (ROAS)`, color: PLATFORM_COLOR[s.provider], values: s.points.map(roasOf) }))
+    : [{ key: "roas", label: `Sales per ${fmtMoneyWhole(1, a.currency)} (ROAS)`, color: ROAS, values: points.map(roasOf) }];
   const span = fmtRange(ov.range.from, ov.range.to);
-  const title = `Ad spend and purchase value per ${by}`;
+  const title = `What you spent and what your ads brought in, per ${by}`;
   const unread = spend.every((v) => v === null);
   const quiet = !unread && spend.every((v) => v === null || v === 0) && values.every((s) => s.values.every((v) => v === null || v === 0));
   const gaps = spend.some((v) => v === null) ? (by === "day" ? " Days a platform has no figures for yet are left blank." : ` A ${by} missing any day's figures is left blank.`) : "";
   const whose = apart
-    ? ` Purchase value is each platform's own claim, a column each: ${a.byProvider.map((p) => PLATFORM[p.provider].name).join(" and ")} can both claim the same order, so theirs are never added up.`
-    : " Purchase value is the platforms' own count.";
+    ? ` Sales value is what each platform says its ads brought, shown separately: ${a.byProvider.map((p) => PLATFORM[p.provider].name).join(" and ")} can both claim the same order, so they're never added up.`
+    : " Sales value is what the ad platform says your ads brought in.";
   return (
     <AdCard
       id="ads-money-chart"
-      title="Performance overview"
+      title="Spend vs sales over time"
       sub={`${title}, ${span}, in ${a.currency}.${whose}${gaps}`}
       icon={BarChart3}
       action={choices.length > 1 ? <ChartChoice<PeriodGranularity> label="Ad charts group" value={by} onChange={setBy} options={choices} /> : undefined}
@@ -79,7 +79,7 @@ export function PerformanceOverview({ a, ov }: { a: AdsModule; ov: Overview }) {
         <>
           <LineChart
             days={days}
-            series={[{ key: "spend", label: apart ? "Ad spend (every platform)" : "Ad spend", color: SPEND, values: spend }, ...values]}
+            series={[{ key: "spend", label: apart ? "Ad spend (all platforms)" : "Ad spend", color: SPEND, values: spend }, ...values]}
             bars
             format={money}
             fmtAxis={axis}
@@ -89,7 +89,7 @@ export function PerformanceOverview({ a, ov }: { a: AdsModule; ov: Overview }) {
             height={200}
           />
           <div className="mt-1" data-testid="ads-roas-chart">
-            <p className="text-xs text-muted">ROAS per {by}: {apart ? "each platform's purchase value ÷ its own spend" : "purchase value ÷ spend"}</p>
+            <p className="text-xs text-muted">Sales per {fmtMoneyWhole(1, a.currency)} spent (ROAS), per {by}{apart ? ", each platform on its own" : ""}. Higher is better.</p>
             <LineChart
               days={days}
               series={roas}
@@ -115,9 +115,9 @@ export function PlatformShare({ a }: { a: AdsModule }) {
   const total = totals?.spend ?? null;
   const money = (n: number) => fmtMoney(n, a.currency);
   return (
-    <AdCard id="ads-platform-share" title="Platform performance" sub={`Where the spend went, in ${a.currency}.`} icon={PieChart} tint="violet">
+    <AdCard id="ads-platform-share" title="Where your ad money went" sub={`Your ad spend by platform, in ${a.currency}.`} icon={PieChart} tint="violet">
       {total === null ? (
-        <EmptyNote>{UNAVAILABLE}: some days of the spend haven&apos;t been read yet.</EmptyNote>
+        <EmptyNote>{UNAVAILABLE}: we haven&apos;t brought in every day of spend yet.</EmptyNote>
       ) : (
         <div className="flex flex-1 flex-col items-center gap-4 @sm:flex-row">
           <Donut
@@ -148,10 +148,10 @@ export function PlatformShare({ a }: { a: AdsModule }) {
           </ul>
         </div>
       )}
-      {a.byProvider.length === 1 && <p className="mt-3 text-xs text-muted">One platform spending: connect the other to see them side by side.</p>}
+      {a.byProvider.length === 1 && <p className="mt-3 text-xs text-muted">Only one platform has spend. Connect the other to compare them.</p>}
       {total !== null && total > 0 && a.sales && (
         <p className="mt-3 text-xs text-muted">
-          Ads were {fmtPct(a.sales.shareOfSales)} of your Shopify net sales: {fmtMoneyWhole(1, a.currency)} of ads for every {fmtMoney(a.sales.salesPerSpend === null ? null : a.sales.salesPerSpend, a.currency)} sold.
+          Your ad spend was {fmtPct(a.sales.shareOfSales)} of your Shopify net sales: {fmtMoneyWhole(1, a.currency)} of ads for every {fmtMoney(a.sales.salesPerSpend === null ? null : a.sales.salesPerSpend, a.currency)} sold.
         </p>
       )}
     </AdCard>

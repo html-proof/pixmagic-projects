@@ -53,7 +53,7 @@ export function StatusChips({ board }: { board: TodayBoard }) {
     { key: "not-in-yet", label: "Not in yet", value: board.rows.filter((r) => r.status === "not_in_yet").length, note: "their shift hasn't started", dot: "bg-muted" },
     { key: "clocked-out", label: "Clocked out", value: k.clockedOut, note: "finished for today", dot: "bg-home-tag" },
     { key: "absent", label: "Absent", value: k.absent, note: "scheduled, didn't clock in", dot: "bg-danger" },
-    { key: "pending-review", label: "Pending review", value: k.pendingReview, note: "shifts that need a look", dot: "bg-warn" },
+    { key: "pending-review", label: "To check", value: k.pendingReview, note: "shifts that need a look", dot: "bg-warn" },
   ];
   return (
     <ul className="home-card animate-rise flex flex-wrap gap-2 p-3" aria-label="Who's in right now" data-testid="live-snapshot">
@@ -160,7 +160,7 @@ export function TodaysShifts({ board, shifts, error, loading, onRetry }: { board
   if (!shifts.length) {
     return (
       <Card id="todays-shifts" title="Today's shifts" aside={aside}>
-        <p className="text-sm text-muted">No shifts are planned for today. Planning shifts lets bizinsights spot late starts and absences.</p>
+        <p className="text-sm text-muted">No shifts are planned for today. Plan shifts so we can spot late starts and absences.</p>
       </Card>
     );
   }

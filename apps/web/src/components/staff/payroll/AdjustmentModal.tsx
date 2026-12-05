@@ -77,7 +77,7 @@ export function AdjustmentModal({
   return (
     <Modal open title="Add earning or deduction" onClose={onClose}>
       <form className="space-y-3" onSubmit={submit} noValidate>
-        <Field label="Employee" htmlFor={`${id}-emp`} error={errors.employee} required hint={employees.error && !employees.data ? "Only people already in this pay run are listed: the employee list couldn't be loaded." : undefined}>
+        <Field label="Employee" htmlFor={`${id}-emp`} error={errors.employee} required hint={employees.error && !employees.data ? "We couldn't load your employee list, so only people already in this pay run are shown." : undefined}>
           <select id={`${id}-emp`} className="input" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
             <option value="">Choose an employee…</option>
             {inRun.length > 0 && (
@@ -121,7 +121,7 @@ export function AdjustmentModal({
             <input id={`${id}-amount`} className="input" inputMode="decimal" autoComplete="off" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </Field>
         </div>
-        <Field label="Reason" htmlFor={`${id}-reason`} error={errors.reason} hint="Optional. Kept with this pay run's records.">
+        <Field label="Reason" htmlFor={`${id}-reason`} error={errors.reason} hint="Optional. Saved with this pay run.">
           <textarea id={`${id}-reason`} className="input min-h-[4rem]" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
         {problem && <Alert>{problem}</Alert>}

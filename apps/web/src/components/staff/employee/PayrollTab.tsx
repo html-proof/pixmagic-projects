@@ -53,7 +53,7 @@ export function PayrollTab({ employee, config }: { employee: EmployeeRow; config
         </Link>
       </div>
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted">{employee.fullName} hasn&apos;t been included in a payroll yet.</p>
+        <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted">{employee.fullName} hasn&apos;t been in a pay run yet.</p>
       ) : (
         <Table label="Payroll by pay period">
           <thead>

@@ -52,16 +52,16 @@ test("a pay run: totals, pay per employee, an earning added and removed, sent fo
   await page.goto(`/staff/payroll/period?id=${period.id}`);
   await expect(page.getByRole("heading", { name: /^Pay run:/ })).toBeVisible();
   const totals = page.getByRole("region", { name: "Totals" });
-  await expect(totals.getByText("Gross pay", { exact: true }).first()).toBeVisible();
+  await expect(totals.getByText("Pay before tax", { exact: true }).first()).toBeVisible();
   await expect(totals.getByText("160.00").first()).toBeVisible();
 
   // The employee's row, and the breakdown it opens.
   const items = page.getByRole("table", { name: "Pay per employee" });
   await expect(items.getByText("Jamie Rivera", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Show details for Jamie Rivera" }).click();
-  await expect(page.getByText(/How the gross pay adds up \(1 shift\)/).first()).toBeVisible();
+  await expect(page.getByText(/How the pay before tax adds up \(1 shift\)/).first()).toBeVisible();
   await page.getByRole("button", { name: "Hide details for Jamie Rivera" }).click();
-  await expect(page.getByText(/How the gross pay adds up/)).toHaveCount(0);
+  await expect(page.getByText(/How the pay before tax adds up/)).toHaveCount(0);
 
   // An earning, added and removed again.
   await page.getByRole("button", { name: "Add earning or deduction" }).click();

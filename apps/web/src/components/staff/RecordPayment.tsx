@@ -223,8 +223,8 @@ function RecordPaymentForm({ onClose, onRecorded, base, preset }: Props) {
         <div className="space-y-3">
           <Alert kind="info">
             {presetMissing || presetEmployee
-              ? "Nothing is waiting to be paid for this employee. Either their pay for this period is already fully recorded, or the payroll hasn't been approved yet."
-              : "Nothing is waiting to be paid. Payments can be recorded once a payroll is approved and money is still owed."}
+              ? "Nothing is waiting to be paid for this person. Either their pay is already fully noted, or the pay run hasn't been approved yet."
+              : "Nothing is waiting to be paid. You can note a payment once a pay run is approved and money is still owed."}
           </Alert>
           <div className="flex justify-end">
             <button type="button" className="btn-secondary" onClick={close}>
@@ -261,7 +261,7 @@ function RecordPaymentForm({ onClose, onRecorded, base, preset }: Props) {
           {item && (
             <dl className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-bg px-3 py-2 text-sm">
               <div>
-                <dt className="text-xs text-muted">Net pay (estimated)</dt>
+                <dt className="text-xs text-muted">Total to pay (estimate)</dt>
                 <dd className="font-medium tabular-nums">{fmtMoney(item.net, item.currency)}</dd>
               </div>
               <div>
@@ -307,7 +307,7 @@ function RecordPaymentForm({ onClose, onRecorded, base, preset }: Props) {
                 ))}
               </select>
             </Field>
-            <Field label="Transaction reference" htmlFor={`${id}-ref`} error={errors.reference} hint="Optional: the bank or provider's reference, so the payment can be matched later.">
+            <Field label="Payment reference" htmlFor={`${id}-ref`} error={errors.reference} hint="Optional: the bank or provider's reference, so the payment can be matched later.">
               <input id={`${id}-ref`} className="input" maxLength={120} autoComplete="off" value={reference} onChange={(e) => setReference(e.target.value)} />
             </Field>
           </div>

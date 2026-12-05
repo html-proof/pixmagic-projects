@@ -201,14 +201,14 @@ export default function LiveAttendancePage() {
       ) : (
         <>
           <section aria-label="Today at a glance" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
-            <Stat label="Total employees" value={nf.format(k.totalEmployees)} note="Active and on leave" />
+            <Stat label="Total employees" value={nf.format(k.totalEmployees)} note="Working with you now, or on leave" />
             <Stat label="Clocked in" value={nf.format(k.working)} tone={k.working ? "good" : undefined} note="Working now" />
             <Stat label="On break" value={nf.format(k.onBreak)} tone={k.onBreak ? "warn" : undefined} />
             <Stat label="Clocked out" value={nf.format(k.clockedOut)} note="Finished for today" />
             <Stat label="Scheduled today" value={nf.format(k.scheduledToday)} />
-            <Stat label="Missing" value={nf.format(k.absent)} tone={k.absent ? "danger" : undefined} note="Scheduled, not clocked in" />
+            <Stat label="Missing" value={nf.format(k.absent)} tone={k.absent ? "danger" : undefined} note="Due in today but haven't clocked in" />
             <Stat
-              label="Pending corrections"
+              label="Time fixes to review"
               value={nf.format(k.pendingCorrections)}
               tone={k.pendingCorrections ? "warn" : undefined}
               note={
@@ -217,16 +217,16 @@ export default function LiveAttendancePage() {
                     Review requests
                   </Link>
                 ) : (
-                  "Change requests waiting"
+                  "Staff asking to fix their times"
                 )
               }
             />
-            <Stat label="Hours worked today" value={<span className="tabular-nums">{fmtHours(workedToday)}</span>} note={k.pendingReview ? `${nf.format(k.pendingReview)} need a look` : "Paid time so far"} />
+            <Stat label="Hours worked today" value={<span className="tabular-nums">{fmtHours(workedToday)}</span>} note={k.pendingReview ? `${nf.format(k.pendingReview)} need checking` : "Paid time so far"} />
             {k.estimatedCostToday !== undefined && k.currency && (
               <Stat
-                label="Estimated payroll cost today"
+                label="Wages so far today"
                 value={fmtMoney(k.estimatedCostToday, k.currency)}
-                note={k.otherCurrencies?.length ? `Plus ${k.otherCurrencies.map((o) => fmtMoney(o.amount, o.currency)).join(", ")}` : "Estimate from hours so far"}
+                note={k.otherCurrencies?.length ? `Plus ${k.otherCurrencies.map((o) => fmtMoney(o.amount, o.currency)).join(", ")}` : "Estimate from today's hours, before tax"}
               />
             )}
           </section>
@@ -315,11 +315,11 @@ export default function LiveAttendancePage() {
                       <Th>Employee</Th>
                       <Th>Position</Th>
                       <Th>Status</Th>
-                      <Th>Clock In</Th>
-                      <Th>Clock Out</Th>
+                      <Th>Clocked in</Th>
+                      <Th>Clocked out</Th>
                       <Th>Break</Th>
-                      <Th right>Worked Hours</Th>
-                      {seePay && <Th right>Estimated Earnings</Th>}
+                      <Th right>Hours worked</Th>
+                      {seePay && <Th right>Pay so far (estimate)</Th>}
                       <Th>Action</Th>
                     </tr>
                   </thead>
@@ -374,7 +374,7 @@ export default function LiveAttendancePage() {
                           </Td>
                           <Td right className="whitespace-nowrap">
                             {worked > 0 || r.clockInAt ? fmtHours(worked) : <span className="text-muted">—</span>}
-                            {r.overtimeSeconds > 0 && <p className="text-xs text-muted">incl. {fmtHours(r.overtimeSeconds)} overtime</p>}
+                            {r.overtimeSeconds > 0 && <p className="text-xs text-muted">includes {fmtHours(r.overtimeSeconds)} overtime</p>}
                           </Td>
                           {seePay && (
                             <Td right className="whitespace-nowrap">

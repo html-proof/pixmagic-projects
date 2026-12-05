@@ -63,8 +63,8 @@ export function SpendingSection({
   return (
     <Section
       id="spending"
-      title="Spending analytics"
-      help={`${fmtSpan(range.from, range.to)}, in ${currency}. The running total below the columns; a period still running is drawn lighter.`}
+      title="What you spent"
+      help={`${fmtSpan(range.from, range.to)}, in ${currency}. The running total is under the bars; a period that isn't over yet is drawn lighter.`}
       demo={demo}
       aside={
         <div role="tablist" aria-label="Spending by" className="inline-flex rounded-lg border border-border p-0.5">

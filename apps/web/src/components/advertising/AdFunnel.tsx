@@ -64,8 +64,8 @@ export function AdFunnel({ ov }: { ov: Overview }) {
 
   const adSteps: Step[] = ads
     ? [
-        { key: "impressions", label: "Impressions", value: ads.impressions, rate: null, color: COLORS[0]! },
-        { key: "clicks", label: "Link clicks", value: ads.linkClicks, rate: rateOf(ads.linkClicks, ads.impressions), color: COLORS[1]! },
+        { key: "impressions", label: "Times shown", value: ads.impressions, rate: null, color: COLORS[0]! },
+        { key: "clicks", label: "Clicks", value: ads.linkClicks, rate: rateOf(ads.linkClicks, ads.impressions), color: COLORS[1]! },
       ]
     : [];
   const storeSteps: Step[] = journey
@@ -73,7 +73,7 @@ export function AdFunnel({ ov }: { ov: Overview }) {
         { key: "visits", label: "Store visits", value: journey.visits, rate: null, color: COLORS[2]! },
         { key: "cart", label: "Added to cart", value: journey.addedToCart, rate: rateOf(journey.addedToCart, journey.visits), color: COLORS[3]! },
         { key: "checkout", label: "Started checkout", value: journey.startedCheckout, rate: rateOf(journey.startedCheckout, journey.addedToCart), color: COLORS[4]! },
-        { key: "purchased", label: "Purchased", value: journey.purchased, rate: rateOf(journey.purchased, journey.startedCheckout), color: COLORS[5]! },
+        { key: "purchased", label: "Bought", value: journey.purchased, rate: rateOf(journey.purchased, journey.startedCheckout), color: COLORS[5]! },
       ]
     : [];
   const orders = platforms.reduce((n, p) => n + p.orders, 0);
@@ -82,8 +82,8 @@ export function AdFunnel({ ov }: { ov: Overview }) {
   return (
     <AdCard
       id="ads-funnel"
-      title="Advertising funnel"
-      sub="From an ad shown to a purchase in your store."
+      title="From ad to sale"
+      sub="How many people saw your ads, clicked, visited your store and bought."
       icon={Filter}
       tint="blue"
       action={offered.length > 2 ? <ChartChoice<Pick> label="Funnel platform" value={on} onChange={setPicked} options={offered.map((p) => [p, p === "all" ? "All platforms" : PLATFORM[p].name])} /> : undefined}
@@ -98,8 +98,8 @@ export function AdFunnel({ ov }: { ov: Overview }) {
           ) : (
             <p className="rounded-lg bg-bg px-3 py-2 text-xs text-muted" data-testid="ads-funnel-no-store">
               {m && !m.platforms.some((p) => p.visits !== undefined)
-                ? "Store visits, carts and checkouts need the bizinsights storefront pixel, or permission to see conversion rates."
-                : "The storefront pixel hasn't recorded visits from these sites in these dates."}{" "}
+                ? "To see store visits, carts and checkouts, bizinsights needs its tracking pixel on your store, or permission to see conversion rates."
+                : "No store visits from these sites were tracked in these dates."}{" "}
               <Link href="/funnel" className="font-medium text-accent hover:underline">
                 Shopping Funnel
               </Link>
@@ -108,9 +108,9 @@ export function AdFunnel({ ov }: { ov: Overview }) {
         </div>
       )}
       <p className="mt-3 text-xs text-muted">
-        Impressions and clicks are the platforms&apos; own count; the store steps are what the bizinsights pixel saw of visits from those sites (ads, posts and search results together), each a share of
-        the step before. A click isn&apos;t always a visit, so no rate joins the two parts.
-        {orders > 0 && ` Shopify records ${fmtNum(orders)} ${orders === 1 ? "order" : "orders"} whose last visit came from these sites.`}
+        Times shown and clicks are counted by the ad platforms. The store steps are visits from those sites (from ads, posts and search together) tracked by bizinsights, each
+        a % of the step before. Not every click becomes a visit, so no % links the two parts.
+        {orders > 0 && ` Shopify records ${fmtNum(orders)} ${orders === 1 ? "order" : "orders"} from people who came from these sites.`}
       </p>
     </AdCard>
   );

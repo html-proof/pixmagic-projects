@@ -100,8 +100,8 @@ export function variantLabel(product: string, variant: string): string {
 }
 
 export const SOURCE_NOTE: Record<StockSource, string> = {
-  levels: "Stock per location, every quantity state, as Shopify reports it.",
-  variants: "Shopify's total available per variant only: per-location stock, on hand, committed and incoming need stock-level access.",
+  levels: "Your stock at each location, straight from Shopify.",
+  variants: "Only Shopify's total stock per item for now. To see stock at each location, and what's promised to orders or on its way, give bizinsights access to stock levels.",
 };
 
 // ---------------------------------------------------------------------------
@@ -128,7 +128,7 @@ export function StockStatus() {
     setBusy(true);
     try {
       await api(`${base}/sync`, { method: "POST" });
-      toast("info", "Reading every location's stock from Shopify. The figures update when it's done.");
+      toast("info", "Getting your latest stock from Shopify. The numbers update when it's done.");
       refresh();
     } catch (e) {
       toast("error", actionError(e, "refresh the stock"));
@@ -142,10 +142,10 @@ export function StockStatus() {
         <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${s.running ? "animate-pulse bg-accent" : warn ? "bg-warn" : levels ? "bg-good" : "bg-muted"}`} />
         <span className="min-w-0">
           {s.running ? (
-            "Checking every stock level against Shopify…"
+            "Checking your stock with Shopify…"
           ) : levels ? (
             <>
-              {failed ? "The last check against Shopify didn't finish" : s.stale ? "Stock may be out of date" : "In step with Shopify"}
+              {failed ? "The last check with Shopify didn't finish" : s.stale ? "Stock may be out of date" : "In step with Shopify"}
               <span className="font-normal text-muted">
                 {" "}
                 · checked {checked ?? "never"}
@@ -155,7 +155,7 @@ export function StockStatus() {
           ) : (
             <>
               Shopify&apos;s totals only
-              <span className="font-normal text-muted"> · from the catalog import{s.catalogSyncedAt ? `, ${fmtRelative(s.catalogSyncedAt)}` : ""}</span>
+              <span className="font-normal text-muted"> · from your product list{s.catalogSyncedAt ? `, ${fmtRelative(s.catalogSyncedAt)}` : ""}</span>
             </>
           )}
         </span>
@@ -177,7 +177,7 @@ export function SyncNote() {
   if (!s || s.source !== "levels" || !s.lastPass || s.lastPass.trigger !== "reconcile" || s.lastPass.status !== "succeeded" || s.lastPass.differences === 0) return null;
   return (
     <p className="text-xs text-muted" data-testid="sync-differences">
-      The last scheduled check found {fmtNum(s.lastPass.differences)} {s.lastPass.differences === 1 ? "level" : "levels"} of {fmtNum(s.lastPass.levelsChecked)} that differed from Shopify, and corrected them.
+      The last check found {fmtNum(s.lastPass.differences)} of {fmtNum(s.lastPass.levelsChecked)} stock {s.lastPass.levelsChecked === 1 ? "count" : "counts"} that didn&apos;t match Shopify, and fixed {s.lastPass.differences === 1 ? "it" : "them"}.
     </p>
   );
 }
@@ -201,7 +201,7 @@ export function ConnectCard({ capability }: { capability: "stock_levels" | "stoc
   const c = status?.capabilities.find((x) => x.id === capability);
   if (!status || !c || c.enabled) return null;
   const requestable = c.missingScopes.length > 0 && c.requestableScopes.length === c.missingScopes.length;
-  const what = capability === "stock_levels" ? "see stock at each location, with on-hand, committed and incoming stock" : "change stock in Shopify from here";
+  const what = capability === "stock_levels" ? "see stock at each location, plus what's promised to orders and what's on its way" : "change stock in Shopify from here";
   const ask = async () => {
     if (!store) return;
     setBusy(true);

@@ -79,7 +79,7 @@ export function OvertimeSection({ config, onChanged }: { config: StaffConfig; on
     <Panel
       id="staff-overtime"
       title="Overtime policies"
-      help="How hours beyond the usual are paid. Each employee follows one policy, or none."
+      help="How extra hours are paid. Each employee follows one policy, or none."
       aside={
         editable && (
           <button type="button" className="btn-secondary" onClick={() => setEditing({ policy: null })}>
@@ -131,7 +131,7 @@ export function OvertimeSection({ config, onChanged }: { config: StaffConfig; on
         )}
       </Modal>
       <ConfirmDialog open={!!removing} title={`Delete ${removing?.name ?? "this policy"}?`} confirmLabel="Delete policy" danger busy={busy === "remove"} onConfirm={() => void remove()} onCancel={closeRemove}>
-        <p>Employees on this policy will have no overtime until you choose another for them. Payroll that&apos;s already approved doesn&apos;t change.</p>
+        <p>Employees on this policy will have no overtime until you choose another for them. Pay runs you&apos;ve already approved don&apos;t change.</p>
       </ConfirmDialog>
     </Panel>
   );
@@ -250,7 +250,7 @@ function OvertimeForm({ policy, onSaved, onCancel }: { policy: OvertimePolicy | 
       <Field label="Public holiday rate (× normal pay)" htmlFor={id("holiday")} error={errors.holiday} required hint="For hours worked on the public holidays listed below. Use 1 for no extra pay.">
         <input id={id("holiday")} className="input sm:max-w-48" inputMode="decimal" value={d.holiday} onChange={(e) => set("holiday", e.target.value)} aria-invalid={!!errors.holiday} />
       </Field>
-      {policy && <p className="text-xs text-muted">Changes apply to payroll calculated from now on. Approved payroll doesn&apos;t change.</p>}
+      {policy && <p className="text-xs text-muted">Changes apply to pay worked out from now on. Approved pay runs don&apos;t change.</p>}
       {problem && <Alert>{problem}</Alert>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="btn-primary" disabled={busy}>

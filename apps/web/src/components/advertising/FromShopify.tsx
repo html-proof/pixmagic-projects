@@ -56,13 +56,13 @@ function Platform({ p, m, ov }: { p: ShopifyAdPlatform; m: AdsFromShopify; ov: O
             <SourceBadge provider={p.provider} source="shopify" />
           </h2>
           <p className="mt-1 max-w-3xl text-sm text-muted">
-            Orders whose visit came from {SITES[p.provider]}, as Shopify recorded it, and their sales.{" "}
+            Orders from people who came from {SITES[p.provider]}, as Shopify recorded them, and their sales.{" "}
             {own ? (
-              <>What {P.name} itself reports (spend, impressions, clicks and what it credits to its ads) is on its own page, never added to these.</>
+              <>What {P.name} itself reports (spend, times shown, clicks and the sales it claims) is on its own page, never added to these.</>
             ) : (
               <>
-                {adSourcesOf(ov, p.provider)[0]?.state === "access_lost" ? `bizinsights' access to ${P.name} has ended: reconnect it to bring back` : `Connect ${P.name} to add`} what you spent, the
-                impressions and clicks, and what {p.provider === "meta" ? "Meta" : "Google"} credits to its ads.
+                {adSourcesOf(ov, p.provider)[0]?.state === "access_lost" ? `bizinsights can no longer read ${P.name}: reconnect it to bring back` : `Connect ${P.name} to add`} what you spent, how often
+                your ads were shown and clicked, and the sales {p.provider === "meta" ? "Meta" : "Google"} says its ads brought.
               </>
             )}
           </p>
@@ -71,7 +71,7 @@ function Platform({ p, m, ov }: { p: ShopifyAdPlatform; m: AdsFromShopify; ov: O
 
       {none ? (
         <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted" data-testid={`shopify-ads-${p.provider}-none`}>
-          No orders came from {SITES[p.provider]} in these dates, as far as Shopify recorded where each visit came from.
+          No orders came from {SITES[p.provider]} in these dates, as far as Shopify can tell.
         </p>
       ) : (
         <>
@@ -89,7 +89,7 @@ function Platform({ p, m, ov }: { p: ShopifyAdPlatform; m: AdsFromShopify; ov: O
             </Tile>
             {tagged && (
               <Tile label="From links tagged as ads" value={money(p.paidSales ?? 0)} testid={`shopify-${p.provider}-tagged`}>
-                <p>{plural(p.paidOrders ?? 0, "order")} through a link with an ad tag (utm_medium cpc or paid, a Google click id).</p>
+                <p>{plural(p.paidOrders ?? 0, "order")} through a link marked as an ad.</p>
               </Tile>
             )}
           </div>
@@ -180,9 +180,9 @@ export function FromShopify({ ov, platforms, sold = false }: { ov: Overview; pla
         <Platform key={p.provider} p={p} m={m} ov={ov} />
       ))}
       <p className="card text-xs text-muted" data-testid="ads-from-shopify-about">
-        <span className="font-medium text-text">How these are counted.</span> Each order counts for the site its last visit came from, as Shopify recorded it
-        (the last click), and its sales are net sales: after discounts and returns, before tax and shipping. An ad whose links carry no tags counts as a visit
-        from that site, not as an ad. Meta and Google count their own way, so once connected, what they credit to their ads won&apos;t match these.
+        <span className="font-medium text-text">How these are counted.</span> Each order counts for the site the buyer came from just before buying, as Shopify recorded it
+        (the last click). Sales are net sales: after discounts and returns, before tax and shipping. An ad whose links aren&apos;t marked as ads counts as a plain visit
+        from that site. Meta and Google count their own way, so once connected, the sales they claim won&apos;t match these.
       </p>
     </div>
   );

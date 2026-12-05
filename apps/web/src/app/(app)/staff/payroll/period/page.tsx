@@ -192,7 +192,7 @@ function PayPeriod() {
       )}
       {payable && nothingPaid && approve && (
         <button type="button" className="btn-danger" onClick={() => openFlow("reverse")}>
-          Reverse approval
+          Undo approval
         </button>
       )}
     </>
@@ -238,7 +238,7 @@ function PayPeriod() {
         </Alert>
       )}
 
-      <InfoStrip>bizinsights works out pay from approved hours. It doesn&apos;t pay anyone or work out tax: pay through your bank or provider, then record the payment here.</InfoStrip>
+      <InfoStrip>We work out pay from approved hours. We don&apos;t pay anyone or work out tax: pay people through your bank or provider, then note the payment here.</InfoStrip>
 
       <div className={`grid gap-4 ${showIssues ? "lg:grid-cols-2" : ""}`}>
         <RunSummary period={p} label={label} status={<PayrollBadge status={p.status} />} />
@@ -291,7 +291,7 @@ function PayPeriod() {
 
       <ConfirmDialog
         open={removing !== null}
-        title="Remove this adjustment?"
+        title="Remove this bonus or deduction?"
         confirmLabel="Remove"
         danger
         busy={busy !== null && busy.startsWith("rm:")}

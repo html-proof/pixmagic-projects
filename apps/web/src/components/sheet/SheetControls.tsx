@@ -47,7 +47,7 @@ export function SheetControls({ s, onAddEvent, onDownload }: { s: SheetState; on
             <h2 id="sheet-controls-h" className="home-h2">
               Day-by-Day Sheet
             </h2>
-            <p className="mt-0.5 max-w-2xl text-sm text-muted">Every figure for these dates in a column per day, week or month. Mark your business events on their days, then show only those days or set them against the rest.</p>
+            <p className="mt-0.5 max-w-2xl text-sm text-muted">Every figure for these dates, one column per day, week or month. Mark your sales, campaigns and launches on their days, then show just those days or compare them with the rest.</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2" data-print-hide>

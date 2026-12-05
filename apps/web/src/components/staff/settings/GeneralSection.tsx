@@ -119,18 +119,18 @@ export function GeneralSection({ config, onSaved }: { config: StaffConfig; onSav
   }
 
   return (
-    <Panel id="staff-general" title="General and pay cycle" help="Your organization's time zone, currency and pay periods, and how attendance is handled.">
+    <Panel id="staff-general" title="General and pay cycle" help="Your time zone, currency, how often you pay, and how clocking in works.">
       {!editable && <ReadOnlyNote>Only owners and admins can change these settings.</ReadOnlyNote>}
       <form onSubmit={(e) => void submit(e)} noValidate>
         <fieldset disabled={!editable || busy} className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Time zone" htmlFor={id("timezone")} error={errors.timezone} hint="Days, weeks and pay periods follow this time zone. Can't change while a payroll is in progress.">
+            <Field label="Time zone" htmlFor={id("timezone")} error={errors.timezone} hint="Days, weeks and pay periods follow this time zone. You can't change it while a pay run is in progress.">
               <TimeZoneInput id={id("timezone")} value={d.timezone} onChange={(v) => set("timezone", v)} invalid={!!errors.timezone} />
             </Field>
             <Field label="Currency" htmlFor={id("currency")} error={errors.currency} hint="Used for new employees and for totals in reports.">
               <CurrencySelect id={id("currency")} value={d.currency} onChange={(v) => set("currency", v)} />
             </Field>
-            <Field label="Pay cycle" htmlFor={id("payCycle")} hint="How often you pay staff. Can't change while a payroll is in progress.">
+            <Field label="Pay cycle" htmlFor={id("payCycle")} hint="How often you pay staff. You can't change it while a pay run is in progress.">
               <select id={id("payCycle")} className="input" value={d.payCycle} onChange={(e) => set("payCycle", e.target.value as PayCycle)}>
                 {PAY_CYCLES.map((c) => (
                   <option key={c} value={c}>
@@ -169,22 +169,22 @@ export function GeneralSection({ config, onSaved }: { config: StaffConfig; onSav
             <Field label="Invitations expire after (hours)" htmlFor={id("invitationExpiryHours")} error={errors.invitationExpiryHours} hint="1 to 336. New invitations only.">
               <input id={id("invitationExpiryHours")} type="number" inputMode="numeric" min={1} max={336} className="input" value={d.invitationExpiryHours} onChange={(e) => set("invitationExpiryHours", e.target.value)} aria-invalid={!!errors.invitationExpiryHours} />
             </Field>
-            <Field label="Forgot to clock out after (hours)" htmlFor={id("staleSessionHours")} error={errors.staleSessionHours} hint="A shift still open this long is flagged for review, and its pay stops growing.">
+            <Field label="Forgot to clock out after (hours)" htmlFor={id("staleSessionHours")} error={errors.staleSessionHours} hint="A shift still open this long is flagged for you to check, and stops adding pay.">
               <input id={id("staleSessionHours")} type="number" inputMode="numeric" min={4} max={48} className="input" value={d.staleSessionHours} onChange={(e) => set("staleSessionHours", e.target.value)} aria-invalid={!!errors.staleSessionHours} />
             </Field>
-            <Field label="Late start grace (minutes)" htmlFor={id("lateGraceMinutes")} error={errors.lateGraceMinutes} hint="Clocking in within this time after a scheduled start isn't counted as late.">
+            <Field label="Minutes allowed before late (minutes)" htmlFor={id("lateGraceMinutes")} error={errors.lateGraceMinutes} hint="Clocking in within this many minutes of the planned start doesn't count as late.">
               <input id={id("lateGraceMinutes")} type="number" inputMode="numeric" min={0} max={120} className="input" value={d.lateGraceMinutes} onChange={(e) => set("lateGraceMinutes", e.target.value)} aria-invalid={!!errors.lateGraceMinutes} />
             </Field>
           </div>
 
           <div className="space-y-3">
-            <Toggle id={id("requireApproval")} checked={d.requireApproval} onChange={(v) => set("requireApproval", v)} label="Require approval before payroll" hint="Only approved hours are paid. Turn off to pay recorded hours without approving each shift." />
+            <Toggle id={id("requireApproval")} checked={d.requireApproval} onChange={(v) => set("requireApproval", v)} label="Approve hours before they're paid" hint="Only approved hours are paid. Turn off to pay all recorded hours without approving each shift." />
             <Toggle
               id={id("allowEmployeeCorrections")}
               checked={d.allowEmployeeCorrections}
               onChange={(v) => set("allowEmployeeCorrections", v)}
-              label="Allow employees to request corrections"
-              hint="Employees can ask for a shift's times to be fixed from their account. A manager approves or rejects each request."
+              label="Let staff ask to fix their times"
+              hint="Staff can ask from their account for a shift's times to be fixed. A manager approves or rejects each request."
             />
           </div>
 
@@ -193,7 +193,7 @@ export function GeneralSection({ config, onSaved }: { config: StaffConfig; onSav
               label="Region label (optional)"
               htmlFor={id("jurisdiction")}
               error={errors.jurisdiction}
-              hint="For your records, like NSW, Australia. bizinsights doesn't apply any region's employment laws, awards or tax rules: you set the overtime and break rules below."
+              hint="For your records, like NSW, Australia. bizinsights doesn't apply any local employment laws, award rates or tax rules: you set the overtime and break rules below."
             >
               <input id={id("jurisdiction")} className="input" maxLength={40} value={d.jurisdiction} onChange={(e) => set("jurisdiction", e.target.value)} aria-invalid={!!errors.jurisdiction} />
             </Field>

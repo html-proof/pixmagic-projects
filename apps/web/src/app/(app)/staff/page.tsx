@@ -328,7 +328,7 @@ function Attention({
       key: `payroll-${p.id}`,
       tone: "warn",
       title: `Payroll for ${fmtSpan(p.startDate, p.endDate)} is waiting for approval`,
-      detail: `${plural(p.employees, "employee", "employees")}${money ? ` · ${money} net (estimated, before tax)` : ""}`,
+      detail: `${plural(p.employees, "employee", "employees")}${money ? ` · ${money} to pay (estimate, before tax)` : ""}`,
       href: "/staff/payroll",
       cta: canApprove ? "Review and approve" : "Open payroll",
     });
@@ -424,10 +424,10 @@ function Attention({
 
 function QuickActions({ can }: { can: ReturnType<typeof useStaff>["can"] }) {
   const actions: Array<{ href: string; label: string; help: string; icon: IconName; show: boolean }> = [
-    { href: "/staff/employees/new", label: "Add staff", help: "Create an employee record with their pay and schedule.", icon: "users", show: can("staff:manage") },
+    { href: "/staff/employees/new", label: "Add staff", help: "Add someone with their pay and hours.", icon: "users", show: can("staff:manage") },
     { href: "/staff/employees/new", label: "Invite employee", help: "Add them and email an invitation to set up their account.", icon: "mail", show: can("staff:manage") },
-    { href: "/staff/timesheets?status=pending", label: "Review hours", help: "Approve or correct shifts waiting for review.", icon: "clock", show: can("attendance:view") },
-    { href: "/staff/payroll", label: "Run payroll", help: "Calculate a pay period and send it for approval.", icon: "receipt", show: can("payroll:manage") },
+    { href: "/staff/timesheets?status=pending", label: "Review hours", help: "Approve or fix shifts waiting for you.", icon: "clock", show: can("attendance:view") },
+    { href: "/staff/payroll", label: "Run payroll", help: "Work out pay for a period and send it to be approved.", icon: "receipt", show: can("payroll:manage") },
     { href: "/staff/payments", label: "Record payment", help: "Note what you paid and how.", icon: "coins", show: can("payments:manage") },
   ];
   const shown = actions.filter((a) => a.show);

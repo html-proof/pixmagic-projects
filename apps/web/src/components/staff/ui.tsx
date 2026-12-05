@@ -362,7 +362,7 @@ export function EstimateNote({ children }: { children?: ReactNode }) {
   return (
     <p className="flex items-start gap-2 rounded bg-home-soft px-3 py-2 text-xs text-muted">
       <Info aria-hidden className="mt-px h-3.5 w-3.5 shrink-0" />
-      <span className="min-w-0">{children ?? "Pay figures are estimated gross wages from recorded hours and pay rates, before tax. bizinsights doesn't calculate tax or statutory deductions."}</span>
+      <span className="min-w-0">{children ?? "Pay figures are estimates of pay before tax, worked out from recorded hours and pay rates. bizinsights doesn't work out tax or other deductions the law requires."}</span>
     </p>
   );
 }

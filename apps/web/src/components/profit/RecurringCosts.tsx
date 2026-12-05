@@ -79,7 +79,7 @@ export function RecurringCosts({ s, onEdit, onPayments }: { s: StatementState; o
             Recurring expenses
           </h2>
           <p className="mt-0.5 max-w-2xl text-xs text-muted">
-            Each payment is recorded on the day it falls due, once, and kept as it was paid: changing a cost from its next payment leaves the months already reported as they were.
+            Each payment counts on the day it is due. If you change a cost from its next payment, the months already past stay as they were.
             {monthly > 0 && ` Running costs come to about ${money(monthly)} a month.`}
           </p>
         </div>

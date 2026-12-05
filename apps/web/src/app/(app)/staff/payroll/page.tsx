@@ -53,10 +53,10 @@ const PAGE_SIZE = 20;
 const MAX_PERIOD_DAYS = 62;
 
 const STEPS: ReadonlyArray<readonly [string, string]> = [
-  ["Draft", "bizinsights adds up approved hours at each person's pay rate. Add bonuses or deductions and recalculate as often as you like."],
-  ["Waiting for approval", "When the figures look right, send them for approval. Someone who may approve payroll checks them."],
-  ["Approved", "Approving locks the hours and figures, so nothing changes underneath you. Payslips are ready to download."],
-  ["Partly paid / Paid", "Pay people through your bank or provider as usual, then record each payment here to keep track of what's owed."],
+  ["Draft", "We add up each person's approved hours at their pay rate. Add bonuses or deductions and recalculate as often as you like."],
+  ["Waiting for approval", "When the figures look right, send them to be checked by someone allowed to approve pay."],
+  ["Approved", "Approving locks the hours and figures so they can't change. Payslips are then ready to download."],
+  ["Partly paid / Paid", "Pay people through your bank or payroll provider as usual, then note each payment here so you can see what's still owed."],
 ];
 
 /** Money per currency, one line each. */
@@ -92,7 +92,7 @@ function LatestRun({ p }: { p: PeriodSummary }) {
             {currencies.map(([c, t]) => (
               <div key={c} className="min-w-0">
                 <p className="text-[32px] leading-10 font-semibold tracking-[-0.02em] tabular-nums">{fmtMoney(t.gross, c)}</p>
-                <p className="text-xs text-muted">gross pay, estimated, before tax{currencies.length > 1 ? ` (${c})` : ""}</p>
+                <p className="text-xs text-muted">pay before tax (estimate){currencies.length > 1 ? ` (${c})` : ""}</p>
                 <p className="mt-1 text-sm">
                   Paid {fmtMoney(t.paid, c)} · <span className="font-medium">Still to pay {fmtMoney(t.outstanding, c)}</span>
                 </p>
@@ -178,7 +178,7 @@ export default function PayrollPage() {
   if (s) {
     const same = (a: DayRange, b: DayRange) => a.from === b.from && a.to === b.to;
     offers.push({ key: "next", label: s.lastRun ? "Next pay run" : "Suggested pay run", range: s.next, primary: true });
-    if (!same(s.previous, s.next)) offers.push({ key: "previous", label: "Last finished period", range: s.previous, primary: false });
+    if (!same(s.previous, s.next)) offers.push({ key: "previous", label: "Last full period", range: s.previous, primary: false });
     if (!same(s.current, s.next) && !same(s.current, s.previous)) offers.push({ key: "current", label: "Current period (still running)", range: s.current, primary: false });
   }
 
@@ -187,10 +187,10 @@ export default function PayrollPage() {
     <>
       <PageHeader
         title="Payroll"
-        sub="Turn approved hours into pay for a period, get it approved, then keep track of what you've paid."
+        sub="Turn approved hours into pay, get it approved, then keep track of what you've paid."
       />
 
-      <InfoStrip>bizinsights works out pay from approved hours. It doesn&apos;t pay anyone or work out tax: pay through your bank or provider, then record the payment here.</InfoStrip>
+      <InfoStrip>We work out pay from approved hours. We don&apos;t pay anyone or work out tax: pay people through your bank or provider, then note the payment here.</InfoStrip>
 
       {latest && <LatestRun p={latest} />}
 
@@ -213,7 +213,7 @@ export default function PayrollPage() {
               <>
                 <p className="mt-1 text-xs text-muted">
                   You pay {PAY_CYCLE_LABEL[s.payCycle]?.toLowerCase() ?? s.payCycle} (change this in Staff settings).
-                  {s.lastRun ? ` Your latest pay run covered ${fmtSpan(s.lastRun.from, s.lastRun.to)}.` : " You haven't run payroll here yet."}
+                  {s.lastRun ? ` Your last pay run covered ${fmtSpan(s.lastRun.from, s.lastRun.to)}.` : " You haven't worked out pay here yet."}
                 </p>
                 <ul className="mt-3 space-y-2">
                   {offers.map((o) => {
@@ -226,7 +226,7 @@ export default function PayrollPage() {
                           <p className="text-xs text-muted">{o.label}</p>
                           <p className="font-medium">{fmtSpan(o.range.from, o.range.to)}</p>
                           {future && <p className="text-xs text-muted">Can be started from {fmtDay(o.range.from)}.</p>}
-                          {taken && <p className="text-xs text-muted">Already covered by your latest pay run.</p>}
+                          {taken && <p className="text-xs text-muted">Already covered by your last pay run.</p>}
                         </div>
                         <button
                           type="button"
@@ -337,7 +337,7 @@ export default function PayrollPage() {
             ) : (
               <EmptyState
                 title="No pay runs yet"
-                body={manage ? "Start your first pay run above. bizinsights adds up the approved hours for the period and prices them at each person's pay rate." : "When someone starts a pay run, it shows up here."}
+                body={manage ? "Start your first pay run above. We add up the approved hours for the period at each person's pay rate." : "When someone starts a pay run, it shows up here."}
               />
             )
           ) : (
@@ -348,12 +348,12 @@ export default function PayrollPage() {
                     <Th>Pay period</Th>
                     <Th>Status</Th>
                     <Th right>Employees</Th>
-                    <Th right>Regular hours</Th>
+                    <Th right>Normal hours</Th>
                     <Th right>Overtime hours</Th>
-                    <Th right>Gross</Th>
-                    <Th right>Net (estimated)</Th>
+                    <Th right>Pay before tax</Th>
+                    <Th right>Total to pay (estimate)</Th>
                     <Th right>Paid</Th>
-                    <Th right>Outstanding</Th>
+                    <Th right>Still to pay</Th>
                   </tr>
                 </thead>
                 <tbody>

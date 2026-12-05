@@ -381,7 +381,7 @@ export function EmployeeForm({
             <option value="on_leave">On leave</option>
           </select>
         </Field>
-        <Field label="Assigned manager" htmlFor={id("managerUserId")} error={errors.managerUserId} hint="Supervisors only see the people assigned to them.">
+        <Field label="Assigned manager" htmlFor={id("managerUserId")} error={errors.managerUserId} hint="A supervisor only sees the people you assign to them.">
           <select id={id("managerUserId")} className="input" value={draft.managerUserId} onChange={(e) => set("managerUserId", e.target.value)}>
             <option value="">No manager</option>
             {employee?.manager && !config.managers.some((m) => m.userId === employee.manager?.userId) && <option value={employee.manager.userId}>{employee.manager.name} (no longer a member)</option>}
@@ -414,7 +414,7 @@ export function EmployeeForm({
             Hourly rates are kept as a dated history. Change them with <span className="font-medium text-text">Change pay rate</span> on the employee&apos;s Overview.
           </div>
         )}
-        <Field label="Currency" htmlFor={id("currency")} error={errors.currency} hint={payLocked ? payLockedHint : editing ? "Can't change once they've been included in a payroll." : "The currency they're paid in."}>
+        <Field label="Currency" htmlFor={id("currency")} error={errors.currency} hint={payLocked ? payLockedHint : editing ? "Can't change once they've been in a pay run." : "The currency they're paid in."}>
           <CurrencySelect id={id("currency")} value={draft.currency} onChange={(v) => set("currency", v)} disabled={payLocked} />
         </Field>
         <Field label="Standard weekly hours" htmlFor={id("weeklyHours")} error={errors.weeklyHours} hint="Their usual hours a week, like 38 or 37.5. Leave empty if it varies.">
@@ -442,7 +442,7 @@ export function EmployeeForm({
             error={errors.workingDays}
           />
         </div>
-        <Field label="Overtime policy" htmlFor={id("overtimePolicyId")} hint={payLocked ? payLockedHint : config.overtimePolicies.length ? "How hours beyond the usual are paid." : "No overtime policies yet: add them in Staff settings."}>
+        <Field label="Overtime policy" htmlFor={id("overtimePolicyId")} hint={payLocked ? payLockedHint : config.overtimePolicies.length ? "How extra hours are paid." : "No overtime policies yet: add them in Staff settings."}>
           <select id={id("overtimePolicyId")} className="input" value={draft.overtimePolicyId} disabled={payLocked} onChange={(e) => set("overtimePolicyId", e.target.value)}>
             <option value="">No overtime</option>
             {config.overtimePolicies.map((p) => (

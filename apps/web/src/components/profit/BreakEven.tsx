@@ -25,16 +25,16 @@ export function BreakEvenTab({ a }: { a: StatementAnswer }) {
   return (
     <>
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Break-even figures">
-        <MiniTile label="Break-even revenue" value={money(be.revenue)} help="The revenue before tax at which these dates' contribution margin pays their fixed costs exactly: fixed costs ÷ contribution margin ratio." testid="pl-be-revenue" />
-        <MiniTile label="Break-even orders" value={be.orders === null ? null : fmtNum(be.orders)} help="The orders needed at these dates' average order: break-even revenue ÷ revenue per order, rounded up." testid="pl-be-orders" />
-        <MiniTile label="Fixed costs" value={money(t.fixedCosts)} help="These dates' share of the costs you pay whatever you sell." testid="pl-be-fixed" />
-        <MiniTile label="Variable cost per order" value={money(p.variableCosts)} help="Product costs, advertising and your other variable costs, ÷ orders." testid="pl-be-variable-per-order" />
-        <MiniTile label="Contribution per order" value={money(p.contribution)} signed={p.contribution} help="Revenue per order less variable cost per order: what each order adds towards the fixed costs." testid="pl-be-contribution-per-order" />
+        <MiniTile label="Sales to break even" value={money(be.revenue)} help="How much revenue (before tax) you need to cover all your costs: no profit, no loss." testid="pl-be-revenue" />
+        <MiniTile label="Orders to break even" value={be.orders === null ? null : fmtNum(be.orders)} help="How many orders that takes, at these dates' average order." testid="pl-be-orders" />
+        <MiniTile label="Fixed costs" value={money(t.fixedCosts)} help="These dates' share of the costs you pay however much you sell (rent, salaries, software)." testid="pl-be-fixed" />
+        <MiniTile label="Costs per order" value={money(p.variableCosts)} help="What an order costs you on average: products, advertising and other costs that grow with sales." testid="pl-be-variable-per-order" />
+        <MiniTile label="Left per order" value={money(p.contribution)} signed={p.contribution} help="What an average order leaves you, after its own costs, to pay your fixed costs." testid="pl-be-contribution-per-order" />
         <MiniTile
-          label="Margin of safety"
+          label="Above break-even by"
           value={be.marginOfSafety === null ? null : fmtPct(be.marginOfSafety)}
           signed={be.marginOfSafety}
-          help="How far revenue is above break-even, as a share of revenue. Below 0: sales are short of break-even by that much."
+          help="How far your sales are above break-even, as a share of your sales. Below 0 means you are short of it by that much."
           testid="pl-be-safety"
         />
       </section>
@@ -68,7 +68,7 @@ export function BreakEvenTab({ a }: { a: StatementAnswer }) {
         <WhatIf a={a} />
       </div>
       <p className="px-1 text-xs text-muted">
-        Break-even here is operating break-even: interest, income tax and depreciation come after it. It assumes these dates&apos; mix of sales and costs; a longer range gives a steadier figure.
+        Break-even here leaves out interest and income tax. It assumes your sales and costs stay as they were on these dates; a longer date range gives a steadier figure.
       </p>
     </>
   );
@@ -185,7 +185,7 @@ function WhatIf({ a }: { a: StatementAnswer }) {
   const profit = revenue !== null && variable !== null ? revenue - variable - t.fixedCosts : null;
   const money = (n: number | null) => (n === null ? MISSING : fmtMoney(n, a.currency));
   return (
-    <PlCard id="pl-be-whatif" icon={<Calculator className="h-5 w-5" />} tone="var(--violet)" title="What If: Profit Forecast" sub={<>Estimate · the profit at another number of orders, with these dates&apos; average order and costs.</>}>
+    <PlCard id="pl-be-whatif" icon={<Calculator className="h-5 w-5" />} tone="var(--violet)" title="What If: Profit Forecast" sub={<>An estimate: your profit at a different number of orders, with these dates&apos; average order and costs.</>}>
       {usable ? (
         <div className="space-y-3 text-sm">
           <label htmlFor={id} className="flex items-center justify-between gap-2 font-medium">
@@ -195,10 +195,10 @@ function WhatIf({ a }: { a: StatementAnswer }) {
           <input id={id} type="range" min={0} max={max} step={1} value={Math.min(orders, max)} onChange={(e) => setOrders(Number(e.target.value))} className="w-full accent-[var(--accent)]" data-testid="pl-be-whatif-range" />
           <dl className="space-y-1.5">
             <Row label="Revenue (before tax)" value={money(revenue)} />
-            <Row label="− Variable costs" value={money(variable)} />
+            <Row label="− Costs per order" value={money(variable)} />
             <Row label="− Fixed costs" value={money(t.fixedCosts)} />
             <div className="flex justify-between border-t border-home-line pt-1.5 font-semibold">
-              <dt>= Operating profit</dt>
+              <dt>= Profit before interest &amp; tax</dt>
               <dd className={`tabular-nums ${profit !== null && profit < 0 ? "text-danger" : "text-good"}`} data-testid="pl-be-whatif-profit">
                 {money(profit === null ? null : Math.round(profit * 100) / 100)}
               </dd>

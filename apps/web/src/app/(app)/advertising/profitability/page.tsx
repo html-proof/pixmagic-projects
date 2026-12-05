@@ -19,7 +19,7 @@ export default function AdProfitabilityPage() {
       <AdvertisingHeader
         title="Profitability"
         icon={<Coins aria-hidden className="h-5 w-5 text-accent" />}
-        sub="A ROAS of 4× isn't a profit by itself: the products, fees and your other costs come out of what the ads bring back. Here is what's left, from the platforms' figures and your store's own."
+        sub="Getting $4 in sales for every $1 of ads isn't profit by itself: products, fees and your other costs come out of it first. Here is what's really left."
         r={s.dates}
         shown={s.shown}
       />

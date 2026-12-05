@@ -35,7 +35,7 @@ function SoFar({ partial, children }: { partial?: boolean; children: ReactNode }
   return (
     <span className="inline-flex items-baseline gap-1.5">
       {children}
-      <a href="#pl-checklist" className="text-[11px] font-medium text-warn hover:underline" title="Some products you sold have no cost per item in Shopify, so this is only part of it" data-testid="pl-so-far">
+      <a href="#pl-checklist" className="text-[11px] font-medium text-warn hover:underline" title="Some products you sold have no cost per item in Shopify, so this is only part of the cost" data-testid="pl-so-far">
         so far
       </a>
     </span>
@@ -79,7 +79,7 @@ export function ProfitCalculation({ a, className = "" }: { a: StatementAnswer; c
         {shownGroups(t).map((g) => (
           row({ sign: "−", label: g.label, amount: g.amount, partial: g.partial, color: g.color, testid: `pl-calc-${g.key}`, help: g.help })
         ))}
-        {row({ sign: "=", label: t.netProfit !== null && t.netProfit < 0 ? "Net loss" : "Net profit", amount: t.netProfit, color: t.netProfit !== null && t.netProfit < 0 ? "var(--danger)" : "var(--good)", strong: true, testid: "pl-calc-profit" })}
+        {row({ sign: "=", label: t.netProfit !== null && t.netProfit < 0 ? "What you lost" : "What you kept", amount: t.netProfit, color: t.netProfit !== null && t.netProfit < 0 ? "var(--danger)" : "var(--good)", strong: true, testid: "pl-calc-profit" })}
       </ol>
       {why && (
         <p className="mt-3 rounded-lg border border-warn/30 bg-warn/8 p-3 text-xs text-muted" data-testid="pl-calc-gap">
@@ -114,11 +114,11 @@ export function PerformanceChart({ a, className = "" }: { a: StatementAnswer; cl
           periods={periods}
           series={[
             { key: "revenue", label: "Revenue", color: "var(--viz-cat-1)", values: cols.map((c) => c.revenue) },
-            ...(noProfit ? [] : [{ key: "profit", label: "Net profit", color: "var(--good)", negativeColor: "var(--danger)", values: cols.map((c) => c.netProfit), line: true }]),
+            ...(noProfit ? [] : [{ key: "profit", label: "Profit", color: "var(--good)", negativeColor: "var(--danger)", values: cols.map((c) => c.netProfit), line: true }]),
           ]}
           format={(n) => fmtMoney(n, a.currency)}
           fmtAxis={(v) => fmtMoneyCompact(v, a.currency)}
-          label="Revenue and net profit"
+          label="Revenue and profit"
           today={a.today}
           bars
           height={300}
@@ -203,8 +203,8 @@ function insightsOf(a: StatementAnswer, events: number | null, addEvent: ReactNo
       tone: loss ? "var(--danger)" : "var(--good)",
       icon: loss ? <TrendingDown className="h-4 w-4" /> : <TrendingUp className="h-4 w-4" />,
       title: loss ? `You made a loss of ${money(Math.abs(t.netProfit))}` : t.netProfit === 0 ? "You broke even" : `You made a profit of ${money(t.netProfit)}`,
-      sub: t.netMargin === null ? undefined : `That is a ${fmtPct(t.netMargin)} margin${health === "healthy" ? ", which is healthy." : "."}`,
-      tip: loss ? "Your costs were more than your revenue. Start with the largest expense below." : health === "thin" ? "Your margin is thin (under 10%): a small saving on your largest cost makes a big difference." : undefined,
+      sub: t.netMargin === null ? undefined : `You kept ${fmtPct(t.netMargin)} of your revenue${health === "healthy" ? ", which is healthy." : "."}`,
+      tip: loss ? "Your costs were more than your revenue. Start with the largest expense below." : health === "thin" ? "You keep less than 10% of your revenue: a small saving on your largest cost makes a big difference." : undefined,
     });
   }
 
@@ -252,7 +252,7 @@ function insightsOf(a: StatementAnswer, events: number | null, addEvent: ReactNo
   if (days.best && a.daily.length > 1 && days.best.netProfit > 0) out.push({ key: "best", tone: "var(--violet)", icon: <Trophy className="h-4 w-4" />, title: `Your best day was ${dayWords(days.best.day)}`, sub: `${money(days.best.netProfit)} of profit.` });
 
   if (events === 0) out.push({ key: "events", tone: "var(--info)", icon: <CalendarPlus className="h-4 w-4" />, title: "Mark your sales and campaigns as business events", sub: <>to see which ones paid off. {addEvent}</> });
-  else if (events) out.push({ key: "events", tone: "var(--info)", icon: <CalendarPlus className="h-4 w-4" />, title: `${plural(events, "business event")} in these dates`, sub: "The detailed report sets their days against the others." });
+  else if (events) out.push({ key: "events", tone: "var(--info)", icon: <CalendarPlus className="h-4 w-4" />, title: `${plural(events, "business event")} in these dates`, sub: "The detailed report compares those days with your other days." });
   return out;
 }
 

@@ -761,7 +761,7 @@ test("shows Shopify's own sessions and gross profit, and checks the sales figure
 
   await page.goto("/dashboard?preset=custom&from=2026-09-21&to=2026-09-21&view=shoppers");
   const sessions = page.getByTestId("module-shopify-sessions");
-  await expect(sessions).toContainText("Sessions and visitors (Shopify)");
+  await expect(sessions).toContainText("Store visits and visitors (Shopify)");
   await expect(sessions).toContainText("200");
   await expect(sessions).toContainText("2.5%");
 });

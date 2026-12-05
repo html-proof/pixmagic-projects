@@ -77,7 +77,7 @@ function SalesMore({ ov, currency }: { ov: Overview; currency: string }) {
         <Panel id="d-sales-refunds" title="Returns" help="Refunds, cancellations and edits, booked on the day they were made, not the day of the order.">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
             <Stat label="Returned" value={money(r.current.refunds)} />
-            <Stat label="Return rate" value={fmtPct(r.current.refundRate)} note="Share of sales (after discounts) given back." />
+            <Stat label="Return rate" value={fmtPct(r.current.refundRate)} note="How much of your sales (after discounts) was given back." />
             <Stat label="Orders with a return" value={fmtNum(r.current.refundedOrders)} note="Orders refunded, cancelled or edited down in these dates." />
           </div>
         </Panel>

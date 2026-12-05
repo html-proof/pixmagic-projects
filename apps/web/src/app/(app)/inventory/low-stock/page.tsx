@@ -14,10 +14,10 @@ export default function LowStockPage() {
         title="Low stock"
         sub={
           <>
-            Items with between 1 unit and their low-stock threshold available, with how long they&apos;ll last at their recent sales and what to reorder.{" "}
+            Items that are running low: how long they&apos;ll last at your recent sales, and how many to order.{" "}
             {status?.can.alerts && (
               <Link href="/inventory/settings" className="underline">
-                Thresholds and alerts
+                Change when items count as low
               </Link>
             )}
           </>
@@ -33,7 +33,7 @@ export default function LowStockPage() {
       />
       <SyncNote />
       <StockTable title="Low stock" fixed={{ status: "low" }} planning view="low" />
-      <p className="text-xs text-muted">Reorder suggestions use the lead time and the days of sales to cover set in Stock settings.</p>
+      <p className="text-xs text-muted">Suggested orders use the delivery time and the days a delivery should last, from Stock settings.</p>
     </>
   );
 }

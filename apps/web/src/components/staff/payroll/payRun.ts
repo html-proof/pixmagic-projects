@@ -89,7 +89,7 @@ export const FLOW: Record<Flow, { title: string; confirm: string; body: string; 
   submit: {
     title: "Send for approval?",
     confirm: "Send for approval",
-    body: "bizinsights recalculates the figures with the latest hours first. Someone who may approve payroll then checks and approves them.",
+    body: "We first redo the figures with the latest hours. Then someone allowed to approve pay checks and approves them.",
     comment: "Note for the approver (optional)",
     required: false,
     danger: false,
@@ -99,7 +99,7 @@ export const FLOW: Record<Flow, { title: string; confirm: string; body: string; 
   approve: {
     title: "Approve this payroll?",
     confirm: "Approve payroll",
-    body: "Approving locks the hours and the figures for this period: its shifts can't be edited and the amounts won't change. Payments can then be recorded and payslips downloaded. If anything changed since the figures were calculated, nothing is approved and the payroll goes back for review.",
+    body: "Approving locks this period: its shifts can't be edited and the amounts won't change. You can then note payments and download payslips. If anything changed since the figures were worked out, nothing is approved and the pay run goes back to be checked again.",
     comment: "Comment (optional)",
     required: false,
     danger: false,
@@ -109,7 +109,7 @@ export const FLOW: Record<Flow, { title: string; confirm: string; body: string; 
   reject: {
     title: "Send back for changes?",
     confirm: "Send back",
-    body: "The payroll goes back to draft so the hours or adjustments can be corrected and the figures recalculated.",
+    body: "The pay run goes back to draft so the hours, bonuses or deductions can be fixed and the figures redone.",
     comment: "What needs to change",
     required: true,
     danger: true,
@@ -119,7 +119,7 @@ export const FLOW: Record<Flow, { title: string; confirm: string; body: string; 
   cancel: {
     title: "Cancel this pay run?",
     confirm: "Cancel pay run",
-    body: "Nothing can be paid from a cancelled pay run, and its days can be included in a new one.",
+    body: "You can't pay anything from a cancelled pay run. Its days can go into a new one.",
     comment: "Reason (optional)",
     required: false,
     danger: true,
@@ -127,14 +127,14 @@ export const FLOW: Record<Flow, { title: string; confirm: string; body: string; 
     done: "Pay run cancelled.",
   },
   reverse: {
-    title: "Reverse the approval?",
-    confirm: "Reverse approval",
-    body: "The figures are unlocked and the shifts can be edited again; the days can then be run again in a new pay run. This is only possible while no payments are recorded against it.",
+    title: "Undo the approval?",
+    confirm: "Undo approval",
+    body: "The figures unlock and the shifts can be edited again, so the days can go into a new pay run. You can only do this while no payments are noted against it.",
     comment: "Reason",
     required: true,
     danger: true,
     what: "reverse the approval",
-    done: "Approval reversed. The hours are unlocked.",
+    done: "Approval undone. The hours are unlocked.",
   },
 };
 
@@ -144,7 +144,7 @@ export const HISTORY_LABEL: Record<string, string> = {
   approved: "Approved",
   rejected: "Sent back for changes",
   cancelled: "Cancelled",
-  reversed: "Approval reversed",
+  reversed: "Approval undone",
 };
 export const PAYMENT_STATUS: Record<ItemPaymentStatus, { tone: Tone; label: string }> = {
   nothing_owed: { tone: "neutral", label: "Nothing owed" },
@@ -155,7 +155,7 @@ export const PAYMENT_STATUS: Record<ItemPaymentStatus, { tone: Tone; label: stri
 };
 export const WARNING_LABEL: Record<string, string> = {
   missing_rate: "No pay rate for some days",
-  negative_net: "Deductions are more than earnings",
+  negative_net: "Deductions are more than the pay",
 };
 
 export const AMOUNT_RE = /^\d{1,12}(\.\d{1,3})?$/;

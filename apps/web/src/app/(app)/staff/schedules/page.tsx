@@ -100,7 +100,7 @@ function WeekView({ config }: { config: StaffConfig }) {
     <>
       <PageHeader
         title="Shift schedules"
-        sub={`Plan who works when. Times are in ${tz}. Scheduled shifts are compared with clock-ins to spot late starts and early finishes.`}
+        sub={`Plan who works when. Times are in ${tz}. We compare planned shifts with clock-ins to spot late starts and early finishes.`}
         actions={
           manage && (
             <button type="button" className="btn-primary h-10" onClick={() => setEditor({ mode: "add", employeeId: "", day: week <= today && today <= to ? today : week })} disabled={!activeEmployees.length}>
@@ -449,7 +449,7 @@ function ShiftForm({
 
       {editor.mode === "add" && (
         <div className="space-y-3 rounded border border-home-line p-3">
-          <WeekdayPicker legend="Repeat on (optional)" value={repeatDays} weekStartsOn={config.settings.weekStartsOn} onChange={setRepeatDays} hint="Adds the same shift on these weekdays after the day above, up to the date below (120 shifts at most)." />
+          <WeekdayPicker legend="Repeat on (optional)" value={repeatDays} weekStartsOn={config.settings.weekStartsOn} onChange={setRepeatDays} hint="Copies this shift to these weekdays after the day above, up to the date below (120 shifts at most)." />
           {repeatDays.length > 0 && (
             <Field label="Repeat until" htmlFor={`${uid}-until`} error={errors.repeatUntil} required>
               <input id={`${uid}-until`} type="date" className="input" min={day || undefined} value={repeatUntil} onChange={(e) => setRepeatUntil(e.target.value)} aria-invalid={!!errors.repeatUntil} />

@@ -61,7 +61,7 @@ export function RevenueTab({ a }: { a: StatementAnswer }) {
         <MiniTile
           label="Average order"
           value={money(t.perOrder.revenue)}
-          help="Revenue before tax ÷ orders: what an order brings in on average."
+          help="What an order brings in on average, before tax."
           note={itemsPerOrder === null ? undefined : `${oneDecimal(itemsPerOrder)} items an order.`}
           testid="pl-rev-aov"
         />
@@ -144,7 +144,7 @@ function RevenueFlow({ a, className = "" }: { a: StatementAnswer; className?: st
   return (
     <PlCard id="pl-revenue-steps" icon={<Sigma className="h-5 w-5" />} tone="var(--good)" title="From Full Price to Revenue" sub="What you sold at full price, and what you kept of it." className={className}>
       <ol aria-label="How revenue is worked out" data-testid="pl-revenue-sum">
-        {row({ label: "Gross sales", note: "Items at full price", amount: t.grossSales, color: "var(--viz-cat-1)", testid: "pl-rev-gross" })}
+        {row({ label: "Full-price sales", note: "Before any discount", amount: t.grossSales, color: "var(--viz-cat-1)", testid: "pl-rev-gross" })}
         {row({ sign: "−", label: "Discounts", amount: t.discounts, color: "var(--rose)", testid: "pl-rev-discounts" })}
         {t.returns !== undefined && row({ sign: "−", label: "Returns and refunds", amount: t.returns, color: "var(--warn)", testid: "pl-rev-returns" })}
         {row({ sign: "+", label: "Shipping and fees charged", amount: t.shippingAndFees, color: "var(--viz-cat-1)", testid: "pl-rev-shipping-row" })}
@@ -233,7 +233,7 @@ function costsRanked(a: StatementAnswer, t: ProfitLoss) {
     ...(t.productCosts !== null && !t.grossGaps.length && t.productCosts !== 0 ? [{ key: "products", label: "Product costs (Shopify)", sub: "Variable costs", amount: t.productCosts }] : []),
     ...Object.entries(t.adSpendBy)
       .filter(([, v]) => v !== null && v !== 0)
-      .map(([p, v]) => ({ key: `ads-${p}`, label: `${PLATFORM_NAME[p] ?? p} ad spend`, sub: "Advertising (synced)", amount: v! })),
+      .map(([p, v]) => ({ key: `ads-${p}`, label: `${PLATFORM_NAME[p] ?? p} ad spend`, sub: "Advertising (from your ad account)", amount: v! })),
     ...t.yours.byCategory.map((c) => ({ key: c.category, label: categoryLabel(c.category, a.categories), sub: EXPENSE_SECTION_LABEL[c.section], amount: c.amount })),
   ].sort((x, y) => y.amount - x.amount);
 }
@@ -241,10 +241,10 @@ function costsRanked(a: StatementAnswer, t: ProfitLoss) {
 /** Why the connected accounts' spend is or isn't counted, in a line. */
 function adsWords(a: StatementAnswer): string {
   const { setup } = a;
-  if (setup.ads === "none") return "No ad account connected: ads paid elsewhere are your own costs.";
+  if (setup.ads === "none") return "No ad account connected: add any ads you paid for as your own costs.";
   if (setup.ads === "hidden") return "The ad spend isn't shown to you.";
   if (setup.ads === "unusable") return adsNotUsableWords({ demo: setup.adsDemo, currency: setup.adsCurrency, leftOut: setup.adsLeftOut ?? [] }, a.currency);
-  return "The connected accounts' spend, then ads paid elsewhere.";
+  return "What your connected ad accounts spent, plus any ads you added yourself.";
 }
 
 /** The top of the Expenses tab: the kinds of cost, where the money went (the Overview's ring), and every cost biggest first. */
@@ -263,7 +263,7 @@ export function ExpensesSummary({ a, s, onCategories }: { a: StatementAnswer; s:
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Expense figures">
         <MiniTile label="Advertising" value={orNull(t.advertising)} help="Your connected ad accounts' spend, plus the advertising you added yourself." testid="pl-card-advertising" />
         <MiniTile label="Variable costs" value={orNull(t.variableExAds)} help="Costs that rise and fall with sales: what the items sold cost you, shipping, packaging, payment fees." testid="pl-card-variable" />
-        <MiniTile label="Fixed costs" value={money(t.fixedCosts)} help="Costs you pay whatever you sell (rent, salaries, software). A monthly cost is spread over its month's days, so these dates carry only their share." testid="pl-card-fixed" />
+        <MiniTile label="Fixed costs" value={money(t.fixedCosts)} help="Costs you pay whatever you sell (rent, salaries, software). A monthly cost is spread over the month's days, so these dates include only their share." testid="pl-card-fixed" />
       </section>
       <div>
         <PlCard
@@ -271,7 +271,7 @@ export function ExpensesSummary({ a, s, onCategories }: { a: StatementAnswer; s:
           icon={<Wallet className="h-5 w-5" />}
           tone="var(--rose)"
           title="Every Cost, Biggest First"
-          sub="Synced costs and your own, by category."
+          sub="Costs from Shopify and your ad accounts, and the ones you added, by category."
           actions={
             <button type="button" className="home-btn border border-home-line bg-surface" onClick={onCategories} disabled={!s.costs} data-testid="pl-categories-open">
               <FolderCog aria-hidden className="h-4 w-4" />
@@ -332,7 +332,7 @@ export function OperatingDays({ a, s }: { a: StatementAnswer; s: StatementState 
       icon={<CalendarRange className="h-5 w-5" />}
       tone="var(--info)"
       title="How Fixed Costs Are Spread"
-      sub={every ? "Over every calendar day: a month's fixed costs ÷ its days (28, 29, 30 or 31, each month its own)." : "Over the days the store is open: a month's fixed costs ÷ its open days; a closed day carries none."}
+      sub={every ? "Each month's fixed costs are split evenly over all of its days." : "Each month's fixed costs are split over the days your store is open; a closed day gets none."}
     >
       {s.canManage ? (
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Days the store is open" data-print-hide>
@@ -386,21 +386,21 @@ export function AnalysisTab({ a, report }: { a: StatementAnswer; /** The link to
           <Steps
             testid="pl-profit-sum"
             steps={[
-              { label: "Revenue before tax", value: money(t.revenue), note: "Net sales + shipping and fees charged" },
+              { label: "Revenue before tax", value: money(t.revenue), note: "Sales after discounts, plus shipping and fees charged" },
               { sign: "−", label: "Advertising", value: money(t.advertising) },
               { sign: "−", label: "Variable costs", value: money(t.variableExAds), note: "Product costs and your other variable costs" },
-              { sign: "=", label: "Contribution margin", value: money(t.contributionMargin), strong: true, signed: t.contributionMargin, note: "What is left to pay the fixed costs" },
+              { sign: "=", label: "Left for fixed costs", value: money(t.contributionMargin), strong: true, signed: t.contributionMargin, note: "What your sales leave to pay your fixed costs" },
               { sign: "−", label: "Fixed costs", value: money(t.fixedCosts), note: "These dates' share" },
-              { sign: "=", label: "Operating profit", value: money(t.operatingProfit), strong: true, signed: t.operatingProfit },
+              { sign: "=", label: "Profit before interest & tax", value: money(t.operatingProfit), strong: true, signed: t.operatingProfit },
               { sign: "−", label: "Interest, tax and other", value: money(t.belowOperating) },
-              { sign: "=", label: "Profit (After Tax)", value: money(t.netProfit), strong: true, signed: t.netProfit },
+              { sign: "=", label: "Profit (what you kept)", value: money(t.netProfit), strong: true, signed: t.netProfit },
             ]}
           />
           {why && (
             <div className="mt-3 rounded-lg border border-warn/30 bg-warn/8 p-3 text-xs text-muted" data-testid="pl-profit-gaps">
               {t.afterKnownCosts !== null && (
                 <p className="text-sm text-text">
-                  Left after the costs bizinsights knows: <b className="tabular-nums">{fmtMoney(t.afterKnownCosts, a.currency)}</b>. Not called profit, because:
+                  Left after the costs we know about: <b className="tabular-nums">{fmtMoney(t.afterKnownCosts, a.currency)}</b>. It isn&apos;t your profit yet, because:
                 </p>
               )}
               <p className="mt-1">{why}</p>
@@ -411,20 +411,20 @@ export function AnalysisTab({ a, report }: { a: StatementAnswer; /** The link to
       <WaterfallCard t={t} currency={a.currency} />
       <section aria-labelledby="pl-margins-h">
         <h2 id="pl-margins-h" className="home-h2 mb-3">
-          Margins and Profit per Order
+          How Much You Keep
         </h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <MiniTile label="Gross margin" value={pct(t.grossMargin)} signed={t.grossMargin} help="Gross profit ÷ net sales. Gross profit = net sales − product costs (Shopify's definition)." note={money(t.grossProfit) ?? undefined} testid="pl-margin-gross" />
-          <MiniTile label="Contribution margin" value={pct(t.contributionRatio)} signed={t.contributionRatio} help="Revenue before tax − every variable cost (product costs, advertising, shipping, packaging, fees), ÷ revenue: what pays the fixed costs." note={money(t.contributionMargin) ?? undefined} testid="pl-margin-contribution" />
-          <MiniTile label="Operating margin" value={pct(t.operatingMargin)} signed={t.operatingMargin} help="Operating profit ÷ revenue before tax. Operating profit = contribution margin − fixed costs." note={money(t.operatingProfit) ?? undefined} testid="pl-margin-operating" />
-          <MiniTile label="Net margin" value={pct(t.netMargin)} signed={t.netMargin} help="Net profit ÷ revenue before tax. Net profit = operating profit − interest, income tax and depreciation." note={money(t.netProfit) ?? undefined} testid="pl-margin-net" />
-          <MiniTile label="EBITDA" value={money(t.ebitda)} signed={t.ebitda} help="Earnings before interest, tax, depreciation and amortisation: net profit + the interest, income tax and depreciation in your costs list." testid="pl-ebitda" />
-          <MiniTile label="Profit per order" value={money(t.perOrder.netProfit)} signed={t.perOrder.netProfit} help="Net profit ÷ orders." note={t.perOrder.revenue === null ? undefined : `Revenue per order ${fmtMoney(t.perOrder.revenue, a.currency)}`} testid="pl-profit-per-order" />
+          <MiniTile label="Gross margin" value={pct(t.grossMargin)} signed={t.grossMargin} help="Out of every 100 of sales (after discounts), what's left after the cost of the products you sold." note={money(t.grossProfit) ?? undefined} testid="pl-margin-gross" />
+          <MiniTile label="After selling costs" value={pct(t.contributionRatio)} signed={t.contributionRatio} help="Out of every 100 of revenue, what's left after every cost that grows with sales (products, ads, shipping, packaging, fees). This is what pays your fixed costs." note={money(t.contributionMargin) ?? undefined} testid="pl-margin-contribution" />
+          <MiniTile label="Before interest & tax" value={pct(t.operatingMargin)} signed={t.operatingMargin} help="Out of every 100 of revenue, what's left after your fixed costs too, before interest and income tax." note={money(t.operatingProfit) ?? undefined} testid="pl-margin-operating" />
+          <MiniTile label="Profit margin" value={pct(t.netMargin)} signed={t.netMargin} help="Out of every 100 of revenue, what you kept after every cost." note={money(t.netProfit) ?? undefined} testid="pl-margin-net" />
+          <MiniTile label="EBITDA" value={money(t.ebitda)} signed={t.ebitda} help="A figure lenders and buyers often ask for: your profit before interest, income tax and depreciation (the wear on equipment) are taken off." testid="pl-ebitda" />
+          <MiniTile label="Profit per order" value={money(t.perOrder.netProfit)} signed={t.perOrder.netProfit} help="What you kept from an average order." note={t.perOrder.revenue === null ? undefined : `Revenue per order ${fmtMoney(t.perOrder.revenue, a.currency)}`} testid="pl-profit-per-order" />
         </div>
       </section>
       <PlCard id="pl-chart-daily" icon={<ChartLine className="h-5 w-5" />} tone="var(--good)" title="Daily Profit or Loss" sub="Each day's profit: its revenue less its costs and its share of the fixed costs. Green is a profit, red a loss.">
         {none ? (
-          <p className="rounded-lg border border-dashed border-border px-3 py-10 text-center text-sm text-muted">Missing data: nothing to draw until profit can be worked out.</p>
+          <p className="rounded-lg border border-dashed border-border px-3 py-10 text-center text-sm text-muted">Nothing to draw until your profit can be worked out.</p>
         ) : (
           <LineChart
             days={a.daily.map((d) => d.day)}
@@ -440,13 +440,13 @@ export function AnalysisTab({ a, report }: { a: StatementAnswer; /** The link to
       </PlCard>
       <section aria-labelledby="pl-ratios-h">
         <h2 id="pl-ratios-h" className="home-h2 mb-3">
-          For Advanced Users: Ratios
+          More Ratios
         </h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-            <MiniTile label="MER" value={pct(t.mer)} note="Marketing expense ratio: advertising as a share of revenue (tax included). Lower is better." testid="pl-card-mer" />
-          <MiniTile label="Sitewide ROAS" value={t.roas === null ? null : fmtTimes(t.roas)} note="Revenue (tax included) for every 1 spent on advertising. Higher is better." testid="pl-card-roas" />
-          <MiniTile label="VCR" value={pct(t.vcr)} note="Variable cost ratio: variable costs as a share of revenue before tax." testid="pl-card-vcr" />
-          <MiniTile label="FCR" value={pct(t.fcr)} note="Fixed cost ratio: fixed costs as a share of revenue before tax." testid="pl-card-fcr" />
+            <MiniTile label="Ad spend share" value={pct(t.mer)} note="How much of your sales (tax included) went on advertising. Lower is better." testid="pl-card-mer" />
+          <MiniTile label="Return on ads" value={t.roas === null ? null : fmtTimes(t.roas)} note="Your sales (tax included) for every 1 spent on advertising. Higher is better." testid="pl-card-roas" />
+          <MiniTile label="Selling costs share" value={pct(t.vcr)} note="How much of your revenue (before tax) went on costs that grow with sales." testid="pl-card-vcr" />
+          <MiniTile label="Fixed costs share" value={pct(t.fcr)} note="How much of your revenue (before tax) went on fixed costs." testid="pl-card-fcr" />
         </div>
       </section>
       {report}

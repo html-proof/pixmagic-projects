@@ -37,7 +37,7 @@ export default function AdvertisingLayout({ children }: { children: ReactNode })
         ) : !store ? (
           <div className="card">
             <h1 className="card-title">Advertising</h1>
-            <p className="mt-1 text-sm text-muted">Connect a Shopify store first: ad accounts are connected to a store, and set against its sales.</p>
+            <p className="mt-1 text-sm text-muted">Connect a Shopify store first: your ad accounts are linked to a store and compared with its sales.</p>
             {canManage(workspace.role) && (
               <Link href={`/onboarding?ws=${encodeURIComponent(workspace.id)}`} className="btn-primary mt-3 inline-flex">
                 Connect a store

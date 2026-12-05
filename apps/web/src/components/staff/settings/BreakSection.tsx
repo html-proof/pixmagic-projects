@@ -42,7 +42,7 @@ export function BreakSection({ config, onChanged }: { config: StaffConfig; onCha
     <Panel
       id="staff-breaks"
       title="Break policies"
-      help="Which breaks are paid, and the limits that flag a shift for review."
+      help="Which breaks are paid, and the limits that flag a shift for you to check."
       aside={
         editable && (
           <button type="button" className="btn-secondary" onClick={() => setEditing({ policy: null })}>
@@ -152,10 +152,10 @@ function BreakForm({ policy, onSaved, onCancel }: { policy: BreakPolicy | null; 
         <Toggle id={`${uid}-meal`} checked={mealPaid} onChange={setMealPaid} label="Meal breaks are paid" hint="Meal breaks count as worked time." />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Most breaks in one shift (optional)" htmlFor={`${uid}-max`} error={errors.maxBreaks} hint="More than this flags the shift for review.">
+        <Field label="Most breaks in one shift (optional)" htmlFor={`${uid}-max`} error={errors.maxBreaks} hint="More than this flags the shift for you to check.">
           <input id={`${uid}-max`} type="number" inputMode="numeric" min={1} max={20} className="input" value={maxBreaks} onChange={(e) => setMaxBreaks(e.target.value)} aria-invalid={!!errors.maxBreaks} />
         </Field>
-        <Field label="Longest break in minutes (optional)" htmlFor={`${uid}-minutes`} error={errors.maxMinutes} hint="A longer break flags the shift for review.">
+        <Field label="Longest break in minutes (optional)" htmlFor={`${uid}-minutes`} error={errors.maxMinutes} hint="A longer break flags the shift for you to check.">
           <input id={`${uid}-minutes`} type="number" inputMode="numeric" min={1} max={600} className="input" value={maxMinutes} onChange={(e) => setMaxMinutes(e.target.value)} aria-invalid={!!errors.maxMinutes} />
         </Field>
       </div>

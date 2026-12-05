@@ -52,13 +52,13 @@ function StockValue() {
   return (
     <FigureTile
       testId="stock-value"
-      title="Stock value"
+      title="What your stock cost you"
       icon={<Banknote className="h-4 w-4" />}
       value={kpi.value === null ? "—" : fmtMoney(kpi.value, status?.store.currency ?? "USD")}
       sub={
         <>
-          <span className="block">{note ? `At cost. ${note}` : kpi.complete ? "At cost; every item in stock has a cost per item." : "At cost."}</span>
-          {asOf && <span className="mt-1 block text-[11px]">As of {fmtRelative(asOf)}</span>}
+          <span className="block">{note ? `What you paid for it. ${note}` : kpi.complete ? "What you paid for everything in stock." : "What you paid for it."}</span>
+          {asOf && <span className="mt-1 block text-[11px]">Updated {fmtRelative(asOf)}</span>}
         </>
       }
     />

@@ -64,7 +64,7 @@ export function CampaignsSection({ base, dates, currency, demo, types, statuses 
     </th>
   );
   return (
-    <Section id="campaigns" title="Campaign performance" help="Every campaign with figures in these dates. Search, sort by any column, filter by status or type, and page through." demo={demo}>
+    <Section id="campaigns" title="Your campaigns" help="Every campaign with figures in these dates. Search by name, sort by any column, or filter by status or type." demo={demo}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input type="search" className="input h-9 w-56" placeholder="Search campaigns" aria-label="Search campaigns" value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="ga-campaign-search" />
         <select

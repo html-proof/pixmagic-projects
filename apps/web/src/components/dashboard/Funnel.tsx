@@ -64,7 +64,7 @@ export function JourneyCard({ m }: { m: FunnelModule }) {
             <div className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2 font-medium">
                 {SECTION_LABEL[s.section]}
-                {s.section === mostExits && <Badge tone="danger">Most exits</Badge>}
+                {s.section === mostExits && <Badge tone="danger">Most shoppers left here</Badge>}
               </span>
               <span className="tabular-nums">{plural(s.visits, "visit")}</span>
             </div>
@@ -82,7 +82,7 @@ export function JourneyCard({ m }: { m: FunnelModule }) {
               <th className="px-1 pb-2 text-right font-normal">Visits</th>
               <th className="px-1 pb-2 text-right font-normal">Landed here</th>
               <th className="px-1 pb-2 text-right font-normal">Left from here</th>
-              <th className="px-1 pb-2 text-right font-normal">Exit rate</th>
+              <th className="px-1 pb-2 text-right font-normal">Share who left here</th>
             </tr>
           </thead>
           <tbody>
@@ -91,7 +91,7 @@ export function JourneyCard({ m }: { m: FunnelModule }) {
                 <td className="px-1 py-2">
                   <span className="flex items-center gap-2">
                     <span className="font-medium">{SECTION_LABEL[s.section]}</span>
-                    {s.section === mostExits && <Badge tone="danger">Most exits</Badge>}
+                    {s.section === mostExits && <Badge tone="danger">Most shoppers left here</Badge>}
                   </span>
                   <span className="mt-1 block h-1.5 max-w-48 rounded-full bg-bg">
                     <span className="animate-grow-x block h-1.5 rounded-full bg-gradient-to-r from-accent to-accent-2" style={{ width: `${topVisits > 0 ? (s.visits / topVisits) * 100 : 0}%` }} />

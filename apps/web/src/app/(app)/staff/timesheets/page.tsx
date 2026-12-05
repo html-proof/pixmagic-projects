@@ -37,7 +37,7 @@ function Timesheets() {
   const header = (
     <PageHeader
       title="Timesheets"
-      sub="Check, correct and approve the hours your team worked. Approved hours go into payroll."
+      sub="Check, fix and approve the hours your team worked. Only approved hours get paid."
     />
   );
   if (config.error && !config.data) {

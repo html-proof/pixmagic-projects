@@ -69,7 +69,7 @@ function rowsOf(a: StatementAnswer, expenses: readonly ListedExpense[]): Row[] {
             categoryText: "Product costs (Shopify)",
             section: "variable" as const,
             vendor: "Shopify",
-            how: "Items sold × each product's cost per item in Shopify",
+            how: "Items sold times each product's cost per item in Shopify",
             amount: t.grossGaps.length ? null : t.productCosts,
             adjust: { category: "product_cost_adjustment", name: "Product cost adjustment" },
           },
@@ -87,7 +87,7 @@ function rowsOf(a: StatementAnswer, expenses: readonly ListedExpense[]): Row[] {
       categoryText: `${PLATFORM_NAME[p] ?? p} Ads`,
       section: "advertising" as const,
       vendor: `${PLATFORM_NAME[p] ?? p} Ads`,
-      how: "Synced from the connected ad account",
+      how: "From your connected ad account",
       amount: v,
       adjust: { category: "ad_spend_adjustment", name: `${PLATFORM_NAME[p] ?? p} ad spend adjustment` },
     })),
@@ -182,7 +182,7 @@ export function ExpenseTable({ s, a, onEdit, onPayment }: { s: StatementState; a
             Expenses
           </h2>
           <p className="mt-0.5 max-w-2xl text-xs text-muted">
-            Every cost of {fmtSpan(a.range.from, a.range.to, { year: true })}: yours (paid once, recurring payments, and those worked out from your sales) and those synced from Shopify and your ad accounts.
+            Every cost of {fmtSpan(a.range.from, a.range.to, { year: true })}: the ones you added (one-off, repeating, or worked out from your sales) and the ones that come in by themselves from Shopify and your ad accounts.
           </p>
         </div>
         <div className="flex flex-wrap gap-2" data-print-hide>
@@ -402,7 +402,7 @@ function RowActions({ r, s, a, onEdit, onPayment, onRemove }: { r: Row; s: State
         type="button"
         className="text-xs font-medium text-accent hover:underline"
         onClick={() => onEdit({ expense: null, draft: { ...blankCost(a.range.to > a.today ? a.today : a.range.to, r.adjust!.category, "once"), name: r.adjust!.name } })}
-        title="Add an adjustment beside the synced figure, which stays as it was"
+        title="Add a correction next to this figure; the figure itself stays as it came in"
         data-testid="pl-expense-adjust"
       >
         Adjust

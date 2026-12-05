@@ -11,7 +11,7 @@ export default function OutOfStockPage() {
     <>
       <PageHeader
         title="Out of stock"
-        sub="Tracked items with no units available at any location (or the location picked). Items Shopify keeps selling when out show below zero."
+        sub="Nothing left to sell at any of your locations (or at the location you pick). Items Shopify lets customers keep buying show as sold with no stock."
         actions={
           status && (
             <>

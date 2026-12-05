@@ -8,7 +8,7 @@ import { Section } from "./ui";
 export function RecommendationsSection({ recommendations, demo }: { recommendations: Array<AdsRecommendation & { simulated: boolean }> | null; demo: boolean }) {
   const R = RECOMMENDATION_RULES;
   return (
-    <Section id="recommendations" title="Performance recommendations" help="Plain rules over the campaign figures for these dates, each with what it saw. They point at what to look into; they change nothing." demo={demo}>
+    <Section id="recommendations" title="Suggestions" help="Things worth a look in your campaigns for these dates, each with the figure behind it. bizinsights never changes your ads." demo={demo}>
       {demo && (
         <p className="mb-3 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn" data-testid="ga-recommendations-simulated">
           Derived from simulated data: these recommendations describe the demo&apos;s generated campaigns, not a real account.

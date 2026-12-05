@@ -28,19 +28,19 @@ export function waterfallSteps(t: ProfitLoss): Step[] {
   const discountsAndReturns = t.grossSales === null || t.netSales === null ? null : (c(t.grossSales) - c(t.netSales)) / 100;
   const productCosts = t.grossGaps.length ? null : t.productCosts;
   const steps: Step[] = [
-    { key: "gross", label: "Gross sales", amount: t.grossSales, total: true, note: "Items at full price" },
+    { key: "gross", label: "Full-price sales", amount: t.grossSales, total: true, note: "Before any discount" },
     { key: "discounts", label: "Discounts & returns", amount: off(discountsAndReturns) },
-    { key: "net", label: "Net sales", amount: t.netSales, total: true },
+    { key: "net", label: "Sales after discounts", amount: t.netSales, total: true },
     { key: "shipping", label: "Shipping & fees charged", amount: t.shippingAndFees },
-    { key: "revenue", label: "Revenue (before tax)", amount: t.revenue, total: true, note: "Tax collected is left out: it is the government's" },
-    { key: "products", label: "Product costs (COGS)", amount: off(productCosts) },
+    { key: "revenue", label: "Revenue (before tax)", amount: t.revenue, total: true, note: "Without the tax you collected: that goes to the government" },
+    { key: "products", label: "Product costs", amount: off(productCosts) },
     { key: "advertising", label: "Advertising", amount: off(t.advertising) },
     { key: "variable", label: "Other variable costs", amount: off(t.yours.bySection.variable), note: "Shipping, packaging, payment fees…" },
-    { key: "contribution", label: "Contribution margin", amount: t.contributionMargin, total: true, note: "What is left to pay the fixed costs" },
+    { key: "contribution", label: "Left for fixed costs", amount: t.contributionMargin, total: true, note: "After the costs of selling" },
     { key: "fixed", label: "Fixed costs", amount: off(t.fixedCosts) },
-    { key: "operating", label: "Operating profit", amount: t.operatingProfit, total: true },
+    { key: "operating", label: "Profit before interest & tax", amount: t.operatingProfit, total: true },
     { key: "below", label: "Interest, tax & other", amount: off(t.belowOperating) },
-    { key: "net_profit", label: "Net profit", amount: t.netProfit, total: true },
+    { key: "net_profit", label: "Profit (what you kept)", amount: t.netProfit, total: true },
   ];
   // Returns and shipping a member isn't shown still sit inside the totals; a step of 0 says nothing.
   return steps.filter((s) => s.total || s.amount === null || c(s.amount) !== 0);
@@ -66,9 +66,9 @@ export function WaterfallCard({ t, currency }: { t: ProfitLoss; currency: string
   const pos = (n: number) => ((n - lo) / span) * 100;
   const why = whyNoProfit(t);
   return (
-    <PlCard id="pl-waterfall" icon={<ChartBarStacked className="h-5 w-5" />} tone="var(--viz-cat-1)" title="Profit Waterfall" sub="From what was sold to what you keep: each bar starts where the one before ends.">
+    <PlCard id="pl-waterfall" icon={<ChartBarStacked className="h-5 w-5" />} tone="var(--viz-cat-1)" title="From Sales to Profit" sub="How your sales turn into profit: each bar starts where the one before ends.">
       {bars.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border px-3 py-10 text-center text-sm text-muted">Missing data: nothing to draw until these dates&apos; sales are known.</p>
+        <p className="rounded-lg border border-dashed border-border px-3 py-10 text-center text-sm text-muted">Nothing to draw yet: these dates&apos; sales aren&apos;t imported.</p>
       ) : (
         <ol className="space-y-1.5" data-testid="pl-waterfall-steps">
           {bars.map((b) => {

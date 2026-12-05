@@ -33,14 +33,14 @@ export function MarketingFiguresGrid({ t, currency, testid }: { t: MarketingFigu
   const money = (n: number) => fmtMoney(n, currency);
   const figures: Array<[string, string, string]> = [
     ["spend", "Spend", or(t.spend, money)],
-    ["impressions", "Impressions", or(t.impressions, fmtNum)],
+    ["impressions", "Times shown", or(t.impressions, fmtNum)],
     ["clicks", "Clicks", or(t.clicks, fmtNum)],
-    ["ctr", "CTR", or(t.ctr, fmtPct)],
-    ["cpc", "CPC", or(t.cpc, money)],
-    ["cpm", "CPM", or(t.cpm, money)],
-    ["orders", "Orders (its count)", or(t.orders, whole)],
-    ["sales", "Sales (its count)", or(t.sales, money)],
-    ["roas", "ROAS", or(t.roas, (n) => fmtTimes(n))],
+    ["ctr", "% who clicked", or(t.ctr, fmtPct)],
+    ["cpc", "Cost per click", or(t.cpc, money)],
+    ["cpm", "Cost per 1,000 views", or(t.cpm, money)],
+    ["orders", "Orders (app's count)", or(t.orders, whole)],
+    ["sales", "Sales (app's count)", or(t.sales, money)],
+    ["roas", "Sales vs spend (ROAS)", or(t.roas, (n) => fmtTimes(n))],
     ["cpa", "Cost per order", or(t.costPerOrder, money)],
     ["cac", "Cost per new customer", or(t.costPerNewCustomer, money)],
   ];
@@ -121,7 +121,7 @@ export function MarketingPlatformCard({ ov, provider }: { ov: Overview; provider
           <P.Icon size={18} /> {P.name}, as reported to Shopify
         </>
       }
-      sub={`What its app tells Shopify about your ${P.name} ads: the channel's own count, read without connecting ${P.name}.`}
+      sub={`What the ${P.name} app tells Shopify about your ads, by its own count. No need to connect ${P.name} for this.`}
     >
       <MarketingPlatformFigures ov={ov} provider={provider} />
     </AdCard>
@@ -272,7 +272,7 @@ export function ShopifyMarketingCard({ ov }: { ov: Overview }) {
     if (!capability || capability.enabled) return null;
     const requestable = capability.reconnectableScopes.length === 0 && capability.missingScopes.length > 0 && capability.requestableScopes.length === capability.missingScopes.length;
     return (
-      <AdCard id="shopify-marketing" title={<><ShopifyIcon size={18} /> Ad spend reported to Shopify</>} sub="Your marketing apps' own spend, impressions and clicks, without connecting each ad account.">
+      <AdCard id="shopify-marketing" title={<><ShopifyIcon size={18} /> Ad spend reported to Shopify</>} sub="What your marketing apps tell Shopify you spent, and how often your ads were shown and clicked. No ad accounts to connect.">
         <EmptyNote testid="marketing-locked">
           {requestable
             ? "This needs permission to read your Shopify reports. A workspace owner or admin can turn on “Ad spend reported to Shopify” under More insights you can unlock on the dashboard, and Shopify asks them to approve it."
@@ -300,7 +300,7 @@ export function ShopifyMarketingCard({ ov }: { ov: Overview }) {
           <ShopifyIcon size={18} /> Ad spend reported to Shopify
         </>
       }
-      sub="What your Facebook & Instagram, Google & YouTube and other marketing apps report to Shopify about their ads: nothing else to connect. Each figure is the channel's own count."
+      sub="What your Facebook & Instagram, Google & YouTube and other marketing apps tell Shopify about your ads, by their own count. Nothing else to connect."
     >
       <StatusNote m={m} />
       {m.status === "ready" && (
@@ -439,7 +439,7 @@ export function ShopifyMarketingCard({ ov }: { ov: Overview }) {
           <p className="text-xs text-muted" data-testid="marketing-about">
             Read from Shopify&apos;s marketing report every 6 hours, the last 7 days again daily
             {m.sync.backfilled ? "" : ", and your earlier days a few months at a time"}. Shopify can take up to 24 hours to receive a channel&apos;s figures. Spend a channel
-            didn&apos;t report shows as {DATA_UNAVAILABLE}, never 0; orders and sales here are each channel&apos;s own claim, not your Shopify orders.
+            didn&apos;t report shows as {DATA_UNAVAILABLE}, never 0; orders and sales here are what each channel claims, not your Shopify orders.
           </p>
         </div>
       )}

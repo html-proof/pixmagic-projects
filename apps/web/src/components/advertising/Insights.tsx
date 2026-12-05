@@ -47,7 +47,7 @@ export function KeyInsights({ a, ov }: { a: AdsModule; ov: Overview }) {
   return (
     <AdCard id="ads-insights" title="Key insights" sub="What stands out in these dates, from the figures on this page." icon={Lightbulb} tint="amber">
       {insights.length === 0 ? (
-        <EmptyNote>Nothing stands out yet: insights show once the platforms have reported spend and purchases for these dates.</EmptyNote>
+        <EmptyNote>Nothing stands out yet: tips show once Meta or Google report spend and sales for these dates.</EmptyNote>
       ) : (
         <ul className="space-y-3">
           {insights.map((i) => {

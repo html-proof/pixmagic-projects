@@ -71,7 +71,7 @@ export function HolidaysSection({ config, onChanged }: { config: StaffConfig; on
   );
 
   return (
-    <Panel id="staff-holidays" title="Public holidays" help="On these days nobody is marked absent, and hours are paid at the holiday rate of the employee's overtime policy (if it has one).">
+    <Panel id="staff-holidays" title="Public holidays" help="On these days nobody is marked absent, and hours worked get the public holiday rate from the person's overtime policy, if it has one.">
       {!editable && <ReadOnlyNote>Only owners and admins can change public holidays.</ReadOnlyNote>}
       {config.holidays.length === 0 ? (
         <p className="text-sm text-muted">No public holidays added. Add the ones your business observes; bizinsights doesn&apos;t add any by itself.</p>
@@ -103,7 +103,7 @@ export function HolidaysSection({ config, onChanged }: { config: StaffConfig; on
         </form>
       )}
       <ConfirmDialog open={!!removing} title={`Remove ${removing?.name ?? "this holiday"}?`} confirmLabel="Remove holiday" danger busy={busy === "remove"} onConfirm={() => void remove()} onCancel={closeRemove}>
-        <p>{removing ? `${fmtDay(removing.day)} becomes a normal working day for pay and attendance. Days in approved payroll can't be changed.` : ""}</p>
+        <p>{removing ? `${fmtDay(removing.day)} becomes a normal working day for pay and attendance. Days in an approved pay run don't change.` : ""}</p>
       </ConfirmDialog>
     </Panel>
   );

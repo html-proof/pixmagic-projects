@@ -291,7 +291,7 @@ export function SalesVsAdSpend({ ov, currency, adsOn, manage }: { ov: Overview; 
       <div className="mb-3 flex flex-wrap gap-x-8 gap-y-2">
         <Figure label="Net sales" value={money(s.current.netSales)} />
         {ads && <Figure label="Ad spend" value={ads.current ? money(ads.current.spend) : "—"} />}
-        {ads?.shareOfSales !== null && ads?.shareOfSales !== undefined && <Figure label="Ads cost, of net sales" value={fmtPct(ads.shareOfSales)} />}
+        {ads?.shareOfSales !== null && ads?.shareOfSales !== undefined && <Figure label="Share of sales spent on ads" value={fmtPct(ads.shareOfSales)} />}
       </div>
       <LineChart
         days={days}
@@ -386,7 +386,7 @@ export function ProfitOverview({ ov, currency, adsOn, adsOffered, costsOn, manag
       <p className="mt-4 text-xs text-muted" data-testid="profit-note">
         {isNet ? (
           <>
-            Revenue less {k.productSource === "cost_per_item" ? "product costs" : "Shopify's product costs"}, your ad spend and your costs (Settings → Costs)
+            Revenue minus {k.productSource === "cost_per_item" ? "product costs" : "Shopify's product costs"}, your ad spend and your costs (Settings → Costs)
             {ov.modules.expenses?.complete ? ", which you've marked complete for these dates." : ". Only the costs in your list are taken off."}
           </>
         ) : (
@@ -553,12 +553,12 @@ function PlatformAds({ ov, provider, state, manage }: { ov: Overview; provider: 
   const sourced = p.demo ? undefined : ads.sourced?.find((x) => x.provider === provider);
   const more: Array<[string, string]> = totals
     ? [
-        ["Impressions", fmtNum(totals.impressions)],
-        ["CTR", fmtPct(totals.ctr)],
-        ["CPC", totals.cpc === null ? "—" : money(totals.cpc)],
-        ["CPM", totals.cpm === null ? "—" : money(totals.cpm)],
-        ["Conversions", fmtNum(totals.conversions)],
-        ["Conversion value", totals.conversionValue === null ? "—" : money(totals.conversionValue)],
+        ["Times shown", fmtNum(totals.impressions)],
+        ["Seen, then clicked", fmtPct(totals.ctr)],
+        ["Cost per click", totals.cpc === null ? "—" : money(totals.cpc)],
+        ["Per 1,000 times shown", totals.cpm === null ? "—" : money(totals.cpm)],
+        ["Results it counted", fmtNum(totals.conversions)],
+        ["Their value", totals.conversionValue === null ? "—" : money(totals.conversionValue)],
       ]
     : [];
   return (
@@ -570,7 +570,7 @@ function PlatformAds({ ov, provider, state, manage }: { ov: Overview; provider: 
           <Figure label={totals?.linkClicks !== null ? "Link clicks" : "Clicks"} value={clicks !== null ? fmtNum(clicks) : "—"} />
         </div>
         <div className="pl-3">
-          <Figure label="ROAS" value={fmtTimes(totals?.roas ?? null)} />
+          <Figure label="Return on ad spend" value={fmtTimes(totals?.roas ?? null)} />
         </div>
       </div>
       {more.length > 0 && (
@@ -590,7 +590,7 @@ function PlatformAds({ ov, provider, state, manage }: { ov: Overview; provider: 
         <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted" data-testid="home-ads-sourced">
           <SourceBadge provider={provider} source="shopify" />
           {plural(sourced.orders, "order")} · {fmtMoney(sourced.sales, ov.store.currency)} from {SITES[provider]}&apos;s tagged ads
-          {sourced.salesPerSpend !== null && <> · {fmtTimes(sourced.salesPerSpend)} the spend in sales</>}
+          {sourced.salesPerSpend !== null && <> · sales of {fmtTimes(sourced.salesPerSpend)} what the ads cost</>}
         </p>
       )}
       <FillChart min={150}>
@@ -685,7 +685,7 @@ function ShopifyAds({ ov, provider, state, manage }: { ov: Overview; provider: A
         </>
       )}
       <p className="mt-3 text-xs text-muted">
-        The visit Shopify recorded before each order (the last click). Ad spend, impressions, clicks and ROAS come only from {name} itself:{" "}
+        From the last click before each order, as Shopify recorded it. What the ads cost, how often they were shown and clicked, and what they returned come only from {name} itself:{" "}
         {lost ? `its access has ended, so reconnect it to bring them back.` : `connect it to add them.`}
       </p>
       {/* Meta, found through the store's Shopify connection: seen in these orders, or a sign-in of theirs to use here. */}
@@ -724,11 +724,11 @@ function MarketingAds({ ov, provider, state, manage }: { ov: Overview; provider:
           <Figure label="Clicks" value={or(t.clicks, fmtNum)} />
         </div>
         <div className="pl-3">
-          <Figure label="ROAS (its count)" value={or(t.roas, (n) => fmtTimes(n))} />
+          <Figure label="Return on ad spend (its count)" value={or(t.roas, (n) => fmtTimes(n))} />
         </div>
       </div>
       <p className="mt-3 text-xs text-muted" data-testid="home-ads-marketing-more">
-        {or(t.impressions, fmtNum)} impressions · CTR {or(t.ctr, fmtPct)} · CPC {or(t.cpc, money)}
+        Shown {or(t.impressions, fmtNum)} times · {or(t.ctr, fmtPct)} clicked · {or(t.cpc, money)} per click
         {orders && (orders.orders !== 0 || orders.sales !== 0) && <> · {money(orders.sales)} of your Shopify sales came from {SITES[provider]}</>}
       </p>
       {g.availability === "reported" && (
@@ -786,7 +786,7 @@ export function AdvertisingPerformance({ ov, manage }: { ov: Overview; manage: b
   const icon = <Disc icon={Megaphone} className="bg-sky-600 text-white dark:bg-sky-500" />;
   if (sources.every((s) => s.source === "none" && !s.marketing)) {
     return (
-      <HomeCard id="advertising" title="Advertising performance" sub="Ad spend, clicks and return on ad spend across your ad platforms." icon={icon}>
+      <HomeCard id="advertising" title="Advertising performance" sub="What your ads cost, and the sales they brought back." icon={icon}>
         <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border px-4 py-8 text-center">
           <span aria-hidden className="flex items-center gap-2">
             <GoogleAdsIcon size={22} />
@@ -811,7 +811,7 @@ export function AdvertisingPerformance({ ov, manage }: { ov: Overview; manage: b
     <HomeCard
       id="advertising"
       title="Advertising performance"
-      sub="Each platform's own figures once it's connected; until then, what its app reports to Shopify, or your Shopify orders that came from it."
+      sub="What your ads cost and the sales they brought back. Until you connect a platform, we show what Shopify knows about it."
       icon={icon}
       action={<DetailsLink href={`/advertising/${s.provider}`} />}
     >
@@ -877,8 +877,8 @@ export function PaidVsOrganic({ ov, currency, onOpen }: { ov: Overview; currency
   return (
     <HomeCard
       id="paid-organic"
-      title="Paid vs organic sales"
-      sub="Net sales by the visit Shopify recorded before each order: an ad, or a search, post or website."
+      title="Sales from ads vs free visits"
+      sub="Did the sale start with an ad you paid for, or a free visit (search, social post or another website)?"
       icon={<Disc icon={Split} className="bg-emerald-600 text-white dark:bg-emerald-500" />}
       action={<DetailsLink onClick={() => onOpen("channels")} />}
     >
@@ -889,7 +889,7 @@ export function PaidVsOrganic({ ov, currency, onOpen }: { ov: Overview; currency
               <Figure label="From paid ads" value={fmtShare(paid?.share ?? null)} change={<span className="text-xs tabular-nums text-muted">{paid ? money(paid.sales) : "—"}</span>} />
             </div>
             <div className="pl-4">
-              <Figure label="Organic" value={fmtShare(organic?.share ?? null)} change={<span className="text-xs tabular-nums text-muted">{organic ? money(organic.sales) : "—"}</span>} />
+              <Figure label="Organic (free visits)" value={fmtShare(organic?.share ?? null)} change={<span className="text-xs tabular-nums text-muted">{organic ? money(organic.sales) : "—"}</span>} />
             </div>
           </div>
           {/* The rows spread over what the card has left beside a taller panel, rather than a gap above the note. */}
@@ -924,7 +924,7 @@ export function TopProductsHome({ ov, currency, onOpen }: { ov: Overview; curren
     <HomeCard
       id="top-products"
       title="Top products"
-      sub="Your best sellers by net revenue."
+      sub="Your best sellers, by money taken after discounts and refunds."
       icon={<Disc icon={Package} className="bg-blue-600 text-white dark:bg-blue-500" />}
       action={<DetailsLink onClick={() => onOpen("products")}>View all</DetailsLink>}
     >

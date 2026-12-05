@@ -61,7 +61,7 @@ export function KpiCards({ a }: { a: StatementAnswer }) {
         tone="var(--good)"
         icon={<Wallet className="h-5 w-5" />}
         label="Revenue"
-        help="What you kept from your sales before any cost: your sales after discounts and returns, plus the shipping you charged. The sales tax you collected (GST or VAT) isn't yours, so it is left out."
+        help="What your sales brought in: your sales after discounts and returns, plus the shipping you charged. The sales tax you collected (GST or VAT) isn't yours, so it is left out."
         value={t.revenue === null ? <NeedsAttention what="Sales missing" /> : money(t.revenue)}
         note={
           t.totalSales !== null && t.taxes !== null ? (
@@ -84,8 +84,8 @@ export function KpiCards({ a }: { a: StatementAnswer }) {
       <Kpi
         tone="var(--violet)"
         icon={<Coins className="h-5 w-5" />}
-        label="Net Profit"
-        help="What is left for you: revenue less expenses."
+        label="Profit"
+        help="What you kept: your revenue less all your expenses."
         value={t.netProfit === null ? <NeedsAttention what="Can't work out yet" /> : money(t.netProfit)}
         valueTone={profitTone ? TONE_TEXT[profitTone] : undefined}
         note={
@@ -112,7 +112,7 @@ export function KpiCards({ a }: { a: StatementAnswer }) {
         tone="var(--info)"
         icon={<Percent className="h-5 w-5" />}
         label="Profit Margin"
-        help="Of every 100 of revenue, how much is profit. Above 20% is healthy for most online stores; under 10% is thin."
+        help="Out of every 100 of revenue, how much you kept as profit. Above 20% is healthy for most online stores; under 10% is thin."
         value={t.netMargin === null ? <span className="text-muted">—</span> : fmtPct(t.netMargin)}
         valueTone={profitTone ? TONE_TEXT[profitTone] : undefined}
         badge={
@@ -124,7 +124,7 @@ export function KpiCards({ a }: { a: StatementAnswer }) {
         }
         note={
           t.netMargin === null
-            ? "Shown once net profit is known."
+            ? "Shown once your profit is known."
             : `You ${t.netMargin < 0 ? "lose" : "keep"} ${fmtMoney(Math.abs(t.netMargin * 100), a.currency)} of every ${fmtMoney(100, a.currency)} of revenue.`
         }
         testid="pl-card-margin"

@@ -42,7 +42,7 @@ export function Requests({ base, tz, manage, onPending, onChanged }: { base: str
           <h2 id={`${id}-h`} className="home-h2">
             Change requests
           </h2>
-          <p className="mt-0.5 text-xs text-muted">Employees ask here when they forgot to clock in or out, or a time is wrong. Approving applies the new times.</p>
+          <p className="mt-0.5 text-xs text-muted">Staff ask here when they forgot to clock in or out, or a time is wrong. Approving swaps in the new times.</p>
         </div>
         <label className="min-w-[10rem]">
           <span className="sr-only">Show</span>

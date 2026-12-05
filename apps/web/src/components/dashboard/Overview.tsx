@@ -57,7 +57,7 @@ export function businessHealth(ov: Overview, currency: string): Check[] {
   }
   const f = m.funnel;
   if (f && f.visits > 0) {
-    out.push({ id: "conversion", topic: "shoppers", area: "Tracked visits that bought", health: "info", text: `${fmtPct(f.conversionRate)} of ${plural(f.visits, "visit")} ended in a purchase.` });
+    out.push({ id: "conversion", topic: "shoppers", area: "Visits that bought", health: "info", text: `${fmtPct(f.conversionRate)} of ${plural(f.visits, "visit")} ended in a purchase.` });
   }
   const cu = m.customers;
   if (cu && cu.current.returningCustomerRate !== null) {
@@ -283,16 +283,16 @@ export function OverviewDetail({ ov, currency, onOpen }: { ov: Overview; currenc
                 <Row label="Average order" now={s.current.averageOrderValue !== null ? money(s.current.averageOrderValue) : "—"} />
                 <Row label="Items sold" now={fmtNum(s.current.units)} />
                 {m.shopify_sessions?.current && (
-                  <Row label="Sessions (Shopify)" now={m.shopify_sessions.current.sessions !== null ? fmtNum(m.shopify_sessions.current.sessions) : "—"} />
+                  <Row label="Store visits (Shopify's count)" now={m.shopify_sessions.current.sessions !== null ? fmtNum(m.shopify_sessions.current.sessions) : "—"} />
                 )}
                 {m.shopify_sessions?.current && (
-                  <Row label="Conversion rate (Shopify)" now={fmtPct(m.shopify_sessions.current.conversionRate)} />
+                  <Row label="Visits that bought (Shopify's count)" now={fmtPct(m.shopify_sessions.current.conversionRate)} />
                 )}
                 {m.profit?.current && m.profit.current.grossProfit !== null && (
                   <Row label="Gross profit (Shopify)" now={money(m.profit.current.grossProfit)} />
                 )}
-                {f && <Row label="Tracked visits (pixel)" now={fmtNum(f.visits)} />}
-                {f && <Row label="Tracked visits that bought" now={fmtPct(f.conversionRate)} />}
+                {f && <Row label="Visits we tracked" now={fmtNum(f.visits)} />}
+                {f && <Row label="Visits that bought (tracked by us)" now={fmtPct(f.conversionRate)} />}
                 {m.ads && <Row label={adsLabel(`Ad spend (${m.ads.currency})`)} now={adsNow ? fmtMoney(adsNow.spend, m.ads.currency) : "Unavailable"} />}
                 {roasRows.map((r) => (
                   <Row key={r.label} label={r.label} now={r.now} />

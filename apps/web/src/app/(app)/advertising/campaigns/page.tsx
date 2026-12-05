@@ -15,7 +15,7 @@ export default function CampaignComparisonPage() {
     <>
       <AdvertisingHeader
         title="Campaign comparison"
-        sub="Every Meta Ads and Google Ads campaign of these dates side by side, on the measures that mean the same thing on both."
+        sub="All your Meta and Google ad campaigns for these dates side by side, so you can see which ones work best."
         r={s.dates}
         shown={s.shown}
         actions={

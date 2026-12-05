@@ -99,9 +99,9 @@ export default function GoogleAdsAnalyticsPage() {
           <>
             {a
               ? demo
-                ? `${a.account.name ?? a.account.accountId} · ${a.account.accountId} · simulated by bizinsights, not verified by Google · in ${currency}`
+                ? `${a.account.name ?? a.account.accountId} · ${a.account.accountId} · made-up demo data from bizinsights, not from Google · in ${currency}`
                 : `${a.account.name ?? a.account.accountId} · ${a.account.accountId} · in ${currency}`
-              : "Spend, clicks, conversions and campaigns for one Google Ads account."}
+              : "Spend, clicks, sales and sign-ups, and campaigns for one Google Ads account."}
             {a?.account.lastSyncedAt ? ` · figures updated ${fmtRelative(a.account.lastSyncedAt)}` : ""}
           </>
         }

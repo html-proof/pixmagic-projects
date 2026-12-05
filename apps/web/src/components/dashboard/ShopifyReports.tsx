@@ -45,20 +45,20 @@ export function ShopifySessionsCard({ m }: { m: ShopifySessionsModule }) {
   return (
     <Panel
       id="shopify-sessions"
-      title="Sessions and visitors (Shopify)"
-      help={`Shopify Analytics' own figures: online store sessions (one ends after 30 minutes idle), online store visitors (the different shoppers over the whole dates, as Shopify counts them: people, not sessions, and never a sum of the days) and its conversion rate, bot sessions left out by Shopify's own classification.${when ? ` ${when[0]!.toUpperCase()}${when.slice(1)}.` : ""}`}
+      title="Store visits and visitors (Shopify)"
+      help={`Shopify's own figures for your online store: visits (a visit ends after 30 minutes with nothing happening), visitors (the different people behind them over these dates) and how many visits bought. Visits by bots are left out.${when ? ` ${when[0]!.toUpperCase()}${when.slice(1)}.` : ""}`}
     >
       {!c ? (
         <Empty>{note}</Empty>
       ) : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label="Sessions" value={c.sessions === null ? "—" : fmtNum(c.sessions)} />
+          <Stat label="Visits" value={c.sessions === null ? "—" : fmtNum(c.sessions)} />
           <Stat label="Online store visitors" value={c.visitors === null ? "—" : fmtNum(c.visitors)} />
-          <Stat label="Conversion rate" value={fmtPct(c.conversionRate)} />
-          <Stat label="Pageviews" value={c.pageviews === null ? "—" : fmtNum(c.pageviews)} note={c.sessions && c.pageviews !== null ? `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(c.pageviews / c.sessions)} per session` : undefined} />
-          <Stat label="Added to cart" value={c.cartSessions === null ? "—" : fmtNum(c.cartSessions)} note="Sessions" />
-          <Stat label="Reached checkout" value={c.checkoutSessions === null ? "—" : fmtNum(c.checkoutSessions)} note="Sessions" />
-          <Stat label="Completed checkout" value={c.completedSessions === null ? "—" : fmtNum(c.completedSessions)} tone="good" note="Sessions" />
+          <Stat label="Visits that bought" value={fmtPct(c.conversionRate)} note="Out of every 100 visits, how many paid." />
+          <Stat label="Pages viewed" value={c.pageviews === null ? "—" : fmtNum(c.pageviews)} note={c.sessions && c.pageviews !== null ? `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(c.pageviews / c.sessions)} per visit` : undefined} />
+          <Stat label="Added to cart" value={c.cartSessions === null ? "—" : fmtNum(c.cartSessions)} note="Visits" />
+          <Stat label="Reached checkout" value={c.checkoutSessions === null ? "—" : fmtNum(c.checkoutSessions)} note="Visits" />
+          <Stat label="Completed checkout" value={c.completedSessions === null ? "—" : fmtNum(c.completedSessions)} tone="good" note="Visits" />
         </div>
       )}
     </Panel>

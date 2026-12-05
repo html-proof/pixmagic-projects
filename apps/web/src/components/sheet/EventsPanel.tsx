@@ -24,7 +24,7 @@ function Change({ now, before }: { now: SheetFigure; before: SheetFigure }) {
   if (c === null) return null;
   const up = c >= 0;
   return (
-    <span className={`ml-1 text-xs font-medium ${up ? "text-good" : "text-danger"}`} title="Against an average day without events">
+    <span className={`ml-1 text-xs font-medium ${up ? "text-good" : "text-danger"}`} title="Compared with an average day without events">
       {up ? "▲" : "▼"} {fmtPct(Math.abs(c))}
     </span>
   );
@@ -72,7 +72,7 @@ export function EventsPanel({
           <h2 id="events-heading" className="text-base font-semibold">
             Business events in these dates
           </h2>
-          <p className="mt-0.5 max-w-2xl text-sm text-muted">The days of your sales, campaigns, launches and holidays against the days without any: the store&apos;s own figures, a day at a time.</p>
+          <p className="mt-0.5 max-w-2xl text-sm text-muted">How the days of your sales, campaigns, launches and holidays did, compared with the days without any.</p>
         </div>
         {canEdit && (
           <button type="button" className="btn-secondary h-9 gap-2 px-3 text-sm" onClick={onAdd} data-print-hide>
@@ -91,13 +91,13 @@ export function EventsPanel({
         <>
           {on && off && withEvents && withoutEvents && (
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="sheet-event-comparison">
-              <Stat label="Net sales a day" on={fmtMoney(on.sales ?? null, currency)} off={fmtMoney(off.sales ?? null, currency)} change={<Change now={on.sales} before={off.sales} />} />
+              <Stat label="Sales a day" on={fmtMoney(on.sales ?? null, currency)} off={fmtMoney(off.sales ?? null, currency)} change={<Change now={on.sales} before={off.sales} />} />
               <Stat label="Orders a day" on={fmtNum(on.orders === undefined || on.orders === null ? null : Math.round(on.orders * 10) / 10)} off={fmtNum(off.orders === undefined || off.orders === null ? null : Math.round(off.orders * 10) / 10)} change={<Change now={on.orders} before={off.orders} />} />
-              {visitsTracked && <Stat label="Conversion rate" on={fmtPct(on.conversion)} off={fmtPct(off.conversion)} change={<Change now={on.conversion} before={off.conversion} />} />}
-              {on.adsShare !== undefined && <Stat label="Ads as share of sales" on={fmtPct(on.adsShare)} off={fmtPct(off.adsShare ?? null)} />}
+              {visitsTracked && <Stat label="Visits that bought" on={fmtPct(on.conversion)} off={fmtPct(off.conversion)} change={<Change now={on.conversion} before={off.conversion} />} />}
+              {on.adsShare !== undefined && <Stat label="Share of sales spent on ads" on={fmtPct(on.adsShare)} off={fmtPct(off.adsShare ?? null)} />}
               <p className="text-xs text-muted sm:col-span-2 lg:col-span-4">
                 {plural(withEvents.days, "day")} with an event, {plural(withoutEvents.days, "day")} without. A day with an event can differ for other reasons too (a weekend, a month&apos;s end), so read it beside the sheet.
-                {on.adsShare !== undefined && leftOut ? <span data-testid="sheet-events-left-out"> The ads&apos; share is of the spend shown. {leftOut}</span> : null}
+                {on.adsShare !== undefined && leftOut ? <span data-testid="sheet-events-left-out"> The share counts only the ad spend shown. {leftOut}</span> : null}
               </p>
             </div>
           )}
@@ -120,7 +120,7 @@ export function EventsPanel({
                   </div>
                   <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
                     <div>
-                      <dt className="text-xs text-muted">Net sales a day</dt>
+                      <dt className="text-xs text-muted">Sales a day</dt>
                       <dd className="font-semibold tabular-nums">
                         {fmtMoney(m.sales ?? null, currency)}
                         {off && <Change now={m.sales} before={off.sales} />}
@@ -132,13 +132,13 @@ export function EventsPanel({
                     </div>
                     {visitsTracked && (
                       <div>
-                        <dt className="text-xs text-muted">Conversion</dt>
+                        <dt className="text-xs text-muted">Visits that bought</dt>
                         <dd className="font-semibold tabular-nums">{fmtPct(m.conversion)}</dd>
                       </div>
                     )}
                     {m.adsShare !== undefined && (
                       <div title={leftOut ?? undefined}>
-                        <dt className="text-xs text-muted">Ads share</dt>
+                        <dt className="text-xs text-muted">Spent on ads</dt>
                         <dd className="font-semibold tabular-nums">{fmtPct(m.adsShare)}</dd>
                       </div>
                     )}

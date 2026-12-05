@@ -49,10 +49,10 @@ export function costGroups(t: ProfitLoss): CostGroup[] {
   const products = productCostsKnown(t);
   return [
     { key: "products", label: "Product costs", amount: products.amount, partial: products.partial, color: "var(--violet)", help: "What the items you sold cost you: each item at its cost per item in Shopify." },
-    { key: "variable", label: "Other variable costs", amount: t.yours.bySection.variable, color: "var(--viz-day-strong)", help: "Your costs that rise and fall with sales: shipping, packaging, payment fees and the like." },
-    { key: "fixed", label: "Fixed costs", amount: t.fixedCosts, color: "var(--rose)", help: "Costs you pay whatever you sell (rent, salaries, software), each day carrying its share." },
+    { key: "variable", label: "Other variable costs", amount: t.yours.bySection.variable, color: "var(--viz-day-strong)", help: "Costs that go up when you sell more: shipping, packaging, payment fees and the like." },
+    { key: "fixed", label: "Fixed costs", amount: t.fixedCosts, color: "var(--rose)", help: "Costs you pay however much you sell (rent, salaries, software), spread over the days." },
     { key: "advertising", label: "Advertising", amount: t.advertising, color: "var(--viz-day)", help: "Your connected ad accounts' spend, plus the advertising you added yourself." },
-    { key: "other", label: "Interest, tax and other", amount: t.belowOperating, color: "var(--muted)", help: "Loan interest, income tax, depreciation and the like." },
+    { key: "other", label: "Interest, tax and other", amount: t.belowOperating, color: "var(--muted)", help: "Loan interest, income tax, and the yearly wear on equipment you own (depreciation)." },
   ];
 }
 

@@ -137,8 +137,8 @@ function categoryOptions(section: ExpenseSection, customs: readonly CustomCatego
 /** What to say beside a category, where a cost could be counted twice. */
 const CATEGORY_HINT: Partial<Record<string, string>> = {
   marketing: "Spend in the Meta Ads and Google Ads accounts connected to bizinsights is already counted: add only ads paid elsewhere (TikTok, influencers, print…).",
-  ad_spend_adjustment: "Changes the synced ad spend without touching it: a positive amount adds to it, below 0 takes off (a credit from the platform). Paid once.",
-  product_cost_adjustment: "Changes Shopify's product costs without touching them: a positive amount adds to them, below 0 takes off. Each product's cost per item in Shopify is already counted.",
+  ad_spend_adjustment: "Corrects the ad spend that comes from your ad accounts: a positive amount adds to it, a negative one takes off (a credit from the platform, say). Paid once.",
+  product_cost_adjustment: "Corrects Shopify's product costs: a positive amount adds to them, a negative one takes off. Each product's cost per item in Shopify is already counted.",
   payment_fees: "Shopify Payments' fees aren't read from Shopify: add them here, as a percentage of sales or an amount per order.",
 };
 
@@ -211,6 +211,7 @@ export function CostFields({
             </button>
           ))}
         </div>
+        <p className="text-xs text-muted">Variable costs go up as you sell more (shipping, packaging, fees); fixed costs stay the same however much you sell (rent, software, wages).</p>
       </fieldset>
 
       <div className="space-y-1 sm:col-span-2">
@@ -283,7 +284,7 @@ export function CostFields({
             </button>
           ))}
         </div>
-        {draft.method !== "amount" && <p className="text-xs text-muted">Worked out from each day&apos;s sales, from its start date to its end date (a day whose refunds outweigh its sales carries none).</p>}
+        {draft.method !== "amount" && <p className="text-xs text-muted">Worked out from each day&apos;s sales between the start and end dates (a day with more refunds than sales counts nothing).</p>}
       </fieldset>
 
       <label className="space-y-1">
@@ -300,7 +301,7 @@ export function CostFields({
           onChange={(e) => set({ amount: e.target.value })}
           data-testid="cost-amount"
         />
-        {once && <span className="block text-xs text-muted">Below 0 for a refund or a credit.</span>}
+        {once && <span className="block text-xs text-muted">Use a negative amount for a refund or a credit.</span>}
       </label>
       {draft.method === "percent" ? (
         <label className="space-y-1">

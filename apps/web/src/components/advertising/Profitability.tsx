@@ -11,7 +11,7 @@ import { fmtMoney, fmtPct } from "@/lib/api";
 import { BEING_READ, UNAVAILABLE } from "@/components/dashboard/AdsCommon";
 import { shownFigures } from "@/components/dashboard/adFigures";
 import { DemoChip } from "@/components/dashboard/Advertising";
-import { fmtTimes } from "@/components/dashboard/format";
+import { fmtMoneyWhole, fmtTimes } from "@/components/dashboard/format";
 import { costsOf, leftOutOf, leftOutWords, profitOf, type CostState, type ProductCostState } from "@/components/dashboard/profitFigures";
 import type { AdFigures, AdsModule, Overview } from "@/components/dashboard/types";
 import { AdCard, CardLink } from "./AdCard";
@@ -81,50 +81,50 @@ export function ProfitSummary({ ov, full = false }: { ov: Overview; full?: boole
   return (
     <AdCard
       id="ads-profit"
-      title="Profitability summary"
-      sub="What the ads bring back against what they cost, then your whole store's profit."
+      title="Are your ads making money?"
+      sub="What your ads brought in against what they cost, then your whole store's profit."
       icon={Coins}
       tint="green"
       action={full ? undefined : <CardLink href="/advertising/profitability">View details</CardLink>}
     >
       <div className="space-y-2">
         <p className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-muted">
-          From the platforms&apos; purchases {a?.demo && <DemoChip small />}
+          From the ad platforms&apos; own sales count {a?.demo && <DemoChip small />}
         </p>
         {a && apart ? (
           <PlatformClaims a={a} margin={margin} leftOut={leftOut} />
         ) : r ? (
           <>
             <Line label="Ad spend" sub={leftOut} value={adMoney(r.spend)} testid="profit-ad-spend" />
-            <Line label="Attributed revenue" sub="Purchase value, the platforms' own count" value={adMoney(r.value)} testid="profit-attributed" />
-            <Line label="ROAS" sub="Attributed revenue ÷ ad spend" value={r.roas === null ? "—" : fmtTimes(r.roas)} />
-            <Line strong label="Advertising profit before product costs" value={adMoney(r.afterSpend)} tone={r.afterSpend < 0 ? "bad" : undefined} testid="profit-after-spend" />
+            <Line label="Sales from your ads" sub="As Meta and Google count them" value={adMoney(r.value)} testid="profit-attributed" />
+            <Line label={`Sales per ${fmtMoneyWhole(1, a?.currency ?? currency)} spent (ROAS)`} sub="Higher is better" value={r.roas === null ? "—" : fmtTimes(r.roas)} />
+            <Line strong label="Left after ad spend (before product costs)" value={adMoney(r.afterSpend)} tone={r.afterSpend < 0 ? "bad" : undefined} testid="profit-after-spend" />
             {r.afterProducts !== null && r.breakEven !== null ? (
               <>
                 <Line
-                  label="After product costs (estimate)"
-                  sub={`At Shopify's ${fmtPct(margin)} margin on sales with a cost`}
+                  label="Left after product costs (estimate)"
+                  sub={`Using your ${fmtPct(margin)} profit margin from Shopify`}
                   value={adMoney(r.afterProducts)}
                   tone={r.afterProducts < 0 ? "bad" : "good"}
                   testid="profit-after-products"
                 />
-                <Line label="Break-even ROAS" sub="The ROAS that just pays for the products sold" value={fmtTimes(r.breakEven)} testid="profit-break-even" />
+                <Line label={`Break-even sales per ${fmtMoneyWhole(1, a?.currency ?? currency)}`} sub="Below this, the ads lose money once products are paid for" value={fmtTimes(r.breakEven)} testid="profit-break-even" />
               </>
             ) : (
               <p className="px-0.5 text-[11px] text-muted">
-                {a?.demo ? "Not set against your store with the demo's simulated spend." : "What's left after product costs needs Shopify's profit report with a cost per item on the products sold."}
+                {a?.demo ? "Not compared with your store, because the demo's spend is made up." : "To see what's left after product costs, add a cost per item to your products in Shopify."}
               </p>
             )}
           </>
         ) : (
-          <p className="px-0.5 text-sm text-muted">{a ? BEING_READ : "No ad account connected: nothing spent to set against."}</p>
+          <p className="px-0.5 text-sm text-muted">{a ? BEING_READ : "No ad account connected, so there's no ad spend to compare."}</p>
         )}
       </div>
       <div className="mt-4 space-y-2 border-t border-border pt-3">
         <p className="text-[11px] font-medium uppercase tracking-wide text-muted">Your whole store (Shopify)</p>
         {profit ? (
           <>
-            <Line label="Revenue" sub="Net sales, shipping and fees, without tax" value={money(profit.revenue)} />
+            <Line label="Money in" sub="Net sales, shipping and fees, without tax" value={money(profit.revenue)} />
             {costsOn && <Line label="Product costs" value={k.productCosts !== null ? money(k.productCosts) : PRODUCT_WORDS[k.productState as Exclude<ProductCostState, "known">]} />}
             <Line label="Ad spend" sub={leftOutWords(k.adLeftOut)} value={k.adSpend !== null ? money(k.adSpend) : AD_WORDS[k.adState as Exclude<CostState, "known">]} testid="profit-store-ad-spend" />
             <Line label="Shopify and payment fees" sub="Your costs: Shopify plan, apps, payment fees" value={none ? "None entered" : money(fees)} />
@@ -144,11 +144,11 @@ export function ProfitSummary({ ov, full = false }: { ov: Overview; full?: boole
             )}
           </>
         ) : (
-          <p className="px-0.5 text-sm text-muted">Net profit needs your store&apos;s sales and costs, which you aren&apos;t shown.</p>
+          <p className="px-0.5 text-sm text-muted">You don&apos;t have access to the store&apos;s sales and costs, so net profit isn&apos;t shown.</p>
         )}
       </div>
       <p className="mt-3 text-xs text-muted">
-        A ROAS above 1 means the platforms credit more in purchases than the ads cost, not that you made money: the products, fees and your other costs come out of it first.
+        Getting more back in sales than you spend on ads doesn&apos;t mean you made money: products, fees and your other costs come out of it first.
       </p>
       {full && a && <ByPlatform a={a} margin={margin} />}
     </AdCard>
@@ -167,7 +167,7 @@ function PlatformClaims({ a, margin, leftOut }: { a: AdsModule; margin: number |
   const names = a.byProvider.map((p) => PLATFORM[p.provider].name).join(" and ");
   return (
     <>
-      <Line label="Ad spend" sub={leftOut ?? "Every platform, added up"} value={spend === null ? UNAVAILABLE : money(spend)} testid="profit-ad-spend" />
+      <Line label="Ad spend" sub={leftOut ?? "All platforms added up"} value={spend === null ? UNAVAILABLE : money(spend)} testid="profit-ad-spend" />
       {a.byProvider.map((p) => {
         const name = PLATFORM[p.provider].name;
         const t = shownFigures(p).totals;
@@ -175,24 +175,24 @@ function PlatformClaims({ a, margin, leftOut }: { a: AdsModule; margin: number |
         return (
           <Fragment key={p.provider}>
             <Line
-              label={`${name} attributed revenue`}
-              sub={r ? `Its own claim · ROAS ${r.roas === null ? "—" : fmtTimes(r.roas)} on ${money(r.spend)} spent` : "Its own claim"}
+              label={`Sales ${name} says its ads brought`}
+              sub={r ? `${name}'s own count · ${r.roas === null ? "—" : fmtTimes(r.roas)} back on ${money(r.spend)} spent (ROAS)` : `${name}'s own count`}
               value={!t ? UNAVAILABLE : t.purchaseValue === null ? BEING_READ : money(t.purchaseValue)}
               testid={`profit-attributed-${p.provider}`}
             />
-            {r && <Line strong label={`${name} profit before product costs`} sub="Its attributed revenue less its spend" value={money(r.afterSpend)} tone={r.afterSpend < 0 ? "bad" : undefined} testid={`profit-after-spend-${p.provider}`} />}
+            {r && <Line strong label={`${name}: left after ad spend`} sub="Its sales minus its spend, before product costs" value={money(r.afterSpend)} tone={r.afterSpend < 0 ? "bad" : undefined} testid={`profit-after-spend-${p.provider}`} />}
           </Fragment>
         );
       })}
       {breakEven !== null ? (
-        <Line label="Break-even ROAS" sub="The ROAS that just pays for the products sold, for each platform" value={fmtTimes(breakEven)} testid="profit-break-even" />
+        <Line label={`Break-even sales per ${fmtMoneyWhole(1, a.currency)}`} sub="Below this, a platform's ads lose money once products are paid for" value={fmtTimes(breakEven)} testid="profit-break-even" />
       ) : (
         <p className="px-0.5 text-[11px] text-muted">
-          {a.demo ? "Not set against your store with the demo's simulated spend." : "What's left after product costs needs Shopify's profit report with a cost per item on the products sold."}
+          {a.demo ? "Not compared with your store, because the demo's spend is made up." : "To see what's left after product costs, add a cost per item to your products in Shopify."}
         </p>
       )}
       <p className="px-0.5 text-[11px] text-muted" data-testid="profit-claims-apart">
-        {names} each credit purchases to their own ads by their own rules and can both claim the same order, so their attributed revenue is never added up here. Your store&apos;s sales below count
+        {names} each count sales by their own rules and both can claim the same order, so their sales are never added up here. Your store&apos;s sales below count
         every order once.
       </p>
     </>
@@ -211,11 +211,11 @@ function ByPlatform({ a, margin }: { a: AdsModule; margin: number | null }) {
             <tr>
               <th className="px-1 pb-2 font-normal">Platform</th>
               <th className="px-1 pb-2 text-right font-normal">Spend</th>
-              <th className="px-1 pb-2 text-right font-normal">Attributed revenue (platform&apos;s count)</th>
-              <th className="px-1 pb-2 text-right font-normal">ROAS</th>
-              <th className="px-1 pb-2 text-right font-normal">Before product costs</th>
-              {margin !== null && <th className="px-1 pb-2 text-right font-normal">After product costs (estimate)</th>}
-              <th className="px-1 pb-2 text-right font-normal">Sales Shopify credits to its tagged ads</th>
+              <th className="px-1 pb-2 text-right font-normal">Sales from ads (platform&apos;s count)</th>
+              <th className="px-1 pb-2 text-right font-normal">Sales per {fmtMoneyWhole(1, a.currency)} (ROAS)</th>
+              <th className="px-1 pb-2 text-right font-normal">Left after ad spend</th>
+              {margin !== null && <th className="px-1 pb-2 text-right font-normal">Left after product costs (estimate)</th>}
+              <th className="px-1 pb-2 text-right font-normal">Sales from tagged ads (Shopify&apos;s count)</th>
             </tr>
           </thead>
           <tbody>

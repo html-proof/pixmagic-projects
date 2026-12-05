@@ -115,13 +115,13 @@ function unreadSalesNote(s: { salesPending?: number; salesUnread?: number }): st
 function FigureStats({ f, currency, repeatNote, sales, ordersNote }: { f: CustomerFigures; currency: string; repeatNote: string; sales?: { salesPending?: number; salesUnread?: number }; ordersNote: string }) {
   return (
     <>
-      <Stat label="Repeat purchase rate" value={fmtPct(f.repeatRate)} note={`${repeatNote} ${fmtNum(f.repeatCustomers)} of ${plural(f.customers, "customer")}.`} />
+      <Stat label="Bought again" value={fmtPct(f.repeatRate)} note={`${repeatNote} ${fmtNum(f.repeatCustomers)} of ${plural(f.customers, "customer")}.`} />
       {f.ordersPerCustomer !== undefined && <Stat label="Orders per customer" value={fmtEach(f.ordersPerCustomer)} note={ordersNote} />}
       {f.netSalesPerCustomer !== undefined && (
         <Stat
           label="Net sales per customer"
           value={f.netSalesPerCustomer === null ? "—" : fmtMoney(f.netSalesPerCustomer, currency)}
-          note={(f.netSalesPerCustomer === null && sales ? unreadSalesNote(sales) : null) ?? (f.customers ? "After discounts and returns, before tax and shipping." : "No customers to divide by.")}
+          note={(f.netSalesPerCustomer === null && sales ? unreadSalesNote(sales) : null) ?? (f.customers ? "Average spent by each, after discounts and returns, before tax and shipping." : "No customers yet.")}
         />
       )}
     </>
@@ -142,7 +142,7 @@ function Coverage({ r }: { r: CustomerAnalytics }) {
       </p>
       {r.historyAccess && r.historyAccess !== "granted" && (
         <p>
-          Shopify shares only the last 60 days of orders with an app until the store grants it full order history: first purchases before that can&apos;t be seen, and each month from now on adds a cohort.
+          Shopify shares only the last 60 days of orders with an app until the store grants it full order history: first purchases before that can&apos;t be seen, and each month from now on adds a row.
           {r.historyAccess === "requestable" ? " An owner or admin can import the full history from the line at the top of this page." : null}
           {r.historyAccess === "reconnect" ? " Reconnecting the store imports the full history." : null}
           {r.historyAccess === "awaiting_shopify" ? " Shopify has to approve bizinsights for full order history first: there's nothing to turn on yet." : null}
@@ -162,7 +162,7 @@ export function RepeatCustomers({ currency, live }: { currency: string; live: Li
     <Panel
       id="d-customer-value"
       title="Repeat customers"
-      help="From the orders bizinsights holds, each customer counted once. A repeat customer placed two orders or more. Cancelled orders count as orders, as in Shopify; orders of gift cards only don't. Historical figures only: nothing here is a forecast."
+      help="Customers who came back for another order. Each customer is counted once, from the orders bizinsights has. Cancelled orders count, as in Shopify; orders of only gift cards don't."
     >
       {live.error && !r && <p role="alert">Repeat customers could not be loaded: {live.error.message}</p>}
       {live.failing && r && <p role="status">Refresh is delayed. Showing the last successful response.</p>}
@@ -187,7 +187,7 @@ export function RepeatCustomers({ currency, live }: { currency: string; live: Li
               <>
                 {d.clamped && <p className="mb-2 text-xs text-muted">Counted from {fmtDay(d.from)}: earlier orders in these dates don&apos;t say who placed them.</p>}
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <FigureStats f={d.figures} currency={currency} repeatNote="Ordered twice or more in these dates:" sales={d} ordersNote="Their orders in these dates ÷ customers." />
+                  <FigureStats f={d.figures} currency={currency} repeatNote="Ordered twice or more in these dates:" sales={d} ordersNote="On average, how many orders each placed in these dates." />
                   {d.withoutCustomer !== undefined && (
                     <Stat label="Orders without a known customer" value={fmtNum(d.withoutCustomer)} note="Guest checkouts, and deleted or redacted customers: in no figure here." />
                   )}
@@ -200,16 +200,16 @@ export function RepeatCustomers({ currency, live }: { currency: string; live: Li
               <h3 id="d-customer-value-acquired" className="mb-2 text-sm font-medium">Customers who first bought since {fmtDay(c.from)}</h3>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <Stat label="Customers" value={fmtNum(c.acquired.customers)} note="Their first purchase ever was since then." />
-                <FigureStats f={c.acquired} currency={currency} repeatNote="Bought again since:" sales={c} ordersNote="All their orders so far ÷ customers." />
+                <FigureStats f={c.acquired} currency={currency} repeatNote="Bought again since:" sales={c} ordersNote="On average, how many orders each has placed so far." />
               </div>
               {c.returningFromBefore > 0 && (
                 <p className="mt-2 text-xs text-muted">
-                  {plural(c.returningFromBefore, "more customer", "more customers")} ordered since {fmtDay(c.from)} whose first purchase was earlier: they&apos;re in no cohort.
+                  {plural(c.returningFromBefore, "more customer", "more customers")} ordered since {fmtDay(c.from)} whose first purchase was earlier: they aren&apos;t counted here.
                 </p>
               )}
             </section>
           )}
-          <p className="text-xs text-muted">Customers are known on orders from {fmtDay(r.customersFrom)}. Monthly cohorts, below, say why not earlier.</p>
+          <p className="text-xs text-muted">Customers are known on orders from {fmtDay(r.customersFrom)}. The table below says why not earlier.</p>
         </div>
       )}
     </Panel>
@@ -263,26 +263,26 @@ export function MonthlyCohorts({ currency, live, months, onMonths }: { currency:
   return (
     <Panel
       id="d-cohorts"
-      title="Monthly cohorts"
-      help="Customers grouped by the month of their first purchase ever. Month 0 is that month itself (orders after the first one), month 1 the next calendar month, and so on. Each cell is the share of the cohort who ordered in that month, or, for net sales, what a customer of the cohort has spent so far, first order included. The same whatever dates are picked above."
+      title="Customers by month of first order"
+      help="Your customers grouped by the month of their first order. Month 0 is that same month (orders after the first one), Month 1 the month after, and so on. Each box shows how many of the group ordered again that month, or, for spend, what each of them has spent so far, first order included. It doesn't change with the dates picked above."
       aside={
         <div className="flex flex-wrap items-center gap-2">
-          {money && <ChartChoice label="Cohort figure" value={measure} options={[["rate", "Customers back"], ["value", "Net sales per customer"]]} onChange={setMeasure} />}
+          {money && <ChartChoice label="What the boxes show" value={measure} options={[["rate", "Customers who came back"], ["value", "Spent per customer"]]} onChange={setMeasure} />}
           <ChartChoice label="Months shown" value={String(months) as "6" | "12" | "24"} options={MONTH_CHOICES} onChange={(v) => onMonths(Number(v))} />
           {allowed("reports.export") && items.length > 0 && <button type="button" className="rounded border px-3 py-1" onClick={csv}>Export CSV</button>}
         </div>
       }
     >
-      {live.error && !r && <p role="alert">Cohorts could not be loaded: {live.error.message}</p>}
+      {live.error && !r && <p role="alert">This table could not be loaded: {live.error.message}</p>}
       {!r ? (
-        !live.error && <div aria-label="Loading cohorts" className="h-48 animate-pulse rounded bg-border" />
+        !live.error && <div aria-label="Loading customers by first-order month" className="h-48 animate-pulse rounded bg-border" />
       ) : !r.cohorts || items.length === 0 ? (
-        <p className="text-sm">No cohorts yet: they start with the first month whose orders say who placed them.</p>
+        <p className="text-sm">Nothing to show yet: this fills in from the first month whose orders say which customer placed them.</p>
       ) : (
         <>
           {showValue && unreadNote && (
             <p role="status" className="mb-3 text-sm">
-              {unreadNote} A cohort with any of them shows — for net sales per customer; the others are complete.
+              {unreadNote} A month with any of them shows — for spend per customer; the others are complete.
             </p>
           )}
           <div className="max-h-[620px] overflow-auto" data-testid="cohort-table">
@@ -331,8 +331,8 @@ export function MonthlyCohorts({ currency, live, months, onMonths }: { currency:
           <div className="mt-4 space-y-1 text-xs text-muted">
             <p>
               {showValue
-                ? "Net sales: product sales after discounts and returns (returns made since included), before tax and shipping, counted in the month of the order. Not Shopify's \"amount spent\", which includes them."
-                : "Darker: a larger share of the cohort ordered that month. Month 0 counts only orders after the first one; the current month is still running."}
+                ? "Spend: what they paid for products, after discounts and returns, before tax and shipping. Shopify's \"amount spent\" includes tax and shipping, so it is higher."
+                : "Darker boxes: more of that group ordered that month. Month 0 counts only orders after the first one; this month isn't over yet."}
               {items.some((c) => c.partial) ? ` A month marked "from" began before customers were known: its earlier first-time buyers aren't in it.` : ""} {money ? currency : null}
             </p>
             <Coverage r={r} />

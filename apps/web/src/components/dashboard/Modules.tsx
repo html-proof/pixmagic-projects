@@ -95,10 +95,10 @@ export function TrafficSplitBar({ split, currency, fill = false }: { split: NonN
 export function TrafficSplitNote() {
   return (
     <p className="mt-3 text-xs text-muted">
-      Last click: the visit Shopify recorded just before each order, not what Meta or Google credit to their ads (they also count earlier clicks and views).
-      &ldquo;Paid&rdquo; is a link tagged as an ad: Google adds its click id by itself; for Facebook and Instagram, add URL parameters such as utm_medium=paid, or their
-      sales count as organic. Organic is search, social posts and other websites; orders without a recorded visit (point of sale, draft orders, apps) are &ldquo;Not
-      recorded&rdquo;.
+      Based on the last click before each order, as Shopify recorded it, so it can differ from what Meta or Google say their ads brought.
+      &ldquo;Paid&rdquo; means a link tagged as an ad: Google tags its ads by itself; for Facebook and Instagram, add utm_medium=paid to your ad links, or those
+      sales show as organic. Organic means free visits: search, social posts and other websites. Orders with no recorded visit (in-person sales, draft orders, apps)
+      show as &ldquo;Not recorded&rdquo;.
     </p>
   );
 }
@@ -124,7 +124,7 @@ export function TrafficCard({ m, currency }: { m: TrafficModule; currency: strin
       )}
       {m.split && m.items.length > 0 && (
         <div className="mb-5">
-          <h3 className="mb-2 text-sm font-medium">Paid vs organic</h3>
+          <h3 className="mb-2 text-sm font-medium">From ads vs free visits</h3>
           <TrafficSplitBar split={m.split} currency={currency} />
         </div>
       )}

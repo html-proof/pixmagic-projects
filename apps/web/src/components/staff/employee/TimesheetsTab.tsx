@@ -59,10 +59,10 @@ export function TimesheetsTab({ employee, config }: { employee: EmployeeRow; con
               <tr>
                 <Th>Day</Th>
                 <Th>Hours</Th>
-                <Th right>Worked</Th>
+                <Th right>Hours worked</Th>
                 <Th right>Unpaid breaks</Th>
                 <Th>Approval</Th>
-                <Th>Flags</Th>
+                <Th>Things to check</Th>
               </tr>
             </thead>
             <tbody>
@@ -76,7 +76,7 @@ export function TimesheetsTab({ employee, config }: { employee: EmployeeRow; con
                   <Td right>{s.unpaidBreakSeconds ? fmtHours(s.unpaidBreakSeconds) : "—"}</Td>
                   <Td>
                     {s.open ? <span className="text-xs text-muted">In progress</span> : <ApprovalBadge status={s.approvalStatus} />}
-                    {s.locked && <p className="mt-1 text-[11px] text-muted">In approved payroll</p>}
+                    {s.locked && <p className="mt-1 text-[11px] text-muted">In an approved pay run</p>}
                   </Td>
                   <Td>
                     <div className="flex flex-col gap-1">

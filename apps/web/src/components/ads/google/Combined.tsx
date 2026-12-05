@@ -27,12 +27,12 @@ export function CombinedSection({ days, totals, note, campaigns, daily, currency
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="ga-combined-totals">
         <Stat label="Demo store revenue (net sales)" value={w.money(totals.netSales)} note="Simulated" />
         <Stat label="Google Ads spend (demo)" value={w.money(totals.spend)} note="Simulated" />
-        <Stat label="Advertising conversions (modeled)" value={fmtNum(totals.adOrders)} note={`of ${fmtNum(totals.orders)} store orders (${w.pct(totals.adOrderShare)})`} />
-        <Stat label="Advertising conversion value" value={w.money(totals.adSales)} note="Modeled attribution" />
-        <Stat label="ROAS" value={w.times(totals.roas)} note="Conversion value ÷ spend" />
-        <Stat label="Customer acquisition cost" value={w.money(totals.cac)} note="Spend ÷ attributed orders" />
-        <Stat label="Marketing efficiency (MER)" value={w.times(totals.mer)} note="Net sales ÷ spend" />
-        <Stat label="Ads as share of sales" value={w.pct(totals.shareOfSales)} note="Spend ÷ net sales" />
+        <Stat label="Orders credited to ads (modeled)" value={fmtNum(totals.adOrders)} note={`of ${fmtNum(totals.orders)} store orders (${w.pct(totals.adOrderShare)})`} />
+        <Stat label="Sales credited to ads" value={w.money(totals.adSales)} note="Modeled attribution" />
+        <Stat label="Sales vs spend (ROAS)" value={w.times(totals.roas)} note="Ad sales divided by spend" />
+        <Stat label="Cost per order from ads" value={w.money(totals.cac)} note="Spend divided by orders credited to ads" />
+        <Stat label="Store sales vs ad spend (MER)" value={w.times(totals.mer)} note="All net sales divided by spend" />
+        <Stat label="Ad spend as % of sales" value={w.pct(totals.shareOfSales)} note="Spend out of net sales" />
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <div className="min-w-0 rounded-lg border border-border p-3" data-testid="ga-combined-spend-vs-revenue">
@@ -97,9 +97,9 @@ export function CombinedSection({ days, totals, note, campaigns, daily, currency
                 <tr>
                   <th className="px-1 pb-2 font-normal">Campaign</th>
                   <th className="px-1 pb-2 text-right font-normal">Spend</th>
-                  <th className="px-1 pb-2 text-right font-normal">Attributed conversion value (modeled)</th>
-                  <th className="px-1 pb-2 text-right font-normal">Conversions</th>
-                  <th className="px-1 pb-2 text-right font-normal">ROAS</th>
+                  <th className="px-1 pb-2 text-right font-normal">Sales credited to ads (modeled)</th>
+                  <th className="px-1 pb-2 text-right font-normal">Sales &amp; sign-ups</th>
+                  <th className="px-1 pb-2 text-right font-normal">Sales vs spend (ROAS)</th>
                 </tr>
               </thead>
               <tbody>
