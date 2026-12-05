@@ -125,7 +125,7 @@ test("an owner shares Customers and Products with a client, changes it while the
   // Opened from the link: their notifications, but no account pages (they never signed in to one).
   await expect(nav.getByRole("link", { name: "Notifications" })).toBeVisible();
   await expect(guest.getByTestId("member-badge")).toContainText("no sign-in needed");
-  for (const hidden of ["Sales & Orders", "Advertising", "Discounts", "Analytics", "Team & Access", "Settings", "WhatsApp", "Business Overview", "My Account"]) {
+  for (const hidden of ["Sales", "Advertising", "Discounts", "Analytics", "Team & Access", "Settings", "WhatsApp", "Business Overview", "My Account"]) {
     await expect(nav.getByRole("link", { name: hidden, exact: true }), hidden).toHaveCount(0);
   }
   const { rows } = await db.query("SELECT m.role, m.permissions FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = $1", [client]);
@@ -281,7 +281,7 @@ test("a browser signed in to another account opens a shared link: the account st
   await expect(shared.getByTestId("member-badge")).toContainText("View only");
   const nav = sidebar(shared);
   await expect(nav.getByRole("link", { name: "Products" })).toBeVisible();
-  for (const hidden of ["Sales & Orders", "Customers", "Advertising", "Team & Access", "Settings"]) await expect(nav.getByRole("link", { name: hidden, exact: true }), hidden).toHaveCount(0);
+  for (const hidden of ["Sales", "Customers", "Advertising", "Team & Access", "Settings"]) await expect(nav.getByRole("link", { name: hidden, exact: true }), hidden).toHaveCount(0);
   // Nothing can be changed from it, whatever is tried.
   const tryInvite = await shared.evaluate(async (w) => {
     const r = await fetch(`/api/workspaces/${w}/team/invitations`, { method: "POST", headers: { "content-type": "application/json", "x-bi-context": "shared" }, body: JSON.stringify({ email: "x@example.com", role: "viewer", permissions: [] }) });

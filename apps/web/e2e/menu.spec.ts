@@ -33,7 +33,7 @@ test("the menu lists the everyday pages, folds the rest, and every page is still
   await expect(nav).toHaveAttribute("data-menu", "short");
 
   // The everyday pages are listed; the others wait in their groups.
-  for (const name of ["Dashboard", "Sales & Orders", "Products", "Customers", "Advertising"]) await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
+  for (const name of ["Dashboard", "Sales", "Products", "Customers", "Advertising"]) await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
   for (const name of ["Orders", "Shipping", "Business Overview", "Integrations", "Team & Access"]) await expect(nav.getByRole("link", { name, exact: true }), name).toHaveCount(0);
 
   // A group opens with a click, and is still open after a reload: the device remembers.
@@ -59,19 +59,24 @@ test("the menu lists the everyday pages, folds the rest, and every page is still
 
   // "Show every page" brings back the whole list, kept on the device; "Show fewer pages" returns.
   await showEveryPage(page);
-  for (const name of ["Business Overview", "Orders", "Shipping", "Sales channels", "Integrations", "Team & Access"]) await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
+  for (const name of ["Orders", "Shipping", "Sales channels", "Integrations", "Team & Access"]) await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
+  // The Dashboard holds the Business overview: one entry for both, in either layout.
+  await expect(nav.getByRole("link", { name: "Business Overview", exact: true })).toHaveCount(0);
   await expect(nav.getByTestId("menu-group-store")).toHaveCount(0);
   await page.reload();
   await expect(nav).toHaveAttribute("data-menu", "full");
   await nav.getByTestId("menu-layout-switch").click();
   await expect(nav).toHaveAttribute("data-menu", "short");
-  await expect(nav.getByRole("link", { name: "Business Overview", exact: true })).toHaveCount(0);
 
   // A folded page opens as it always did.
   await openMenuGroup(page, "reports");
-  await nav.getByRole("link", { name: "Business Overview", exact: true }).click();
-  await expect(page).toHaveURL(/view=overview/);
-  await expect(nav.getByRole("link", { name: "Business Overview", exact: true })).toHaveAttribute("aria-current", "page");
+  await nav.getByRole("link", { name: "Discounts", exact: true }).click();
+  await expect(page).toHaveURL(/view=discounts/);
+  await expect(nav.getByRole("link", { name: "Discounts", exact: true })).toHaveAttribute("aria-current", "page");
+
+  // The Business overview's own page (an old link) lights the Dashboard, its one entry.
+  await page.goto("/dashboard?view=overview");
+  await expect(nav.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
 test("the sidebar narrows to its icons and widens again", async ({ page }) => {
@@ -86,8 +91,8 @@ test("the sidebar narrows to its icons and widens again", async ({ page }) => {
   await expect(aside).toHaveAttribute("data-rail", "on");
   expect((await aside.boundingBox())!.width).toBeLessThan(wide / 2);
   // Every icon keeps its page's name, for a screen reader and on hover.
-  const sales = nav.getByRole("link", { name: "Sales & Orders", exact: true });
-  await expect(sales).toHaveAttribute("title", "Sales & Orders");
+  const sales = nav.getByRole("link", { name: "Sales", exact: true });
+  await expect(sales).toHaveAttribute("title", "Sales");
   // Kept on the device.
   await page.reload();
   await expect(aside).toHaveAttribute("data-rail", "on");

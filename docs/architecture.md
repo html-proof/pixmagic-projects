@@ -228,9 +228,9 @@ Profile, and "Switch to light mode" in search.
 **Finding your way (2026-11-11).** Every page keeps its name, its address and its place in the menu's
 whole list; what changed is how much of the list is read at once.
 - **The short menu** (`SIMPLE_MENU` in lib/features.ts; the rules, tested, in `lib/menu.ts`; drawn by
-  `AppShell.tsx`). The sidebar lists the everyday pages (Dashboard, Sales & Orders, Products,
+  `AppShell.tsx`). The sidebar lists the everyday pages (Dashboard, Sales, Products,
   Customers, Inventory or Stock, Advertising, Profit & Loss) and folds the rest into four groups:
-  More reports (Business Overview, Discounts, Shopping Funnel), Store (Orders,
+  More reports (Discounts, Shopping Funnel; Business Overview only for a member without the Dashboard, 2026-12-05: the Dashboard holds it, and its old link lights the Dashboard), Store (Orders,
   Shipping, Sales channels, Staff, My work), Marketing (the whole list's "Marketing & integrations")
   and Settings. A group opens
   with a click and stays open on that device (localStorage `menu-open`); the group holding the

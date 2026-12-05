@@ -11,6 +11,7 @@ import {
   ChevronDown,
   CircleCheck,
   Compass,
+  Contact,
   Funnel,
   Gauge,
   Headset,
@@ -30,22 +31,21 @@ import {
   PanelLeftOpen,
   Plug,
   ReceiptText,
+  Scale,
   Search,
   Send,
   Settings,
-  Scale,
   ShieldCheck,
-  UserCog,
   ShoppingBag,
   Store,
   Sun,
   TriangleAlert,
   Truck,
+  type LucideIcon,
+  UserCog,
   UserRound,
-  Users,
   UsersRound,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { canManage, useApp } from "@/components/AppContext";
 import { BrandLogo, BrandMark } from "@/components/Brand";
@@ -274,13 +274,17 @@ function Sidebar({ onNavigate, prefs, rail = false }: { onNavigate?: () => void;
 
   const inventory = offers("inventory") && allowed("inventory.view");
   // Every entry once, by name; the two layouts below arrange the same entries.
-  const home: NavItem[] = showsDashboardHome(access) ? [{ label: full ? "Dashboard" : "Overview", icon: LayoutDashboard, href: DASHBOARD, active: onDash && view === null }] : [];
-  const overview = topic("overview", "Business Overview", Gauge);
+  // The Dashboard holds the Business overview (folded under its charts, 2026-12-04), so whoever has the
+  // Dashboard gets one entry for both, lit on either; the overview has an entry only without it.
+  const hasHome = showsDashboardHome(access);
+  const home: NavItem[] = hasHome ? [{ label: full ? "Dashboard" : "Overview", icon: LayoutDashboard, href: DASHBOARD, active: onDash && (view === null || view === "overview") }] : [];
+  const overview = hasHome ? [] : topic("overview", "Business Overview", Gauge);
   // Profit & Loss (/profit): the statement for any dates, the store's own expenses, managed there, and
   // the day-by-day sheet with the business events (the Profit sheet's own page until 13 Nov 2026). A
   // member without the sales breakdown gets the sheet alone there, so the entry follows the sales.
   const profit = allowed("analytics.sales") ? [area("/profit", "Profit & Loss", Scale)] : [];
-  const sales = topic("sales", "Sales & Orders", ShoppingBag);
+  // "Sales", not "Sales & Orders": the orders list is its own entry (Orders, under Store).
+  const sales = topic("sales", "Sales", ShoppingBag);
   const products = topic("products", "Products", Package);
   // The Inventory section (stock per location, alerts, changes). It takes the place of the
   // dashboard's Stock panel in the menu for whoever can open it; the panel stays on the dashboard.
@@ -296,7 +300,7 @@ function Sidebar({ onNavigate, prefs, rail = false }: { onNavigate?: () => void;
   const shipping = topic("shipping", "Shipping", Truck);
   const channels = topic("channels", "Sales channels", Store);
   const people: NavItem[] = [
-    ...(offers("staff") && staffAccess(workspace.role, workspace.staffRole, workspace.permissions).permissions.length > 0 ? [area("/staff", "Staff", Users)] : []),
+    ...(offers("staff") && staffAccess(workspace.role, workspace.staffRole, workspace.permissions).permissions.length > 0 ? [area("/staff", "Staff", Contact)] : []),
     ...(me.employments?.length ? [area("/portal", "My work", Briefcase)] : []),
   ];
   // The ad platforms by name (each its own pages in the Advertising area), then WhatsApp.
@@ -949,7 +953,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           ]
         : []),
       ...(offers("whatsapp") && allowed("marketing.campaigns") ? [{ id: "whatsapp", label: "WhatsApp", group: "Apps", icon: MessageCircle, keywords: "messages campaigns", go: go("/dashboard/whatsapp-automation") }] : []),
-      ...(staff ? [{ id: "staff", label: "Staff", group: "Apps", icon: Users, keywords: "employees payroll timesheets roster", go: go("/staff") }] : []),
+      ...(staff ? [{ id: "staff", label: "Staff", group: "Apps", icon: Contact, keywords: "employees payroll timesheets roster", go: go("/staff") }] : []),
       ...(me.employments?.length ? [{ id: "portal", label: "My work", group: "Apps", icon: Briefcase, go: go("/portal") }] : []),
       ...(allowed("members:manage") ? [{ id: "team", label: "Team & Access", group: "Settings", icon: ShieldCheck, keywords: "members invite users roles permissions share", go: go("/team") }] : []),
       ...SETTINGS_PAGES.filter((s) => !s.href && page(`/settings/${s.slug}`)).map((s): PaletteItem => ({ id: `settings-${s.slug}`, label: s.label, group: "Settings", icon: s.icon, keywords: s.keywords, go: go(`/settings/${s.slug}`) })),
