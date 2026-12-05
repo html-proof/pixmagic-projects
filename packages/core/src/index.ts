@@ -9,6 +9,7 @@ export * from "./scopes.js";
 export * from "./tokens.js";
 export * from "./installation.js";
 export * from "./keyRotation.js";
+export * from "./authSecrets.js";
 export * from "./queues.js";
 export * from "./seedSync.js";
 export * from "./shopifyPayloads.js";

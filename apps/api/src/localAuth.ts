@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { createRemoteJWKSet, customFetch, decodeJwt, jwtVerify, SignJWT, type JWTPayload } from "jose";
-import { authEmail, env, keyring, logger, type AuthEmailTrigger, type Coord, type FetchLike, type Mailer } from "@app/core";
-import { decrypt, encrypt, safeEqual } from "@app/shared";
+import { authEmail, env, logger, openTotpSecret, sealTotpSecret, type AuthEmailTrigger, type Coord, type FetchLike, type Mailer } from "@app/core";
+import { safeEqual } from "@app/shared";
 import { AccountExistsError, type AccountMethod, type AuthAccountRow, type AuthStore } from "./authStore.js";
 import { CognitoError, CognitoUnavailableError, pictureUrl, type CognitoAuth, type CognitoTokens, type CognitoUser, type IdentityClaims, type SignInResult } from "./authContract.js";
 import { burnPasswordCheck, hashPassword, needsRehash, verifyPassword } from "./passwords.js";
@@ -107,7 +107,6 @@ export function localAuth(deps: LocalAuthDeps): LocalAuth {
   const findCognito = deps.findCognitoUsers ?? true;
   const signingKey = () => createHmac("sha256", env().SESSION_SECRET).update("local-auth-token-v1").digest();
   const codeHash = (purpose: string, sub: string, code: string) => createHmac("sha256", env().OTP_PEPPER || env().SESSION_SECRET).update(`local-auth:${purpose}:${sub}:${code}`).digest("hex");
-  const totpAad = (sub: string) => `totp-secret-v1:${sub}`;
   const googleAt = googleEndpoints(google);
   const googleJwks = createRemoteJWKSet(new URL(googleAt.certs), { [customFetch]: fetchImpl });
 
@@ -536,13 +535,13 @@ export function localAuth(deps: LocalAuthDeps): LocalAuth {
       guard(async () => {
         const a = await byAccessToken(accessToken);
         const secret = newTotpSecret();
-        await store.update(a.sub, { totpPending: encrypt(secret, keyring(), totpAad(a.sub)) });
+        await store.update(a.sub, { totpPending: sealTotpSecret(a.sub, secret) });
         return { secret };
       }),
     verifyTotp: (accessToken, code) =>
       guard(async () => {
         const a = await byAccessToken(accessToken);
-        const pending = a.totpPending ? decrypt(a.totpPending, keyring(), totpAad(a.sub)) : null;
+        const pending = a.totpPending ? openTotpSecret(a.sub, a.totpPending) : null;
         if (!pending || totpStep(pending, code) === null) throw err("EnableSoftwareTokenMFAException", "Code mismatch");
         // A new app replaces the old one; whether sign-in asks for it stays as it was.
         await store.update(a.sub, { totpSecret: a.totpPending, totpPending: null });
@@ -561,7 +560,7 @@ export function localAuth(deps: LocalAuthDeps): LocalAuth {
         const s = raw ? (JSON.parse(raw) as { sub: string; wrong: number; exp: number }) : null;
         const a = await store.byUsername(username);
         if (!s || !a || s.sub !== a.sub || s.exp <= Date.now() || !a.enabled) throw err("NotAuthorizedException", "Invalid session for the user, session is expired.");
-        const secret = a.totpSecret && a.totpEnabled ? decrypt(a.totpSecret, keyring(), totpAad(a.sub)) : null;
+        const secret = a.totpSecret && a.totpEnabled ? openTotpSecret(a.sub, a.totpSecret) : null;
         const step = secret ? totpStep(secret, code) : null;
         // A code is good once: the same one again (someone looking over a shoulder) is refused.
         if (step === null || !(await coord.acquire(`la:totp-used:${a.sub}:${step}`, 120_000))) {
