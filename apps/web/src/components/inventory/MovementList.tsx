@@ -4,7 +4,7 @@ import { fmtLongDay } from "@/components/dashboard/format";
 import { fmtNum } from "@/lib/api";
 import { openProduct, type MovementRow } from "@/lib/inventory";
 import { ADJUSTMENT_INFO, ADJUSTMENT_REASON_LABEL, QUANTITY_INFO, type AdjustmentKind, type QuantityName } from "@app/shared/inventory";
-import { useInventory, variantLabel } from "./InventoryUi";
+import { ProductThumb, useInventory, variantLabel } from "./InventoryUi";
 
 /** How each change was seen: made here and confirmed by Shopify, or seen changed in Shopify. */
 const SOURCE: Record<MovementRow["source"], string> = {
@@ -72,9 +72,15 @@ function Movement({ m, time, compact }: { m: MovementRow; time: string; compact:
   const quantity = QUANTITY_INFO[m.quantityName as QuantityName]?.label ?? m.quantityName;
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 transition-colors hover:bg-home-soft/60 sm:flex-nowrap sm:px-5">
-      <span aria-hidden className="hidden h-9 w-9 shrink-0 place-items-center rounded bg-home-soft text-muted sm:grid">
-        <Package className="h-4 w-4" />
-      </span>
+      {!compact && m.imageUrl ? (
+        <span className="hidden shrink-0 sm:block">
+          <ProductThumb url={m.imageUrl} title={item} size={36} />
+        </span>
+      ) : (
+        <span aria-hidden className="hidden h-9 w-9 shrink-0 place-items-center rounded bg-home-soft text-muted sm:grid">
+          <Package className="h-4 w-4" />
+        </span>
+      )}
       <div className="min-w-0 flex-1 basis-full sm:basis-auto">
         {!compact &&
           (m.productId ? (

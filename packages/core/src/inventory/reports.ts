@@ -690,6 +690,12 @@ export async function movementList(tx: Tx, store: Pick<Store, "id" | "workspaceI
   const adjustments = adjustmentIds.length ? await tx.inventoryAdjustment.findMany({ where: { workspaceId: store.workspaceId, id: { in: adjustmentIds } } }) : [];
   const byId = new Map(adjustments.map((a) => [a.id, a]));
   const actors = await actorNames(tx, adjustments.map((a) => a.actorUserId));
+  // Each row's product picture, as the stock table shows it (one query for the page).
+  const productIds = [...new Set(rows.map((r) => r.productShopifyId).filter((x): x is string => !!x))];
+  const products = productIds.length
+    ? await tx.product.findMany({ where: { workspaceId: store.workspaceId, storeId: store.id, shopifyId: { in: productIds } }, select: { shopifyId: true, imageUrl: true } })
+    : [];
+  const imageOf = new Map(products.map((p) => [p.shopifyId, p.imageUrl]));
   return {
     total,
     page: q.page,
@@ -705,6 +711,7 @@ export async function movementList(tx: Tx, store: Pick<Store, "id" | "workspaceI
         source: m.source,
         productId: m.productShopifyId,
         productTitle: m.productTitle,
+        imageUrl: (m.productShopifyId ? imageOf.get(m.productShopifyId) : null) ?? null,
         variantId: m.variantShopifyId,
         variantTitle: m.variantTitle,
         sku: m.sku,
