@@ -74,7 +74,7 @@ export function ProfitHeader({ s, onDownload, icon, title, sub, link }: { s: Sta
       <div className="flex flex-wrap gap-2 empty:hidden" data-print-hide>
         {dates.preset === "custom" && <CustomDates r={dates} />}
       </div>
-      {data && data.grain !== s.picked && s.picked && <p className="text-xs text-muted">Too many columns for those dates, so they are shown a period coarser.</p>}
+      {data && !s.older && s.picked && data.grain !== s.picked &&<p className="text-xs text-muted">Too many columns for those dates, so they are shown a period coarser.</p>}
     </header>
   );
 }

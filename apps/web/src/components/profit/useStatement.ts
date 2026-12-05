@@ -91,6 +91,8 @@ export function useStatement() {
   const data = live.data;
   const shown: Shown = data && { range: data.range, timezone: data.timezone };
   const { reload } = costs;
+  /** The figures on screen are for other dates or columns than the ones asked (they're loading, or failed to). */
+  const older = data !== null && live.dataPath !== path;
 
   /** After a change: the statement and the costs list asked for again. */
   const changed = useCallback(async () => {
@@ -104,11 +106,15 @@ export function useStatement() {
     dates,
     shown,
     data,
-    /** The figures on screen are for other dates than the ones asked (they're loading, or failed to). */
-    older: data !== null && live.dataPath !== path,
+    older,
     error: live.error,
     loading: live.loading,
-    grain: data?.grain ?? grainParam,
+    /**
+     * The columns lit in Daily / Weekly / Monthly / Yearly: the answer's once it answers this question
+     * (a pick too fine for the dates comes back a period coarser), the pick until then, so a click
+     * shows at once and an older answer's columns never stay lit over it.
+     */
+    grain: data && !older ? data.grain : (grainParam ?? data?.grain ?? null),
     /** The columns picked by hand (?grain=), null while they follow the dates' length. */
     picked: grainParam,
     setGrain: (g: StatementGrain) => setGrain(g),
