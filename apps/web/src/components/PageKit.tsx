@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Info, TrendingUp } from "lucide-react";
+import { FitAmount } from "@/components/FitAmount";
 
 // ---------------------------------------------------------------------------
 // The pieces every rebuilt page is made of, as the owner's approved Stitch design draws them
@@ -158,7 +159,7 @@ export function FigureTile({
         {icon && <span aria-hidden className="shrink-0">{icon}</span>}
       </div>
       <p className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2">
-        <span className="truncate text-2xl leading-8 font-semibold tracking-[-0.02em] tabular-nums sm:text-[28px]">{value}</span>
+        <FitAmount as="span" className="text-2xl leading-8 font-semibold tracking-[-0.02em] tabular-nums sm:text-[28px]">{value}</FitAmount>
         {change}
       </p>
       {sub && <p className="mt-1 min-w-0 text-xs text-muted">{sub}</p>}

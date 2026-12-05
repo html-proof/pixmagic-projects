@@ -9,6 +9,7 @@ import type { Overview } from "@/components/dashboard/types";
 import { fmtMoney, fmtNum, fmtPct } from "@/lib/api";
 import { PLATFORM } from "./AdvertisingUi";
 import { adSourcesOf, SourceBadge } from "./sources";
+import { FitAmount } from "@/components/FitAmount";
 
 // ---------------------------------------------------------------------------
 // Meta Ads and Google Ads as the store's own orders record them (the API's `ads_from_shopify`,
@@ -28,9 +29,9 @@ function Tile({ label, value, children, testid }: { label: string; value: string
   return (
     <div className="card lift min-w-0" data-testid={testid}>
       <p className="text-xs text-muted">{label}</p>
-      <p className="mt-1 truncate text-2xl font-semibold tabular-nums" data-testid={`${testid}-value`}>
+      <FitAmount className="mt-1 text-2xl font-semibold tabular-nums" data-testid={`${testid}-value`}>
         {value}
-      </p>
+      </FitAmount>
       <div className="mt-1 space-y-1 text-xs text-muted">{children}</div>
     </div>
   );

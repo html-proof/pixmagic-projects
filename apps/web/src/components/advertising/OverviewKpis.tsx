@@ -12,6 +12,7 @@ import { fmtDay, fmtMoneyWhole, fmtTimes, plural } from "@/components/dashboard/
 import { sumDays, TileBars, tileTrend, tileTrendOf, type TileTrend } from "@/components/dashboard/TileBars";
 import type { AdAccount, AdFigures, AdsModule, AdsProviderFigures, Overview } from "@/components/dashboard/types";
 import { PLATFORM } from "./AdvertisingUi";
+import { FitAmount } from "@/components/FitAmount";
 
 // ---------------------------------------------------------------------------
 // The Advertising overview's headline figures (the owner's design: a tinted icon, the figure and a
@@ -62,9 +63,9 @@ function Tile({
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-text/80">{label}</p>
-          <p className={`truncate font-bold tabular-nums tracking-tight ${small ? "text-lg" : "text-xl sm:text-2xl"}`} data-testid={`${testid}-value`}>
+          <FitAmount className={`font-bold tabular-nums tracking-tight ${small ? "text-lg" : "text-xl sm:text-2xl"}`} data-testid={`${testid}-value`}>
             {value}
-          </p>
+          </FitAmount>
         </div>
       </div>
       {/* The notes take the room there is, so the bars and the source line up along the row's foot. */}

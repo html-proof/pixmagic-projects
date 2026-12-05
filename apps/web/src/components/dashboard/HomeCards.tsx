@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { fmtMoney } from "@/lib/api";
 import { TileBars, type TileTrend } from "./TileBars";
+import { FitAmount } from "@/components/FitAmount";
 
 // ---------------------------------------------------------------------------
 // The top of the dashboard: four headline numbers, each on a tinted tile with a small bar chart
@@ -87,7 +88,7 @@ export function KpiCard({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-text/80">{title}</span>
-          <span className="mt-0.5 block truncate text-xl font-bold tracking-tight sm:text-[1.65rem] sm:leading-9">{value}</span>
+          <FitAmount as="span" className="mt-0.5 block text-xl font-bold tracking-tight sm:text-[1.65rem] sm:leading-9">{value}</FitAmount>
         </span>
       </span>
       {trend && <TileBars trend={trend} ink={t.ink} />}

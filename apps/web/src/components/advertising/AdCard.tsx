@@ -2,6 +2,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, type LucideIcon } from "lucide-react";
+import { FitAmount } from "@/components/FitAmount";
 
 // ---------------------------------------------------------------------------
 // The Advertising Performance page's cards (the owner's design): a rounded card with a tinted icon,
@@ -67,7 +68,7 @@ export function CardLink({ href, children = "View details", testid }: { href: st
 export function MiniFigure({ label, value, testid }: { label: ReactNode; value: ReactNode; testid?: string }) {
   return (
     <div className="min-w-0" data-testid={testid}>
-      <p className="truncate text-base font-semibold tabular-nums tracking-tight">{value}</p>
+      <FitAmount className="text-base font-semibold tabular-nums tracking-tight">{value}</FitAmount>
       <p className="truncate text-xs text-muted">{label}</p>
     </div>
   );

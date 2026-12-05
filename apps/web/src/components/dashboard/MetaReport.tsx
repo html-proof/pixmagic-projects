@@ -26,6 +26,7 @@ import { Badge, Panel, type Tone } from "./Primitives";
 import { DrillCrumbs, OpenRow, useDrillFocus, useReportDrill } from "./ReportDrill";
 import { CsvButton } from "./ReportDownload";
 import type { AdsModule, Overview } from "./types";
+import { FitAmount } from "@/components/FitAmount";
 
 // ---------------------------------------------------------------------------
 // The Meta Ads report: campaigns, ad sets and ads, or the whole account by placement, device,
@@ -200,7 +201,7 @@ function Kpi({ label, value, note, testid }: { label: string; value: string; not
   return (
     <div className="lift min-w-0 rounded-lg border border-border bg-surface p-3" data-testid={testid}>
       <p className="text-xs text-muted">{label}</p>
-      <p className="mt-1 truncate text-xl font-semibold tabular-nums">{value}</p>
+      <FitAmount className="mt-1 text-xl font-semibold tabular-nums">{value}</FitAmount>
       {note && <p className="mt-1 text-xs text-muted">{note}</p>}
     </div>
   );

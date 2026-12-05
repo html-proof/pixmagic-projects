@@ -5,6 +5,7 @@ import { plural } from "@/components/dashboard/format";
 import type { Overview } from "@/components/dashboard/types";
 import { ShopifyIcon } from "@/components/ShopifyIcon";
 import { AdCard } from "./AdCard";
+import { FitAmount } from "@/components/FitAmount";
 
 // ---------------------------------------------------------------------------
 // Shopify attribution: what happened in the store itself, from its own orders (the visit Shopify
@@ -18,9 +19,9 @@ function Fig({ label, value, sub, testid }: { label: string; value: string; sub?
   return (
     <div className="min-w-0 rounded-xl border border-border p-3" data-testid={testid}>
       <p className="truncate text-xs text-muted">{label}</p>
-      <p className="mt-0.5 truncate text-xl font-bold tabular-nums tracking-tight" data-testid={`${testid}-value`}>
+      <FitAmount className="mt-0.5 text-xl font-bold tabular-nums tracking-tight" data-testid={`${testid}-value`}>
         {value}
-      </p>
+      </FitAmount>
       {sub && <p className="mt-1 text-[11px] text-muted">{sub}</p>}
     </div>
   );

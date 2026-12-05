@@ -12,6 +12,7 @@ import { QUANTITY_INFO } from "@app/shared/inventory";
 import { AdjustDialog, confirmedMessage, type AdjustTarget } from "./AdjustDialog";
 import { ProductThumb, Qty, StockBadge, useCanAdjust, useInventory, variantLabel } from "./InventoryUi";
 import { MovementList } from "./MovementList";
+import { FitAmount } from "@/components/FitAmount";
 
 /**
  * One product, in a panel over the page: what Shopify holds about it, each variant with its stock
@@ -317,7 +318,7 @@ function Figure({ label, value, sub }: { label: string; value: ReactNode; sub?: 
   return (
     <div className="min-w-0 rounded-lg border border-border bg-bg p-2.5">
       <p className="text-xs text-muted">{label}</p>
-      <p className="mt-0.5 truncate font-semibold tabular-nums">{value}</p>
+      <FitAmount className="mt-0.5 font-semibold tabular-nums">{value}</FitAmount>
       {sub && <p className="mt-0.5 truncate text-[11px] text-muted">{sub}</p>}
     </div>
   );
