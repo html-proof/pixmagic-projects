@@ -261,18 +261,18 @@ test("trend charts group by week and month, the week presets run Monday to Sunda
   // The dashboard's sales chart, by week and by month.
   await page.goto(`/dashboard?${dates}`);
   const sales = page.getByTestId("trend-sales");
-  await expect(sales.getByRole("heading")).toContainText("daily");
+  await expect(sales.getByRole("heading")).toContainText("day by day");
   const salesGroup = page.getByRole("combobox", { name: "Sales chart groups" });
   await salesGroup.selectOption("week");
-  await expect(sales.getByRole("heading")).toContainText("weekly");
+  await expect(sales.getByRole("heading")).toContainText("week by week");
   await salesGroup.selectOption("month");
-  await expect(sales.getByRole("heading")).toContainText("monthly");
+  await expect(sales.getByRole("heading")).toContainText("month by month");
 
   // Last week and this week: calendar weeks from Monday, in the store's zone (UTC here). A week has
   // nothing to group by week or month, so the chart is back to days.
   await page.getByLabel("Dates").selectOption("lastweek");
   await expect(page).toHaveURL(/preset=lastweek/);
-  await expect(sales.getByRole("heading")).toContainText("daily");
+  await expect(sales.getByRole("heading")).toContainText("day by day");
   await expect(salesGroup).toHaveCount(0);
   await page.getByLabel("Dates").selectOption("wtd");
   await expect(page).toHaveURL(/preset=wtd/);
