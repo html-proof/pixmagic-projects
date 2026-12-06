@@ -13,6 +13,7 @@ import {
   Compass,
   Contact,
   Funnel,
+  PackageSearch,
   Gauge,
   Headset,
   Info,
@@ -296,6 +297,8 @@ function Sidebar({ onNavigate, prefs, rail = false }: { onNavigate?: () => void;
   const discounts = topic("discounts", "Discounts", BadgePercent);
   // The Shopping Funnel: a page of its own (/funnel), shown to whoever the dashboard's shoppers panel was.
   const funnel = seesTopic(access, "shoppers", offers) ? [area("/funnel", "Shopping Funnel", Funnel)] : [];
+  // Product Analytics: each product's reach and journey from the same tracked visits (/product-analytics).
+  const productAnalytics = seesTopic(access, "shoppers", offers) ? [area("/product-analytics", "Product Analytics", PackageSearch)] : [];
   const orders = topic("orders", "Orders", ReceiptText);
   const shipping = topic("shipping", "Shipping", Truck);
   const channels = topic("channels", "Sales channels", Store);
@@ -320,13 +323,13 @@ function Sidebar({ onNavigate, prefs, rail = false }: { onNavigate?: () => void;
   ];
 
   // The whole list, as the menu always was.
-  const main: NavItem[] = [...home, ...overview, ...profit, ...sales, ...products, ...stock, ...customers, ...advertising, ...discounts, ...funnel];
+  const main: NavItem[] = [...home, ...overview, ...profit, ...sales, ...products, ...stock, ...customers, ...advertising, ...discounts, ...funnel, ...productAnalytics];
   const store: NavItem[] = [...orders, ...stockPanel, ...shipping, ...channels, ...people];
   const entries = main.length + store.length + marketing.length + settings.length;
   const fold = folds(prefs.layout, entries);
   // The short menu: the pages a store owner opens most days, then the rest by group.
   const everyday: NavItem[] = [...home, ...sales, ...products, ...customers, ...stock, ...stockPanel, ...advertising, ...profit];
-  const reports: NavItem[] = [...overview, ...discounts, ...funnel];
+  const reports: NavItem[] = [...overview, ...discounts, ...funnel, ...productAnalytics];
   const storeMore: NavItem[] = [...orders, ...shipping, ...channels, ...people];
 
   // A group holding the current page is open by itself until it is closed by hand, on that page.

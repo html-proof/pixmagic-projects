@@ -15,7 +15,7 @@
  */
 import { describeDevice, type DeviceInfo } from "./device";
 import { cleanPath, FUNNEL_STEPS, PURCHASED_STEP, type FunnelStep, type PixelEventName, type SiteSection } from "./journey";
-import { classifyVisit, type TrafficSource } from "./traffic";
+import { classifyVisit, type TrafficMedium, type TrafficSource } from "./traffic";
 
 // ---- Names ---------------------------------------------------------------------------------
 
@@ -88,6 +88,14 @@ const SHOPIFY_HOST = /(^|\.)(myshopify\.com|shopify\.com)$/;
  * checkout, thank-you and account pages are reached back from a payment provider or a sign-in.
  */
 export function arrivalSource(a: PixelArrival, path: string | undefined): TrafficSource | null {
+  return arrivalTraffic(a, path)?.source ?? null;
+}
+
+/**
+ * The same as arrivalSource, with the medium too (classifyVisit's: paid when the link was tagged as
+ * an ad or carried a Google, TikTok or Microsoft click id), so ad visits can be told from unpaid ones.
+ */
+export function arrivalTraffic(a: PixelArrival, path: string | undefined): { source: TrafficSource; medium: TrafficMedium } | null {
   if (path) {
     const { section } = cleanPath(path);
     if (section === "checkout" || section === "account") return null;
@@ -97,7 +105,7 @@ export function arrivalSource(a: PixelArrival, path: string | undefined): Traffi
   // classifyVisit reads click ids from the landing page's query: only their names are known here.
   const clicks = new URLSearchParams();
   for (const c of a.click ?? []) clicks.set(c, "1");
-  return classifyVisit({ referrerUrl: ref ? `https://${ref}/` : null, landingPage: `/?${clicks}`, utmParameters: { source: a.utmSource ?? null, medium: a.utmMedium ?? null } }, "web").source;
+  return classifyVisit({ referrerUrl: ref ? `https://${ref}/` : null, landingPage: `/?${clicks}`, utmParameters: { source: a.utmSource ?? null, medium: a.utmMedium ?? null } }, "web");
 }
 
 /** `funnel_product_visits.steps`: the product page was viewed. */
@@ -114,6 +122,14 @@ export const PRODUCT_QUICK_ADDED = 4;
 export const PRODUCT_CHECKOUT = 8;
 /** `funnel_product_visits.steps`: in a checkout the visit completed (likewise); a completed checkout was started, so 8 is set too. */
 export const PRODUCT_PURCHASED = 16;
+/**
+ * `funnel_product_visits.steps`: listed on a collection page or in search results the visit saw
+ * (an impression; pixels from the release that sends `product_list_viewed` only). Bits 0-4 are the
+ * Shopping Funnel's; a row with this bit alone is a product only seen in a list.
+ */
+export const PRODUCT_LISTED = 32;
+/** The funnel's own bits: a row with none of them was only seen in a list. */
+export const PRODUCT_FUNNEL_STEPS = PRODUCT_VIEWED | PRODUCT_ADDED | PRODUCT_QUICK_ADDED | PRODUCT_CHECKOUT | PRODUCT_PURCHASED;
 
 /** The product a storefront page is for, by its handle: "/products/tee" and "/collections/x/products/tee" → "tee". */
 export function productHandle(path: string | null | undefined): string | null {
@@ -145,6 +161,8 @@ export function productStepsOf(name: PixelEventName, path: string | undefined, p
       return named.map((handle) => ({ handle, steps: PRODUCT_CHECKOUT }));
     case "checkout_completed":
       return named.map((handle) => ({ handle, steps: PRODUCT_CHECKOUT | PRODUCT_PURCHASED }));
+    case "product_list_viewed":
+      return named.map((handle) => ({ handle, steps: PRODUCT_LISTED }));
     default:
       return [];
   }

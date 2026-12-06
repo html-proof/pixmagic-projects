@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { systemDb } from "@app/db";
 import { env } from "@app/core";
-import { arrivalSource, CLICK_IDS, EVENT_STEP, foldVisit, funnelDevice, localDay, productStepsOf, sha256Hex, type PixelEventIn, type PixelEventName, type TrafficSource } from "@app/shared";
+import { arrivalTraffic, CLICK_IDS, EVENT_STEP, foldVisit, funnelDevice, localDay, productStepsOf, sha256Hex, type PixelEventIn, type PixelEventName, type TrafficMedium, type TrafficSource } from "@app/shared";
 import { clientIp, type Deps } from "../context.js";
 import { deviceOf, locationOf } from "../devices.js";
 import type { App } from "../app.js";
@@ -64,7 +64,10 @@ export function pixelEventInWindow(timestamp: string, now: number, production: b
  * first arrival the pixel reports: a referring host and a link's utm_source/utm_medium and click id
  * names, which are classified and dropped. Product views, adds to cart (on a product's page, or
  * quick adds elsewhere), checkouts and purchases are kept per visit and product
- * (`funnel_product_visits`, `productStepsOf`) for the Shopping Funnel's product table.
+ * (`funnel_product_visits`, `productStepsOf`) for the Shopping Funnel's product table, with how
+ * many times the visit opened each product's page and saw it in a collection or search list
+ * (`product_list_viewed`) for Product Analytics. The arrival's medium (paid or not) is kept beside
+ * its source.
  */
 const CORS = {
   "access-control-allow-origin": "*",
@@ -114,8 +117,8 @@ export function pixelRoutes(app: App, deps: Deps) {
         RETURNING event_id`;
       const freshIds = new Set(fresh.map((r) => r.event_id));
 
-      const visits = new Map<string, { day: string; visitor: string; events: PixelEventIn[]; source: TrafficSource | null; sourceAt: Date | null }>();
-      const products = new Map<string, { day: string; visitor: string; handle: string; steps: number }>();
+      const visits = new Map<string, { day: string; visitor: string; events: PixelEventIn[]; source: TrafficSource | null; medium: TrafficMedium | null; sourceAt: Date | null }>();
+      const products = new Map<string, { day: string; visitor: string; handle: string; steps: number; views: number; listings: number }>();
       for (const ev of events) {
         // Delete as we go: a batch that repeats an id counts it once.
         if (!freshIds.delete(`e:${ev.id}`)) continue;
@@ -123,34 +126,38 @@ export function pixelRoutes(app: App, deps: Deps) {
         const day = localDay(at, store.timezone);
         const visitor = sha256Hex(ev.clientId);
         const k = `${day}|${visitor}`;
-        const v = visits.get(k) ?? { day, visitor, events: [], source: null, sourceAt: null };
+        const v = visits.get(k) ?? { day, visitor, events: [], source: null, medium: null, sourceAt: null };
         v.events.push({ name: ev.name, timestamp: at, path: ev.path });
         // The batch's earliest arrival says where the visit came from.
-        const source = ev.arrival ? arrivalSource(ev.arrival, ev.path) : null;
-        if (source && (!v.sourceAt || at < v.sourceAt)) {
-          v.source = source;
+        const traffic = ev.arrival ? arrivalTraffic(ev.arrival, ev.path) : null;
+        if (traffic && (!v.sourceAt || at < v.sourceAt)) {
+          v.source = traffic.source;
+          v.medium = traffic.medium;
           v.sourceAt = at;
         }
         visits.set(k, v);
         for (const product of productStepsOf(ev.name, ev.path, ev.products)) {
           const pk = `${k}|${product.handle}`;
-          const p = products.get(pk) ?? { day, visitor, handle: product.handle, steps: 0 };
+          const p = products.get(pk) ?? { day, visitor, handle: product.handle, steps: 0, views: 0, listings: 0 };
           p.steps |= product.steps;
+          // How often: each product page opened, each list it was in (Product Analytics' views and impressions).
+          if (ev.name === "product_viewed") p.views++;
+          if (ev.name === "product_list_viewed") p.listings++;
           products.set(pk, p);
         }
       }
 
       let n = 0;
-      for (const { day, visitor, events, source } of visits.values()) {
+      for (const { day, visitor, events, source, medium } of visits.values()) {
         const d = foldVisit(events);
         // Merge into the day's row: the earliest located event is the entry, the latest the exit,
         // whichever batch they arrive in. Every SET expression reads the row as it was before, and
         // a batch with no located event (NULL entered_at/exited_at) leaves entry and exit alone.
         await tx.$executeRaw`
           INSERT INTO funnel_visits AS v (workspace_id, store_id, day, visitor, entered_at, entry_section, entry_path,
-                                          exited_at, exit_section, exit_path, furthest_step, sections, page_views, device, country, source)
+                                          exited_at, exit_section, exit_path, furthest_step, sections, page_views, device, country, source, medium)
           VALUES (${store.workspaceId}, ${store.id}, ${day}, ${visitor}, ${d.enteredAt}, ${d.entrySection}, ${d.entryPath},
-                  ${d.exitedAt}, ${d.exitSection}, ${d.exitPath}, ${d.furthestStep}, ${d.sections}, ${d.pageViews}, ${device}, ${country}, ${source})
+                  ${d.exitedAt}, ${d.exitSection}, ${d.exitPath}, ${d.furthestStep}, ${d.sections}, ${d.pageViews}, ${device}, ${country}, ${source}, ${medium})
           ON CONFLICT (store_id, day, visitor) DO UPDATE SET
             entered_at    = CASE WHEN EXCLUDED.entered_at < v.entered_at OR v.entered_at IS NULL THEN EXCLUDED.entered_at ELSE v.entered_at END,
             entry_section = CASE WHEN EXCLUDED.entered_at < v.entered_at OR v.entered_at IS NULL THEN EXCLUDED.entry_section ELSE v.entry_section END,
@@ -163,17 +170,20 @@ export function pixelRoutes(app: App, deps: Deps) {
             page_views    = v.page_views + EXCLUDED.page_views,
             device        = COALESCE(v.device, EXCLUDED.device),
             country       = COALESCE(v.country, EXCLUDED.country),
-            source        = COALESCE(v.source, EXCLUDED.source)`;
+            source        = COALESCE(v.source, EXCLUDED.source),
+            -- The medium goes with the source it was read with: only when this batch sets the source.
+            medium        = CASE WHEN v.source IS NULL THEN EXCLUDED.medium ELSE v.medium END`;
         n += events.length;
       }
       // Which products each visit saw, added to cart, took to checkout and bought: one statement for the batch.
       if (products.size) {
         const rows = [...products.values()];
         await tx.$executeRaw`
-          INSERT INTO funnel_product_visits AS p (workspace_id, store_id, day, visitor, handle, steps)
-          SELECT ${store.workspaceId}, ${store.id}, r.day, r.visitor, r.handle, r.steps
-          FROM unnest(${rows.map((r) => r.day)}::text[], ${rows.map((r) => r.visitor)}::text[], ${rows.map((r) => r.handle)}::text[], ${rows.map((r) => r.steps)}::smallint[]) AS r(day, visitor, handle, steps)
-          ON CONFLICT (store_id, day, visitor, handle) DO UPDATE SET steps = p.steps | EXCLUDED.steps`;
+          INSERT INTO funnel_product_visits AS p (workspace_id, store_id, day, visitor, handle, steps, views, listings)
+          SELECT ${store.workspaceId}, ${store.id}, r.day, r.visitor, r.handle, r.steps, r.views, r.listings
+          FROM unnest(${rows.map((r) => r.day)}::text[], ${rows.map((r) => r.visitor)}::text[], ${rows.map((r) => r.handle)}::text[], ${rows.map((r) => r.steps)}::smallint[],
+                      ${rows.map((r) => r.views)}::int[], ${rows.map((r) => r.listings)}::int[]) AS r(day, visitor, handle, steps, views, listings)
+          ON CONFLICT (store_id, day, visitor, handle) DO UPDATE SET steps = p.steps | EXCLUDED.steps, views = p.views + EXCLUDED.views, listings = p.listings + EXCLUDED.listings`;
       }
       return n;
     });

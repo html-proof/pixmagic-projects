@@ -28,6 +28,7 @@ import { scopeRoutes } from "./routes/scopes.js";
 import { contactRoutes } from "./routes/contacts.js";
 import { checkoutRoutes } from "./routes/checkouts.js";
 import { collectionRoutes } from "./routes/collections.js";
+import { productReachRoutes } from "./routes/productReach.js";
 import { customerAnalyticsRoutes } from "./routes/customerAnalytics.js";
 import { adsRoutes } from "./routes/ads.js";
 import { adLinkRoutes } from "./routes/adLinks.js";
@@ -235,6 +236,7 @@ export function buildApp(deps: Deps): App {
   contactRoutes(app, deps);
   checkoutRoutes(app, deps);
   collectionRoutes(app, deps);
+  productReachRoutes(app, deps);
   customerAnalyticsRoutes(app, deps);
   adsRoutes(app, deps);
   adLinkRoutes(app, deps);

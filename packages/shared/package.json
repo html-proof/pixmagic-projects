@@ -29,6 +29,7 @@
     "./journey": "./src/journey.ts",
     "./kpi": "./src/kpi.ts",
     "./funnel": "./src/funnel.ts",
+    "./productReach": "./src/productReach.ts",
     "./roles": "./src/roles.ts",
     "./sales": "./src/sales.ts",
     "./sheet": "./src/sheet.ts",
