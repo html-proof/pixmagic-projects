@@ -1133,8 +1133,10 @@ owner's own: bizinsights checks none of them against anything.
 
 For ad spend bizinsights can't read from a connected account (a Meta Ads or Google Ads account that
 can't be connected, or the months before it was), Profit & Loss → Expenses has **Import Advertising
-Costs**: the merchant chooses the platform, uploads the CSV file Ads Manager or Google Ads exports,
-checks the columns, reads the preview and confirms. The rules are in `@app/shared/adCostImport`; the
+Costs**: the merchant chooses the platform, uploads the CSV file Ads Manager or Google Ads exports
+(an Excel .xlsx/.xlsm or OpenDocument .ods file is converted to CSV in the browser first, its first
+visible sheet with anything in it, days as YYYY-MM-DD: `apps/web/.../profit/spreadsheetToCsv.ts`;
+only an old Excel 97-2003 .xls is refused), checks the columns, reads the preview and confirms. The rules are in `@app/shared/adCostImport`; the
 server's side in core's `adCostImports.ts`; tables `ad_cost_imports` and `ad_cost_records`.
 
 - **Reading the file.** The header row is found under Google's report title; the columns by their
