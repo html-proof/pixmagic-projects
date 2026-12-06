@@ -1,5 +1,5 @@
 /** What every queue handler shares: its dependencies, the errors that end retries, and asking for days to be re-aggregated. */
-import type { BlobStore, Coord, FetchLike, Mailer, Queues } from "@app/core";
+import type { BlobStore, Changes, Coord, FetchLike, Mailer, Queues } from "@app/core";
 
 export interface WorkerDeps {
   coord: Coord;
@@ -7,6 +7,8 @@ export interface WorkerDeps {
   payloads: BlobStore;
   mailer: Mailer;
   fetchImpl: FetchLike;
+  /** Live updates to the pages open on a workspace (docs/live-updates.md); absent in tests and tools. */
+  changes?: Changes;
 }
 
 /** Thrown when retrying cannot help (store disconnected, access revoked). The job fails immediately. */

@@ -750,11 +750,11 @@ export async function deleteProduct(store: Pick<Store, "id">, productShopifyId: 
  * otherwise commit in the wrong order, leaving the older totals. The statement's snapshot is taken
  * after the lock, so whichever runs last reads every write committed before it.
  */
-export async function recomputeDays(store: Pick<Store, "id" | "workspaceId">, days: string[]) {
-  if (!days.length) return;
-  await systemDb.$transaction(async (tx) => {
+export async function recomputeDays(store: Pick<Store, "id" | "workspaceId">, days: string[]): Promise<number> {
+  if (!days.length) return 0;
+  return systemDb.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`aggregate:${store.id}`}))`;
-    await tx.$executeRaw`
+    return tx.$executeRaw`
     ${dayTotals(store, days)}
     INSERT INTO daily_store_metrics
       (workspace_id, store_id, day, gross_sales, discounts, refunds, shipping, taxes, duties, additional_fees, total_sales, total_refunded, orders, order_value, units,
@@ -777,7 +777,18 @@ export async function recomputeDays(store: Pick<Store, "id" | "workspaceId">, da
       units = EXCLUDED.units,
       orders_with_customer = EXCLUDED.orders_with_customer,
       returning_customer_orders = EXCLUDED.returning_customer_orders,
-      refunded_orders = EXCLUDED.refunded_orders`;
+      refunded_orders = EXCLUDED.refunded_orders
+    -- A day whose totals came out the same is left alone, and not counted: the count is the days
+    -- that changed, which is when the pages showing them are told (live updates). The 2-second
+    -- live pull re-reads unchanged orders all the time; that must not redraw every open page.
+    WHERE (daily_store_metrics.gross_sales, daily_store_metrics.discounts, daily_store_metrics.refunds, daily_store_metrics.shipping,
+           daily_store_metrics.taxes, daily_store_metrics.duties, daily_store_metrics.additional_fees, daily_store_metrics.total_sales,
+           daily_store_metrics.total_refunded, daily_store_metrics.orders, daily_store_metrics.order_value, daily_store_metrics.units,
+           daily_store_metrics.orders_with_customer, daily_store_metrics.returning_customer_orders, daily_store_metrics.refunded_orders)
+      IS DISTINCT FROM
+          (EXCLUDED.gross_sales, EXCLUDED.discounts, EXCLUDED.refunds, EXCLUDED.shipping, EXCLUDED.taxes, EXCLUDED.duties,
+           EXCLUDED.additional_fees, EXCLUDED.total_sales, EXCLUDED.total_refunded, EXCLUDED.orders, EXCLUDED.order_value,
+           EXCLUDED.units, EXCLUDED.orders_with_customer, EXCLUDED.returning_customer_orders, EXCLUDED.refunded_orders)`;
   });
 }
 

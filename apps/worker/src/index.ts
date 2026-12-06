@@ -1,6 +1,8 @@
 import { crossTenant, dbReachable, systemDb, type StoreStatus } from "@app/db";
 import { SIGN_IN_ACTIVITY_DAYS, SIGN_IN_EVENT, SIGN_IN_FAILED_EVENT } from "@app/shared";
 import {
+  publishChange,
+  type ChangeTopic,
   AdsRateLimitedError,
   AdSyncBusyError,
   backoffSeconds,
@@ -55,7 +57,7 @@ import {
 import { runShopifyReports } from "./shopifyReports.js";
 import { runShopifyMarketing, scheduleShopifyMarketing } from "./shopifyMarketing.js";
 
-import { inJobScope } from "./rowScope.js";
+import { inJobScope, jobWorkspace } from "./rowScope.js";
 import { failVerify, runVerify } from "./verify.js";
 
 export * from "./handlers.js";
@@ -144,6 +146,7 @@ async function consumeInScope(queue: QueueName, msg: QueueMessage, deps: Consume
   const { dbDeferral, rateDeferral, busyDeferral, ...job } = (msg.body ?? {}) as { dbDeferral?: DbDeferral; rateDeferral?: RateDeferral; busyDeferral?: RateDeferral };
   // Ad platforms rate-limit per app: jitter keeps many accounts' retries from landing together.
   const jitter = queue === "sync" && (job as { kind?: string }).kind === "ads" ? Math.floor(Math.random() * 30) : 0;
+  let result: unknown;
   try {
     // Ad account syncs ride the sync queue too (see adsQueue), told apart by their kind.
     const kind = (job as { kind?: string }).kind;
@@ -156,13 +159,14 @@ async function consumeInScope(queue: QueueName, msg: QueueMessage, deps: Consume
     else if (queue === "sync" && kind === "shopify_reports") await runShopifyReports(job as ShopifyReportsJob, deps);
     // What the store's marketing apps report to Shopify rides the sync queue too; its sync row carries its state.
     else if (queue === "sync" && kind === "shopify_marketing") await runShopifyMarketing(job as ShopifyMarketingJob, deps);
-    else if (queue === "sync") await runSync(job as SyncJobData, deps);
+    else if (queue === "sync") result = await runSync(job as SyncJobData, deps);
     else if (queue === "webhooks") await processWebhook(job as WebhookJobData, deps);
     else if (queue === "email") await runEmailJob(job as EmailJob, deps);
     // WhatsApp Automation: sends, Evolution API's events, campaign batches; the rows carry their own state.
     else if (queue === "whatsapp") await runWhatsappJob(job as WhatsappJob, deps);
-    else await runAggregate(job as AggregateJobData);
+    else await runAggregate(job as AggregateJobData, deps);
     msg.ack();
+    await announceJob(queue, job, result, deps).catch((err: unknown) => logger.warn({ err, queue }, "could not announce a finished job"));
   } catch (e) {
     const err = e instanceof Error ? e : new Error(String(e));
     if (queue === "sync" && (job as { kind?: string }).kind === "ads" && err instanceof AdsRateLimitedError && (await deferForRateLimit(msg, job, rateDeferral, err, deps))) return;
@@ -175,6 +179,8 @@ async function consumeInScope(queue: QueueName, msg: QueueMessage, deps: Consume
     logger.error({ err, queue, messageId: msg.id, attempts: msg.attempts, final }, `${queue} job failed`);
     try {
       await onFailure(queue, job, err, final, deps);
+      // A sync that gave up changes the store's status (its sync problem): the pages showing it are told.
+      if (final && queue === "sync") await announceJob(queue, job, { failed: true }, deps).catch(() => {});
     } catch (hookErr) {
       // Acking now would drop the message with nothing recorded: no failed row, no alert. Retry
       // instead - past the queue's maxReceiveCount SQS moves it to the dead-letter queue rather than deleting it.
@@ -185,6 +191,36 @@ async function consumeInScope(queue: QueueName, msg: QueueMessage, deps: Consume
     if (final) msg.ack();
     else msg.retry({ delaySeconds: backoffSeconds(msg.attempts) + jitter });
   }
+}
+
+/**
+ * Live updates (docs/live-updates.md): a sync job that finished tells the pages open on its
+ * workspace. Webhooks and the aggregate job announce their own (webhooks.ts, aggregate.ts), and
+ * only when something changed. A store sync's page that continues on another message says nothing
+ * yet; nor does the 2-second live pull of recent orders (`sinceDays` under a day), which re-reads
+ * orders that mostly haven't changed: what it did change reaches the pages through the aggregate.
+ */
+export async function announceJob(queue: QueueName, job: object, result: unknown, deps: Pick<WorkerDeps, "changes">) {
+  if (!deps.changes || queue !== "sync") return;
+  const j = job as { kind?: string; storeId?: string; sinceDays?: number };
+  if ((result as { continued?: boolean; skipped?: boolean } | undefined)?.continued || (result as { skipped?: boolean } | undefined)?.skipped) return;
+  const topic: ChangeTopic | null =
+    j.kind === "ads" || j.kind === "shopify_marketing"
+      ? "ads"
+      : j.kind === "verify" || j.kind === "shopify_reports"
+        ? "sales"
+        : j.kind === "products" || j.kind === "variants" || j.kind === "collections"
+          ? "products"
+          : j.kind === "inventory"
+            ? "inventory"
+            : j.kind === "orders"
+              ? j.sinceDays !== undefined && j.sinceDays < 1
+                ? null
+                : "orders"
+              : "store";
+  if (!topic) return;
+  const workspaceId = await jobWorkspace(queue, job);
+  if (workspaceId) publishChange(deps.changes, { workspaceId, storeId: j.kind === "ads" ? null : (j.storeId ?? null), topic });
 }
 
 /**

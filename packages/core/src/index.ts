@@ -23,6 +23,7 @@ export * from "./mail/index.js";
 export * from "./privacy.js";
 export * from "./billing.js";
 export * from "./coord.js";
+export * from "./changes.js";
 export * from "./ads.js";
 export * from "./adConnections.js";
 export * from "./whatsapp/index.js";

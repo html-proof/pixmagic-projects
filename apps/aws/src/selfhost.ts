@@ -15,6 +15,7 @@ import { chooseMailer } from "./mailers.js";
 import { Registry, serveMetrics, statusClass } from "./metrics.js";
 import { send, toRequest } from "./nodeHttp.js";
 import { apiPath } from "./paths.js";
+import { pgChanges } from "./pgChanges.js";
 import { pgCoord } from "./pgCoord.js";
 import { pgQueues, pruneDead, queueConcurrency, queueStats, startQueueRunner } from "./pgQueues.js";
 import { pruneTicks, startSchedules, type Schedule } from "./schedules.js";
@@ -69,6 +70,7 @@ export function runtimePool(env: NodeJS.ProcessEnv, max: number): pg.Pool {
 export interface SelfHostDeps extends WorkerDeps {
   coord: ReturnType<typeof pgCoord>;
   payloads: ReturnType<typeof fsBlobs>;
+  changes: ReturnType<typeof pgChanges>;
 }
 
 export function selfHostDeps(pool: pg.Pool, env: NodeJS.ProcessEnv = process.env): SelfHostDeps {
@@ -80,6 +82,8 @@ export function selfHostDeps(pool: pg.Pool, env: NodeJS.ProcessEnv = process.env
     mailer: chooseMailer(env, fetch),
     // Every outbound call the API and the jobs make goes through this, so each gets a time limit.
     fetchImpl: withTimeout((input, init) => fetch(input, init)),
+    // Live updates: both roles publish; only the web process listens (on a connection of its own).
+    changes: pgChanges(pool, { listenUrl: env.DATABASE_URL }),
   };
 }
 
@@ -244,7 +248,10 @@ export async function startWeb(env: NodeJS.ProcessEnv = process.env): Promise<Ru
 
   return {
     async close() {
-      await new Promise((done) => server.close(done));
+      const stopped = new Promise((done) => server.close(done));
+      // The pages' live streams never end by themselves: end them, so the server can finish what is in flight.
+      await deps.changes.close();
+      await Promise.race([stopped, new Promise((done) => setTimeout(done, 10_000).unref())]);
       server.closeAllConnections();
       await new Promise((done) => metrics.close(done));
       await pool.end();
