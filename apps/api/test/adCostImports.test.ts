@@ -228,4 +228,59 @@ describe("advertising cost imports", () => {
     const { records } = ok(await call("GET", url(ws, store.id, "/records"), a.headers));
     expect((await call("DELETE", url(other.ws, other.store.id, `/records/${records[0].id}`), other.a.headers)).statusCode).toBe(404);
   });
+
+  it("adds the imported days to the dashboard's ad spend and returns, with conversions, and never a connected account's day twice", async () => {
+    const { a, ws, store } = await owner("returns");
+    await sell(store, DAY);
+    const c = await systemDb.adConnection.create({
+      data: { workspaceId: ws, storeId: store.id, provider: "meta", accountId: "act_888", accountName: "Acme", currency: "INR", timezone: "UTC", accessTokenEnc: "x", tokenKeyVersion: 1, historyFrom: "2026-09-03", syncedThrough: "2026-10-31", lastSyncedAt: new Date() },
+    });
+    await systemDb.adCampaignDaily.create({ data: { workspaceId: ws, storeId: store.id, connectionId: c.id, provider: "meta", accountId: "act_888", campaignId: "1", campaignName: "Spring", day: "2026-09-03", spend: 300, purchases: 1, purchaseValue: 900 } });
+    // The 3rd is the account's (its history starts then): the file's row for it is left out. The 1st spent nothing.
+    const csv = [
+      "Day,Account name,Campaign name,Amount spent (INR),Purchases,Purchases conversion value",
+      `2026-09-01,Acme,Spring,0,,`,
+      `${DAY},Acme,Spring,1500,3,6000`,
+      `2026-09-03,Acme,Spring,999,9,9999`,
+    ].join("\n");
+    const p = ok(await call("POST", url(ws, store.id, "/preview"), a.headers, meta({ content: csv })));
+    expect(p.detected.conversions).toBe(4);
+    ok(await call("POST", url(ws, store.id), a.headers, meta({ content: csv })), 201);
+    const rec = await systemDb.adCostRecord.findFirst({ where: { storeId: store.id, day: DAY } });
+    expect(Number(rec!.conversions)).toBe(3);
+
+    const r = ok(await call("GET", `/workspaces/${ws}/stores/${store.id}/ad-returns?preset=custom&from=2026-09-01&to=2026-09-05&grain=day`, a.headers));
+    expect(r.currency).toBe("INR");
+    const t = r.analysis.total;
+    // ₹1,500 from the file on the 2nd, ₹300 from the account on the 3rd (never the file's ₹999 as well).
+    expect(t.spend).toBe(1800);
+    expect(t.revenue).toBe(6900);
+    expect(t.conversions).toBe(4);
+    expect(t.roas).toBe(3.8333);
+    expect(t.contribution).toBe(5100);
+    expect(t.costPerConversion).toBe(450);
+    // The store's sales are its own, never the ads' credited sales.
+    expect(t.sales).toBe(10_000);
+    // The 1st: no source reports it (the file's row spent nothing, so its days start on the 2nd), so it
+    // isn't a day of 0 spend. The 4th and 5th: the account reports them, with nothing spent.
+    expect(r.analysis.coverage).toMatchObject({ from: DAY, reportedDays: 4, days: 5, complete: false });
+    const dayOf = (k: string) => r.analysis.daily.find((d: { key: string }) => d.key === k);
+    expect(dayOf("2026-09-01")).toMatchObject({ reportedDays: 0, status: "unknown" });
+    expect(dayOf("2026-09-04")).toMatchObject({ reportedDays: 1, spend: 0 });
+    expect(r.campaigns.map((x: { source: string; spend: number }) => [x.source, x.spend])).toEqual([["imported", 1500], ["connected", 300]]);
+    // One platform only.
+    const google = ok(await call("GET", `/workspaces/${ws}/stores/${store.id}/ad-returns?preset=custom&from=2026-09-01&to=2026-09-05&platform=google`, a.headers));
+    expect(google.analysis.total.spend).toBe(0);
+    expect(google.analysis.coverage.reportedDays).toBe(0);
+
+    // Someone who may see the ads but not the store's finances gets the ads without the sales.
+    const marketer = await signIn(ctx, "adimp-marketer", "marketer@adimp.test");
+    await systemDb.membership.create({ data: { workspaceId: ws, userId: marketer.user.id, role: "custom", permissions: ["marketing.ads"] } });
+    const m = ok(await call("GET", `/workspaces/${ws}/stores/${store.id}/ad-returns?preset=custom&from=2026-09-01&to=2026-09-05`, marketer.headers));
+    expect(m.showsSales).toBe(false);
+    expect(m.analysis.total.sales).toBeNull();
+    expect(m.analysis.total.spend).toBe(1800);
+    const other = await owner("returns-other");
+    expect((await call("GET", `/workspaces/${ws}/stores/${store.id}/ad-returns`, other.a.headers)).statusCode).toBe(404);
+  });
 });

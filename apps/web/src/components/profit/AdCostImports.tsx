@@ -19,7 +19,7 @@ import {
 import { ConfirmDialog, Dialog, Skeleton, useAction } from "@/components/AppUi";
 import { LoadError } from "@/components/LoadError";
 import { Alert } from "@/components/ui";
-import { ApiError, api, fmtMoney, useApi } from "@/lib/api";
+import { ApiError, api, fmtMoney, liveDataChanged, useApi } from "@/lib/api";
 import { MiniTile, PlCard } from "./PlKit";
 import { fileToCsv, SpreadsheetError } from "./spreadsheetToCsv";
 
@@ -145,6 +145,8 @@ export function ImportedAdCosts({ base, canManage, onChanged }: { base: string; 
   const changed = async () => {
     await ov.reload();
     await onChanged();
+    // Every live view (the dashboard's ad spend and returns, open in another part of the app) asks again now.
+    liveDataChanged();
   };
   const d = ov.data;
   const cur = d?.currency ?? "USD";

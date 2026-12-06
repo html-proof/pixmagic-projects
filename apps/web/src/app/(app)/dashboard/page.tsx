@@ -16,6 +16,7 @@ import { KpiCard } from "@/components/dashboard/HomeCards";
 import { sumDays as sum, tileTrend } from "@/components/dashboard/TileBars";
 import { AdvertisingPerformance, ExpensesBreakdown, GrowBusiness, KeyInsights, OrdersAtAGlance, PaidVsOrganic, ProfitOverview, RecentOrdersHome, SalesPerformance, SalesVsAdSpend, TopProductsHome } from "@/components/dashboard/HomePanels";
 import { OverviewCharts } from "@/components/dashboard/OverviewCharts";
+import { AdReturnsPanel } from "@/components/dashboard/AdReturns";
 import { NeedsAttention } from "@/components/dashboard/Attention";
 import { appliedCustom } from "@/components/dashboard/redacted";
 import { AnimatedNumber } from "@/components/dashboard/Motion";
@@ -647,6 +648,12 @@ export default function DashboardPage() {
           <ProfitOverview ov={ov} currency={cur} adsOn={adsOn} adsOffered={offers("ads")} costsOn={costsOn} manageCosts={canManage(workspace.role)} />
         </div>
       )}
+
+      {/* Ad spend and returns (the owner, 2026-12-06): every ad source's spend, imported CSV files
+          included, against what the platforms credit to it, with the store's sales and net profit
+          kept apart (components/dashboard/AdReturns.tsx). Heavier than the overview, so it asks
+          again once a minute, and at once after an import. */}
+      {ov && adsOn && store && asking && <AdReturnsPanel ws={workspace.id} storeId={store.id} qs={asking.qs} everyMs={60_000} manageCosts={canManage(workspace.role)} />}
 
       {/* Whichever of these this store and this member have; the grid closes up around the rest. */}
       {ov && (

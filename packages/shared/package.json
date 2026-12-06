@@ -10,6 +10,7 @@
     "./access": "./src/access.ts",
     "./ads": "./src/ads.ts",
     "./adInsights": "./src/adInsights.ts",
+    "./adReturns": "./src/adReturns.ts",
     "./adsAnalytics": "./src/adsAnalytics.ts",
     "./adsDemo": "./src/adsDemo.ts",
     "./adsFromShopify": "./src/adsFromShopify.ts",
