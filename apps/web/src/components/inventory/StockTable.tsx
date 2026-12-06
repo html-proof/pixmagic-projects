@@ -375,7 +375,7 @@ export function AttentionRows({ rows, label, onChanged }: { rows: StockRow[]; la
   const common = { locationId: null, levels, planning: true, costs: false, history: !!status?.can.history, currency: status?.store.currency ?? "USD", locationName: null, onChanged, idPrefix: "attention" };
   return (
     <>
-      <ul className="divide-y-[3px] divide-home-line border-t-[3px] border-home-line sm:hidden" aria-label={label}>
+      <ul className="divide-y-[3px] divide-home-line/60 border-t-[3px] border-home-line/60 sm:hidden" aria-label={label}>
         {rows.map((r) => (
           <PhoneRow key={r.variantId} r={r} {...common} />
         ))}
