@@ -196,7 +196,10 @@ function ConnectStep({ overview, provider, setProvider, next }: { overview: WaOv
 
 function AuthorizeStep({ base, overview, provider, back, onConnected }: { base: string; overview: WaOverview; provider: WaProvider | null; back: () => void; onConnected: () => void }) {
   const conn = overview.connection;
-  if (conn && conn.status === "connected") {
+  // Connected already when the step opened. A link made on this visit shows on the pairing panel,
+  // which moves on by itself: a live update of the overview (lib/live.ts) mustn't swap it out first.
+  const [connectedBefore] = useState(() => conn?.status === "connected");
+  if (conn && conn.status === "connected" && (connectedBefore || provider !== "qr")) {
     return (
       <StepCard id="wa-step-authorize" n={2} title="Authorize">
         <Alert kind="success">
