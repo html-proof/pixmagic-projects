@@ -58,7 +58,8 @@ describe("advertising cost imports", () => {
     const p = ok(await call("POST", url(ws, store.id, "/preview"), a.headers, meta()));
     expect(p.missing).toEqual([]);
     expect(p.fileCurrency).toBe("INR");
-    expect(p.counts).toEqual({ rows: 5, ready: 2, invalid: 1, skipped: 2, awaitingRate: 0, duplicateInFile: 1, alreadyImported: 0 });
+    expect(p.counts).toEqual({ rows: 5, ready: 2, invalid: 1, skipped: 2, awaitingRate: 0, duplicateInFile: 1, alreadyImported: 0, new: 2, updated: 0, removed: 0, notInFile: 0, editedOverwritten: 0 });
+    expect(p.netChange).toBe(2000);
     expect(p.total).toBe(2000);
     expect(p.from).toBe(DAY);
     expect(p.to).toBe("2026-09-03");
@@ -102,6 +103,62 @@ describe("advertising cost imports", () => {
     const more = ["Day,Account,Campaign,Spend", `2026-09-03,acme,spring,500`, `2026-09-06,Acme,Spring,700`].join("\n");
     const second = ok(await call("POST", url(ws, store.id), a.headers, meta({ fileName: "more.csv", content: more })), 201);
     expect(second.import).toMatchObject({ rowsImported: 1, rowsSkipped: 1, totalAmount: 700 });
+  });
+
+  it("keeps imports in step with a newer upload: changed amounts replace, nothing counts twice, a roll back puts them back", async () => {
+    const { a, ws, store } = await owner();
+    await sell(store, DAY);
+    const first = ["Day,Account,Campaign,Spend", `${DAY},Acme,Spring,1000`, `2026-09-03,Acme,Spring,500`, `2026-09-03,Acme,Summer,300`].join("\n");
+    const one = ok(await call("POST", url(ws, store.id), a.headers, meta({ fileName: "v1.csv", content: first })), 201);
+    expect(one.import).toMatchObject({ rowsImported: 3, totalAmount: 1800 });
+
+    // The same report exported again later: the 2nd's spend went up, Summer now spent nothing, a new day.
+    const second = ["Day,Account,Campaign,Spend", `${DAY},Acme,Spring,1250`, `2026-09-03,Acme,Spring,500`, `2026-09-03,Acme,Summer,0`, `2026-09-04,Acme,Spring,200`].join("\n");
+    const p = ok(await call("POST", url(ws, store.id, "/preview"), a.headers, meta({ fileName: "v2.csv", content: second })));
+    expect(p.counts).toMatchObject({ ready: 2, new: 1, updated: 1, alreadyImported: 1, removed: 1, notInFile: 0 });
+    // +200 new, +250 changed, −300 taken to 0.
+    expect(p.netChange).toBe(150);
+    expect(p.sample.find((r: { day: string }) => r.day === DAY)).toMatchObject({ change: "updated", amount: 1250, was: 1000 });
+    expect(p.removals).toEqual([expect.objectContaining({ campaign: "Summer", was: 300, reason: "no_spend" })]);
+    // The preview changed nothing.
+    expect((await systemDb.adCostRecord.aggregate({ _sum: { amount: true } }))._sum.amount?.toNumber()).toBe(1800);
+
+    const two = ok(await call("POST", url(ws, store.id), a.headers, meta({ fileName: "v2.csv", content: second })), 201);
+    expect(two.import).toMatchObject({ rowsImported: 2, rowsUpdated: 1, rowsRemoved: 1, totalAmount: 1450 });
+    let ov = ok(await call("GET", url(ws, store.id), a.headers));
+    expect(ov.totals.meta).toBe(1950);
+    // The first import keeps only what is still its own.
+    expect(ov.imports.find((i: { id: string }) => i.id === one.import.id)).toMatchObject({ rowsImported: 1, totalAmount: 500 });
+    // One record per campaign and day, however many uploads.
+    expect(await systemDb.adCostRecord.count()).toBe(4);
+    const pl = ok(await call("GET", `/workspaces/${ws}/stores/${store.id}/profit?month=${MONTH}`, a.headers));
+    expect(pl.days.find((d: { from: string }) => d.from === DAY).yours.byCategory).toContainEqual({ category: "imported_ads:meta", section: "advertising", amount: 1250 });
+
+    // The same newer file again: nothing changes.
+    expect((await call("POST", url(ws, store.id), a.headers, meta({ fileName: "v2.csv", content: second }))).json().error).toBe("nothing_to_import");
+
+    // A complete export of the 3rd and 4th only, without Spring on the 3rd: offered, replaced only when asked.
+    const third = ["Day,Account,Campaign,Spend", `2026-09-04,Acme,Spring,200`, `2026-09-03,Acme,Winter,90`].join("\n");
+    const offer = ok(await call("POST", url(ws, store.id, "/preview"), a.headers, meta({ fileName: "v3.csv", content: third })));
+    expect(offer.counts).toMatchObject({ new: 1, notInFile: 1, removed: 0 });
+    expect(offer.netChange).toBe(90);
+    const replacing = ok(await call("POST", url(ws, store.id, "/preview"), a.headers, meta({ fileName: "v3.csv", content: third, replace: true })));
+    expect(replacing.counts).toMatchObject({ new: 1, removed: 1 });
+    expect(replacing.netChange).toBe(-410);
+    const three = ok(await call("POST", url(ws, store.id), a.headers, meta({ fileName: "v3.csv", content: third, replace: true })), 201);
+    expect(three.import).toMatchObject({ rowsImported: 1, rowsRemoved: 1, replaceMissing: true });
+    ov = ok(await call("GET", url(ws, store.id), a.headers));
+    expect(ov.totals.meta).toBe(1250 + 200 + 90);
+
+    // Rolling the replacing upload back puts Spring on the 3rd back; rolling the second back puts the first's values back.
+    const back3 = ok(await call("POST", url(ws, store.id, `/${three.import.id}/rollback`), a.headers));
+    expect(back3).toMatchObject({ removed: 1, restored: 1 });
+    expect(ok(await call("GET", url(ws, store.id), a.headers)).totals.meta).toBe(1950);
+    const back2 = ok(await call("POST", url(ws, store.id, `/${two.import.id}/rollback`), a.headers));
+    expect(back2).toMatchObject({ removed: 1, restored: 2 });
+    ov = ok(await call("GET", url(ws, store.id), a.headers));
+    expect(ov.totals.meta).toBe(1800);
+    expect(ov.imports.find((i: { id: string }) => i.id === one.import.id)).toMatchObject({ rowsImported: 3, totalAmount: 1800 });
   });
 
   it("asks for a rate for another currency, and converts at it", async () => {
