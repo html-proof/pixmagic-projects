@@ -45,7 +45,7 @@ export const KitTd = ({ children, right = false, className = "" }: { children?: 
 );
 
 /** A row of a kit table: a 3px line under every row but the last (the owner asked for it bigger than a hairline). */
-export const KIT_ROW = "border-b-[3px] border-home-line last:border-0";
+export const KIT_ROW = "border-b-[3px] border-home-line/60 last:border-0";
 
 /** A short note on a soft ground, for "nothing here yet" inside a card. */
 export const SoftNote = ({ children }: { children: ReactNode }) => <p className="rounded bg-home-soft px-4 py-3 text-sm text-muted">{children}</p>;
