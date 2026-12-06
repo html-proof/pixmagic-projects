@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import { resolve } from "node:path";
 import { buildApp, CLIENT_IP_HEADER, type App } from "@app/api";
 import { consume, runScheduled, type WorkerDeps } from "@app/worker";
-import { logger, mailpitMailer, memoryBlobs, memoryCoord, reportUnscopedSystemQueries, withTimeout, type Mailer } from "@app/core";
+import { logger, mailpitMailer, memoryBlobs, memoryCoord, reportUnscopedSystemQueries, withTimeout, type Mailer, memoryChanges } from "@app/core";
 import { disconnectDb } from "@app/db";
 import { apiDeps } from "./app.js";
 import { apiPath } from "./paths.js";
@@ -55,6 +55,8 @@ export function localDeps(): { jobs: WorkerDeps; queues: LocalQueues } {
     mailer: mailpit ? mailpitMailer(mailpit) : logMailer,
     // Every outbound call the API and the jobs make goes through this, so each gets a time limit.
     fetchImpl: withTimeout((input, init) => fetch(input, init)),
+    // One process: the jobs' changes reach the pages' streams in memory.
+    changes: memoryChanges(),
   };
   return { jobs, queues };
 }

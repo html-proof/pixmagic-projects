@@ -114,12 +114,21 @@ export const contextHeaders = (): Record<string, string> => (isSharedTab() ? { "
 /** A same-origin API address for a plain link (a download), saying the same as contextHeaders where no header can be sent. */
 export const apiHref = (path: string) => `/api${path}${isSharedTab() ? `${path.includes("?") ? "&" : "?"}ctx=shared` : ""}`;
 
+/**
+ * Changes this tab is sending now (any request but a GET). A live refresh (lib/live.ts) waits for
+ * them: read before a save has landed, it would briefly put back what the save changes.
+ */
+let writing = 0;
+export const writesInFlight = () => writing;
+
 /** Same-origin transport. Preserve shared-tab identity, access signals and auth challenge data. */
 export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; credentials?: RequestCredentials; referrerPolicy?: ReferrerPolicy; timeoutMs?: number } = {}): Promise<T> {
   const authenticated = init.credentials !== "omit";
   const asShared = authenticated && isSharedTab();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), init.timeoutMs ?? 30_000);
+  const write = (init.method ?? "GET") !== "GET";
+  if (write) writing++;
   try {
     const res = await fetch(`/api${path}`, {
       method: init.method ?? "GET",
@@ -149,7 +158,10 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   } catch (error) {
     if (error instanceof ApiError && !(controller.signal.aborted && error.status === 0)) throw error;
     throw new ApiError(controller.signal.aborted ? 408 : 0, controller.signal.aborted ? "timeout" : "network", UNREACHABLE);
-  } finally { clearTimeout(timer); }
+  } finally {
+    clearTimeout(timer);
+    if (write) writing--;
+  }
 }
 
 /** A call made as `asShared` found no session: the signed-in shells hear of it, unless it was a session this tab has left. */

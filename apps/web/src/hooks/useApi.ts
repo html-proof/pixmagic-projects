@@ -2,6 +2,29 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ACCESS_CHANGED_EVENT } from "@/lib/access";
 import { api, ApiError, isTransient, isRefused } from "@/lib/apiClient";
+import { concerns, liveRefresher, pathScope, subscribeLive } from "@/lib/live";
+
+/**
+ * Keep a workspace API answer live (lib/live.ts, docs/live-updates.md): when a change of its
+ * workspace (and store) is announced, `refresh` asks again. Paths outside /workspaces/:ws, and
+ * callers that pass `live: false`, are left alone.
+ */
+function useLiveRefresh(path: string | null, live: boolean, refresh: () => Promise<unknown>) {
+  const latest = useRef(refresh);
+  latest.current = refresh;
+  useEffect(() => {
+    const scope = live && path ? pathScope(path) : null;
+    if (!scope) return;
+    const r = liveRefresher(() => latest.current());
+    const off = subscribeLive(scope.workspaceId, (batch) => {
+      if (concerns(batch, scope.storeId)) r.schedule();
+    });
+    return () => {
+      off();
+      r.stop();
+    };
+  }, [path, live]);
+}
 
 /** Waits between retries of a load that failed: quick at first, then settling at every 30s. */
 const RETRY_BACKOFF_MS = [2_000, 5_000, 15_000, 30_000];
@@ -46,7 +69,7 @@ export function keepRetrying(attempt: () => Promise<boolean>, notBefore: () => n
   return stop;
 }
 
-export function useApi<T>(path: string | null) {
+export function useApi<T>(path: string | null, opts: { live?: boolean } = {}) {
   // Each answer and failure is kept with the question (path) it answers, and `data` and `error` are
   // only ever this question's. The settings pages stay mounted across a workspace switch, so
   // otherwise the previous workspace's data, or a late answer to it from a retry still in flight,
@@ -105,6 +128,32 @@ export function useApi<T>(path: string | null) {
   // there is data the page edits it optimistically (setData), and a late answer must not undo that.
   const retrying = data === null && error !== null && isTransient(error);
   useEffect(() => (retrying ? keepRetrying(load, () => retryAt.current) : undefined), [retrying, load]);
+  // Live updates: something changed on the server, so ask again, quietly (no loading state, no
+  // error for a failed check: the next change or check tries again), and replace what's shown only
+  // when the answer is different, so nothing redraws for a change that didn't touch it.
+  const shown = useRef<{ path: string; text: string; value: unknown } | null>(null);
+  const refresh = useCallback(async () => {
+    if (!path || current.current !== path || retryAt.current > Date.now()) return;
+    try {
+      const value = await api<T>(path);
+      if (current.current !== path) return;
+      const text = JSON.stringify(value);
+      if (shown.current?.path === path && shown.current.text === text) return;
+      shown.current = { path, text, value };
+      setAnswer({ path, value });
+      setFailure(null);
+    } catch (e) {
+      if (current.current === path && isRefused(e)) {
+        setFailure({ path, error: e as ApiError });
+        setAnswer(null);
+      }
+    }
+  }, [path]);
+  useEffect(() => {
+    if (shown.current?.value === answer?.value) return;
+    shown.current = answer ? { path: answer.path, text: JSON.stringify(answer.value), value: answer.value } : null;
+  }, [answer]);
+  useLiveRefresh(path, opts.live !== false, refresh);
   return { data, error, loading, reload: load, setData };
 }
 
@@ -246,6 +295,9 @@ export function useLiveApi<T>(path: string | null, intervalMs: number) {
       window.removeEventListener("insights:retry", tick);
     };
   }, [path, intervalMs, check]);
+
+  // Live updates: a change announced on the server is a check now, not at the next tick.
+  useLiveRefresh(path, true, () => check(false));
 
   return { data: answer?.value ?? null, dataPath: answer?.path ?? null, error, loading, checkedAt, failing };
 }

@@ -4,7 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ZodError } from "zod";
 import { dbReachable, systemDb } from "@app/db";
-import { AppError, env, logger } from "@app/core";
+import { AppError, env, logger, publishChange } from "@app/core";
 import { ReportRangeError } from "@app/shared/staff";
 import { clientIp, HttpError, SESSION_COOKIE, SHARE_COOKIE, type AppEnv, type Deps } from "./context.js";
 import { probeDb, tenantDb, type ProbeResult } from "@app/db";
@@ -45,6 +45,7 @@ import { privacyRoutes } from "./routes/privacy.js";
 import { teamRoutes } from "./routes/team.js";
 import { exportRoutes } from "./routes/exports.js";
 import { inventoryRoutes } from "./routes/inventory.js";
+import { changeOfRequest, liveRoutes } from "./routes/live.js";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 /**
@@ -83,6 +84,15 @@ export function buildApp(deps: Deps): App {
   app.use("*", requestContext());
   // Whose rows systemDb sees for the rest of the request: the workspace in the path, or a listed reason.
   app.use("*", rowScope());
+
+  // Live updates (docs/live-updates.md): a change that succeeded is told to every page open on its
+  // workspace, which asks again for what it shows. After the response is made, so its writes have committed.
+  app.use("/workspaces/*", async (c, next) => {
+    await next();
+    if (c.res.status >= 400) return;
+    const change = changeOfRequest(c.req.method, c.req.path);
+    if (change) publishChange(deps.changes, change);
+  });
 
   app.use("*", async (c, next) => {
     await next();
@@ -253,5 +263,6 @@ export function buildApp(deps: Deps): App {
   teamRoutes(app, deps);
   exportRoutes(app, deps);
   inventoryRoutes(app, deps);
+  liveRoutes(app, deps);
   return app;
 }

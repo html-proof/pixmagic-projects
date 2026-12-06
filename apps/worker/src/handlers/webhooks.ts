@@ -1,6 +1,6 @@
 /** The webhooks queue: each Shopify topic applied to the store's data (orders, products, refunds, app and GDPR topics). */
 import { systemDb, type Store } from "@app/db";
-import { applySubscriptionUpdate, audit, customerKey, customersFromChange, deleteProduct, endBillingForStore, env, getAccessToken, gidToId, INSTALLATION_QUERY, logger, MAX_ATTEMPTS, shopifyGraphql, ShopifyHttpError, StoreDisconnectedError, withAccessToken, normalizeRestOrder, normalizeRestProduct, normalizeRestProductVariants, parseShopify, pruneVariants, purgeStoreData, raiseAlert, recordDataRequest, resolveAlerts, customersDataRequestSchema, customersRedactSchema, restOrderSchema, restProductDeleteSchema, restOrderDeleteSchema, removeOrders, restProductSchema, restRefundWebhookSchema, scopesUpdateSchema, subscriptionUpdateSchema, syncBillingFromShopify, upsertOrder, upsertProduct, upsertVariant, seedScopeFollowUp, type WebhookJobData, redactWhatsappCustomer, whatsappOnShopifyEvent, dropStoreInstance, disconnectStore, onInventoryItemWebhook, onLevelDisconnect, onLevelWebhook, onLocationWebhook } from "@app/core";
+import { applySubscriptionUpdate, audit, customerKey, customersFromChange, deleteProduct, endBillingForStore, env, getAccessToken, gidToId, INSTALLATION_QUERY, logger, MAX_ATTEMPTS, shopifyGraphql, ShopifyHttpError, StoreDisconnectedError, withAccessToken, normalizeRestOrder, normalizeRestProduct, normalizeRestProductVariants, parseShopify, pruneVariants, purgeStoreData, raiseAlert, recordDataRequest, resolveAlerts, customersDataRequestSchema, customersRedactSchema, restOrderSchema, restProductDeleteSchema, restOrderDeleteSchema, removeOrders, restProductSchema, restRefundWebhookSchema, scopesUpdateSchema, subscriptionUpdateSchema, syncBillingFromShopify, upsertOrder, upsertProduct, upsertVariant, seedScopeFollowUp, type WebhookJobData, redactWhatsappCustomer, whatsappOnShopifyEvent, dropStoreInstance, disconnectStore, onInventoryItemWebhook, onLevelDisconnect, onLevelWebhook, onLocationWebhook, publishChange, type ChangeTopic } from "@app/core";
 import { enqueueAggregate, UnrecoverableError, type WorkerDeps } from "./common.js";
 import { readProductCollections, readSalesAfterWebhook, SHOP_UNAVAILABLE, shopifyReader } from "./shopifyRead.js";
 
@@ -444,5 +444,17 @@ export async function processWebhook(data: WebhookJobData, deps: WorkerDeps) {
   if (data.payloadKey) await deps.payloads.delete(data.payloadKey).catch(() => {});
   const storeId = store?.id ?? ev.storeId;
   if (storeId) await resolveAlerts(storeId, ["webhook_failed"]);
+  // Live updates: what Shopify told us is on every page open on the store. (Orders' figures follow
+  // again once the aggregate job has recomputed their days: runAggregate publishes that.)
+  if (store && !otherApp) publishChange(deps.changes, { workspaceId: store.workspaceId, storeId: store.id, topic: webhookTopic(data.topic) });
   return { ok: true };
+}
+
+/** The live-update kind of a Shopify webhook topic. */
+export function webhookTopic(topic: string): ChangeTopic {
+  if (topic.startsWith("orders/") || topic.startsWith("refunds/")) return "orders";
+  if (topic.startsWith("products/") || topic.startsWith("collections/")) return "products";
+  if (topic.startsWith("inventory_") || topic.startsWith("locations/")) return "inventory";
+  if (topic.startsWith("customers/")) return "customers";
+  return "store";
 }

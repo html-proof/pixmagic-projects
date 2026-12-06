@@ -1,4 +1,5 @@
 "use client";
+import { LiveIndicator } from "./LiveIndicator";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -1028,6 +1029,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <HelpBubble />
+      <LiveIndicator workspaceId={workspace.id} />
       {palette && <CommandPalette items={items} onClose={() => setPalette(false)} />}
       {tour && (
         <Tour

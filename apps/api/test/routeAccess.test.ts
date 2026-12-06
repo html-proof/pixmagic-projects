@@ -118,6 +118,8 @@ const EVERY_MEMBER = new Set([
   "PUT /workspaces/:ws/notifications",
   "GET /workspaces/:ws/alerts",
   "GET /workspaces/:ws/staff/access",
+  // Live updates: "something changed in this store", never the data (routes/live.ts; live.test.ts).
+  "GET /workspaces/:ws/live",
 ]);
 
 /** Requests that change nothing although they aren't GETs: estimates, previews and dry runs of what a page would send. */

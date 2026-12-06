@@ -33,11 +33,14 @@ export async function send(res: ServerResponse, response: Response, head: boolea
   if (cookies.length) headers["set-cookie"] = cookies;
   res.writeHead(response.status, headers);
   if (head || !response.body) return res.end();
+  const body = Readable.fromWeb(response.body as never);
   await new Promise<void>((done, fail) => {
-    Readable.fromWeb(response.body as never)
-      .on("error", fail)
-      .pipe(res)
-      .on("finish", done)
-      .on("error", fail);
+    // The browser went away before the body ended (a live-updates stream, docs/live-updates.md, never
+    // ends by itself): cancel the body, so the route sees the abort and lets go of what it holds.
+    res.on("close", () => {
+      if (!res.writableFinished) body.destroy();
+      done();
+    });
+    body.on("error", fail).pipe(res).on("finish", done).on("error", fail);
   });
 }

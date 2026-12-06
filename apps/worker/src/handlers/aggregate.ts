@@ -1,13 +1,15 @@
 /** The aggregate queue: daily store metrics recomputed, and the days that failed remembered for the reconcile sweep. */
 import { systemDb } from "@app/db";
-import { recomputeDays, type AggregateJobData } from "@app/core";
+import { publishChange, recomputeDays, type AggregateJobData } from "@app/core";
 import type { WorkerDeps } from "./common.js";
 
-export async function runAggregate(data: AggregateJobData) {
+export async function runAggregate(data: AggregateJobData, deps?: Pick<WorkerDeps, "changes">) {
   const store = await systemDb.store.findUnique({ where: { id: data.storeId }, select: { id: true, workspaceId: true } });
   if (!store) return { skipped: true };
-  await recomputeDays(store, data.days);
-  return { ok: true, days: data.days.length };
+  const changed = await recomputeDays(store, data.days);
+  // Live updates: only when a day's totals really changed (recomputeDays counts those).
+  if (changed > 0) publishChange(deps?.changes, { workspaceId: store.workspaceId, storeId: store.id, topic: "sales" });
+  return { ok: true, days: data.days.length, changed };
 }
 
 /** Days whose recompute gave up, per store, kept in the Coordinator for the next reconcile. */
