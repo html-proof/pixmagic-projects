@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { withTenant } from "@app/db";
-import { allows, isMonth, localDay, seesModule, STATEMENT_GRAINS, type MemberAccess } from "@app/shared";
-import { profitReport, profitStatement, storeLimits, type ProfitSees } from "@app/core/reports";
+import { AD_RETURN_GRAINS, allows, isMonth, localDay, seesModule, STATEMENT_GRAINS, type MemberAccess } from "@app/shared";
+import { adReturns, profitReport, profitStatement, storeLimits, type ProfitSees } from "@app/core/reports";
 import { HttpError, requireWorkspace, type Deps } from "../context.js";
 import type { App } from "../app.js";
 import { datesQuery, resolveQueryDates } from "./dashboard.js";
@@ -56,6 +56,30 @@ export function profitRoutes(app: App, deps: Deps) {
         const now = new Date();
         const dates = resolveQueryDates(q, now, store.timezone, await storeLimits(tx, { ws, storeId }, store));
         return profitStatement(tx, store, dates.range, now, sees(access), q.grain);
+      }),
+    );
+  });
+
+  /**
+   * The dashboard's "Ad spend and returns" (core's adReturns, docs/kpis.md "Advertising analytics"):
+   * every ad source's spend in the dashboard's dates (`preset`, `from`, `to`), by `grain`, one `platform` or both, with what the
+   * platforms credit to it. Needs the ads ("View ads", marketing.ads, and the ads module shown); the
+   * store's sales and net profit are in it only for a member who may see them (finance.breakdown with
+   * analytics.sales), as on Profit & Loss.
+   */
+  app.get("/workspaces/:ws/stores/:storeId/ad-returns", async (c) => {
+    const { ws, storeId } = c.req.param();
+    const { access } = await requireWorkspace(c, deps, ws, "marketing.ads");
+    if (!seesModule(access, "ads")) throw new HttpError(403, "You don't have permission to do that", "forbidden");
+    return c.json(
+      await withTenant(ws, async (tx) => {
+        const store = await tx.store.findFirst({ where: { id: storeId, workspaceId: ws } });
+        if (!store) throw new HttpError(404, "Not found", "not_found");
+        const q = z.object({ ...datesQuery, grain: z.enum(AD_RETURN_GRAINS).default("month"), platform: z.enum(["meta", "google"]).optional() }).parse(c.req.query());
+        const now = new Date();
+        const dates = resolveQueryDates(q, now, store.timezone, await storeLimits(tx, { ws, storeId }, store));
+        const salesShown = allows(access, "finance.breakdown") && allows(access, "analytics.sales");
+        return adReturns(tx, store, dates.range, q.grain, now, { ...sees(access), sales: salesShown }, q.platform ?? null);
       }),
     );
   });

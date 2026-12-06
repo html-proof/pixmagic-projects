@@ -1188,6 +1188,51 @@ server's side in core's `adCostImports.ts`; tables `ad_cost_imports` and `ad_cos
   campaign) or removed; a whole import rolled back (its records go; it stays in the history). Each
   change is in the audit log.
 
+## Advertising analytics (the dashboard's "Ad spend and returns")
+
+Since 2026-12-06 the dashboard's first screen has **Ad spend and returns** under the sales-and-profit
+row: what the store spent on ads, what the platforms credit to that spend, and the store's own sales
+and net profit beside it, never mixed in. API: `GET /workspaces/:ws/stores/:storeId/ad-returns`
+(the dashboard's `preset`/`from`/`to`, `grain=day|week|month|year`, optional `platform=meta|google`;
+core's `reports/adReturns.ts`); the analysis itself is pure, in `@app/shared/adReturns`. The panel
+is `apps/web/src/components/dashboard/AdReturns.tsx`; it asks again once a minute and at once after
+an import, a record change or a roll back (`liveDataChanged`).
+
+- **One shape for every source.** Each source maps into the same days (spend, credited revenue,
+  conversions in the store's currency): a connected Meta Ads or Google Ads account's stored days (the
+  ads module's series by platform: purchase value and purchases where the platform reports them, else
+  its conversion value and conversions), and imported CSV files (`importedAdDays`: as profit counts
+  them, so a day a connected account reports for the same account is never counted from the file as
+  well). A connected account counts only in the store's currency and never the Google Ads demo's
+  simulated spend (the panel says why when that leaves nothing). AdSense earnings are never among them.
+- **Reported days.** A day no source reports is not a day of 0 spend: it is left out of every average
+  and said so ("Only 151 of the 181 days have advertising figures"). A day inside an import's first
+  to last day without a row, or one a connected account covers with nothing spent, is reported as 0.
+  Average daily spend = spend ÷ reported days; per active day = ÷ days with spend; average monthly =
+  ÷ months with a reported day. A day whose spend is a share of a run of days (a monthly or yearly
+  row spread evenly) is an **estimate**, counted and said so.
+- **Credited revenue only where it was given.** ROAS = credited revenue ÷ the spend of the days that
+  carried it; ad contribution = that revenue − that spend; contribution margin = contribution ÷
+  revenue; cost per conversion = spend of the days with conversions ÷ conversions. With Meta and
+  Google both crediting revenue the panel warns one order can be in both. Without any credited
+  revenue nothing is called the ads' return: the store's net sales ÷ the spend of the same days is
+  shown as "sales per unit of spend (blended)" and "ad spend vs sales" (MER and its inverse).
+- **Net profit** is the profit and loss's (`profitStatement`'s daily net profit: every known cost,
+  imported ad costs included), and null when some cost of the dates isn't known. Ad contribution is
+  never called profit. Store sales and net profit need finance.breakdown with analytics.sales; a
+  member who only sees the ads (marketing.ads, the ads module shown) gets the ads' figures alone.
+- **Best and worst month**: by contribution when at least two months with spend have credited
+  revenue, else by store sales per unit of spend (`basis`), never with fewer than two such months.
+  Also: each weekday's average spend and ROAS, weekdays against weekends, spend spikes (above the mean
+  plus twice the standard deviation of days with spend, with at least 7 such days), days the ads made
+  more or less than they cost, the latest period against the one before, and each day against the
+  day before and the same weekday's average over the 4 weeks before (the drill-down).
+- **Sentences** (`adReturnInsights`) are drawn from those figures only; one whose figure isn't known
+  is left out.
+- **Imported conversions.** The CSV import reads a "Purchases" / "Conversions" column (Meta's
+  "Purchases", Google's "Conversions", "Conv.") into `ad_cost_records.conversions` (migration
+  20261206120000); files imported before have none, and their days count no conversions.
+
 ## Shopify's own reports (sessions, gross profit, the check)
 
 Some figures only Shopify's reports can give exactly, so bizinsights asks them (ShopifyQL,

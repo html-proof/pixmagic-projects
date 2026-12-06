@@ -1230,6 +1230,8 @@ model AdCostRecord {
   amount          Decimal      @db.Decimal(18, 2)
   /// The platform's attributed revenue (conversion value), in the store's currency; null when the file has none.
   revenue         Decimal?     @db.Decimal(18, 2)
+  /// The conversions (purchases) the platform credits to the row; null when the file has none.
+  conversions     Decimal?     @db.Decimal(18, 2)
   impressions     Int?
   clicks          Int?
   /// sha256 of recordKey (@app/shared/adCostImport).

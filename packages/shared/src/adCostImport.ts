@@ -43,7 +43,7 @@ const MAX_ROW_SPEND = 100_000_000;
 const EARLIEST_DAY = "2000-01-01";
 
 /** The columns bizinsights reads, in the order the mapping step shows them. */
-export const IMPORT_FIELDS = ["date", "endDate", "spend", "currency", "campaign", "campaignId", "adSet", "ad", "account", "conversionValue", "impressions", "clicks"] as const;
+export const IMPORT_FIELDS = ["date", "endDate", "spend", "currency", "campaign", "campaignId", "adSet", "ad", "account", "conversionValue", "conversions", "impressions", "clicks"] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
 export const REQUIRED_FIELDS: readonly ImportField[] = ["date", "spend"];
 export const IMPORT_FIELD_LABEL: Record<ImportField, string> = {
@@ -57,6 +57,7 @@ export const IMPORT_FIELD_LABEL: Record<ImportField, string> = {
   ad: "Ad",
   account: "Account",
   conversionValue: "Conversion value (attributed revenue)",
+  conversions: "Conversions (purchases)",
   impressions: "Impressions",
   clicks: "Clicks",
 };
@@ -85,6 +86,7 @@ const ALIASES: Record<ImportField, string[]> = {
     "total conv. value",
     "all conv. value",
   ],
+  conversions: ["purchases", "website purchases", "conversions", "conv.", "all conv."],
   impressions: ["impressions", "impr."],
   clicks: ["link clicks", "clicks", "clicks (all)"],
 };
@@ -367,6 +369,8 @@ export interface ImportRow {
   ad: string | null;
   account: string | null;
   conversionValue: number | null;
+  /** The conversions (purchases) the platform credits to the row; null when the file has none. */
+  conversions: number | null;
   impressions: number | null;
   clicks: number | null;
   /** What keeps the same spend from counting twice: platform, account, campaign, ad set, ad and days. */
@@ -455,6 +459,7 @@ export function readRows(rows: readonly string[][], headerRow: number, o: ReadOp
     const amount = spend !== null && rate !== null ? round2(spend * rate) : null;
 
     const conversion = parseAmount(cell(r, "conversionValue") ?? "");
+    const conversions = parseAmount(cell(r, "conversions") ?? "");
     const row: ImportRow = {
       line: i + 1,
       day,
@@ -469,6 +474,7 @@ export function readRows(rows: readonly string[][], headerRow: number, o: ReadOp
       ad: text(cell(r, "ad"), 200),
       account: text(cell(r, "account"), 200),
       conversionValue: typeof conversion === "number" && conversion >= 0 ? round2(conversion) : null,
+      conversions: typeof conversions === "number" && conversions >= 0 ? round2(conversions) : null,
       impressions: count(cell(r, "impressions")),
       clicks: count(cell(r, "clicks")),
       key: "",

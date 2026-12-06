@@ -117,7 +117,7 @@ function prepare(input: AdImportInput, store: ImportStore, today: string) {
 }
 
 /** The values of a record an upload may change, as kept in its `history`. */
-type Snapshot = { importId: string; spend: number; currency: string; rate: number; amount: number; revenue: number | null; impressions: number | null; clicks: number | null; line: number; at: string };
+type Snapshot = { importId: string; spend: number; currency: string; rate: number; amount: number; revenue: number | null; conversions?: number | null; impressions: number | null; clicks: number | null; line: number; at: string };
 const MAX_HISTORY = 20;
 
 const snapshotOf = (r: AdCostRecord): Snapshot => ({
@@ -127,6 +127,7 @@ const snapshotOf = (r: AdCostRecord): Snapshot => ({
   rate: Number(r.rate),
   amount: Number(r.amount),
   revenue: money(r.revenue),
+  conversions: money(r.conversions),
   impressions: r.impressions,
   clicks: r.clicks,
   line: r.line,
@@ -147,6 +148,7 @@ function sameValues(rec: AdCostRecord, r: ImportRow) {
     r.rate !== null && Math.abs(Number(rec.rate) - r.rate) < 5e-9 &&
     Number(rec.amount) === r.amount &&
     money(rec.revenue) === revenueOf(r) &&
+    money(rec.conversions) === r.conversions &&
     rec.impressions === r.impressions &&
     rec.clicks === r.clicks
   );
@@ -465,6 +467,7 @@ export async function commitImport(tx: Tx, scope: Scope, store: ImportStore, inp
         rate: r.rate!,
         amount: r.amount!,
         revenue: revenueOf(r),
+        conversions: r.conversions,
         impressions: r.impressions,
         clicks: r.clicks,
         fingerprint: rec.fpOf.get(r)!,
@@ -488,11 +491,11 @@ export async function commitImport(tx: Tx, scope: Scope, store: ImportStore, inp
   };
   let updated = 0;
   for (const { row: r, rec: old } of rec.updates) {
-    updated += await move(old, { spend: r.spend!, currency: r.currency!, rate: r.rate!, amount: r.amount!, revenue: revenueOf(r), impressions: r.impressions, clicks: r.clicks, line: r.line });
+    updated += await move(old, { spend: r.spend!, currency: r.currency!, rate: r.rate!, amount: r.amount!, revenue: revenueOf(r), conversions: r.conversions, impressions: r.impressions, clicks: r.clicks, line: r.line });
   }
   let removed = 0;
   for (const { row: r, rec: old } of removals) {
-    removed += await move(old, r ? { spend: 0, amount: 0, revenue: revenueOf(r), impressions: r.impressions, clicks: r.clicks, line: r.line } : { spend: 0, amount: 0, revenue: null, impressions: null, clicks: null });
+    removed += await move(old, r ? { spend: 0, amount: 0, revenue: revenueOf(r), conversions: r.conversions, impressions: r.impressions, clicks: r.clicks, line: r.line } : { spend: 0, amount: 0, revenue: null, conversions: null, impressions: null, clicks: null });
   }
   if (!created && !updated && !removed) throw new AdImportError("Everything in this file was imported a moment ago.", 409, "nothing_to_import");
 
@@ -556,32 +559,91 @@ const recordView = (r: AdCostRecord) => ({
 /**
  * Imported spend in the store's currency, day by day and platform by platform, each day counted once:
  * a day a connected account of the platform reports (for the record's account) is left out, with
- * what was left out. `revenueCents`: the attributed revenue on the days counted, where the file had it.
+ * what was left out. `revenueCents`: the attributed revenue on the days counted, where the file had it
+ * (`revenueKnown`: some record of the day carried one); `conversions` (hundredths) likewise;
+ * `estimated`: some of the day's spend is a share of a run of days.
  */
 async function importedDays(tx: Tx, scope: Scope, storeTimeZone: string, now: Date) {
   const [groups, live] = await Promise.all([
-    tx.adCostRecord.groupBy({ by: ["platform", "account", "day", "endDay"], where: where(scope), _sum: { amount: true, revenue: true } }),
+    tx.adCostRecord.groupBy({ by: ["platform", "account", "day", "endDay"], where: where(scope), _sum: { amount: true, revenue: true, conversions: true }, _count: { revenue: true, conversions: true } }),
     liveAccounts(tx, scope, storeTimeZone, now),
   ]);
-  const counted = new Map<string, { platform: string; day: string; cents: number; revenueCents: number }>();
+  type Counted = { platform: string; day: string; cents: number; revenueCents: number; revenueKnown: boolean; conversions: number; conversionsKnown: boolean; estimated: boolean };
+  const counted = new Map<string, Counted>();
   const left = new Map<string, number>();
   for (const g of groups) {
     const cents = Math.round(Number(g._sum.amount ?? 0) * 100);
     const revenue = Math.round(Number(g._sum.revenue ?? 0) * 100);
+    const conversions = Math.round(Number(g._sum.conversions ?? 0) * 100);
     const revenueByDay = new Map(spreadCents(revenue, g.day, g.endDay).map((x) => [x.day, x.cents]));
+    const conversionsByDay = new Map(spreadCents(conversions, g.day, g.endDay).map((x) => [x.day, x.cents]));
     for (const d of spreadCents(cents, g.day, g.endDay)) {
       if (coveredBy(live, g.platform, g.account, d.day)) {
         left.set(g.platform, (left.get(g.platform) ?? 0) + d.cents);
         continue;
       }
       const k = `${g.platform}|${d.day}`;
-      const was = counted.get(k) ?? { platform: g.platform, day: d.day, cents: 0, revenueCents: 0 };
+      const was = counted.get(k) ?? { platform: g.platform, day: d.day, cents: 0, revenueCents: 0, revenueKnown: false, conversions: 0, conversionsKnown: false, estimated: false };
       was.cents += d.cents;
       was.revenueCents += revenueByDay.get(d.day) ?? 0;
+      was.revenueKnown ||= g._count.revenue > 0;
+      was.conversions += conversionsByDay.get(d.day) ?? 0;
+      was.conversionsKnown ||= g._count.conversions > 0;
+      // A run of days (a monthly or yearly total) spread evenly: the day's share is an estimate.
+      was.estimated ||= g.endDay !== null;
       counted.set(k, was);
     }
   }
   return { days: [...counted.values()], leftOut: Object.fromEntries([...left].map(([p, c]) => [p, c / 100])) as Partial<Record<AdImportPlatform, number>> };
+}
+
+/**
+ * Imported spend for the ad analytics (reports/adAnalytics.ts): each platform's days as profit counts
+ * them (importedDays), and the days each platform's imports cover, first to last: a day in them
+ * without a row is a day nothing was spent; a day outside them is not reported by any file.
+ */
+export async function importedAdDays(tx: Tx, scope: Scope, storeTimeZone: string, now: Date) {
+  const [{ days }, batches] = await Promise.all([
+    importedDays(tx, scope, storeTimeZone, now),
+    tx.adCostImport.findMany({ where: { ...where(scope), status: "imported", rowsImported: { gt: 0 } }, select: { platform: true, firstDay: true, lastDay: true, createdAt: true } }),
+  ]);
+  const coverage = batches.filter((b) => b.firstDay && b.lastDay).map((b) => ({ platform: b.platform as AdImportPlatform, from: b.firstDay!, to: b.lastDay! }));
+  const lastImportAt = batches.reduce<Date | null>((a, b) => (!a || b.createdAt > a ? b.createdAt : a), null);
+  return { days, coverage, lastImportAt: lastImportAt?.toISOString() ?? null };
+}
+
+/**
+ * Imported spend by campaign over `range`, as profit counts it: each record's days inside the range
+ * (a run of days spread evenly), the days a connected account reports left out.
+ */
+export async function importedCampaigns(tx: Tx, scope: Scope, storeTimeZone: string, now: Date, range: { from: string; to: string }) {
+  const [groups, live] = await Promise.all([
+    tx.adCostRecord.groupBy({
+      by: ["platform", "account", "campaignName", "day", "endDay"],
+      where: { ...where(scope), day: { lte: range.to }, OR: [{ endDay: null, day: { gte: range.from } }, { endDay: { gte: range.from } }] },
+      _sum: { amount: true, revenue: true, conversions: true },
+      _count: { revenue: true, conversions: true },
+    }),
+    liveAccounts(tx, scope, storeTimeZone, now),
+  ]);
+  const by = new Map<string, { platform: AdImportPlatform; name: string; cents: number; revenueCents: number | null; conversions: number | null }>();
+  for (const g of groups) {
+    const share = (total: number) => new Map(spreadCents(total, g.day, g.endDay).map((x) => [x.day, x.cents]));
+    const revenue = share(Math.round(Number(g._sum.revenue ?? 0) * 100));
+    const conversions = share(Math.round(Number(g._sum.conversions ?? 0) * 100));
+    const k = `${g.platform}|${g.campaignName.toLowerCase()}`;
+    const c = by.get(k) ?? { platform: g.platform as AdImportPlatform, name: g.campaignName, cents: 0, revenueCents: null, conversions: null };
+    for (const d of spreadCents(Math.round(Number(g._sum.amount ?? 0) * 100), g.day, g.endDay)) {
+      if (d.day < range.from || d.day > range.to || coveredBy(live, g.platform, g.account, d.day)) continue;
+      c.cents += d.cents;
+      if (g._count.revenue > 0) c.revenueCents = (c.revenueCents ?? 0) + (revenue.get(d.day) ?? 0);
+      if (g._count.conversions > 0) c.conversions = (c.conversions ?? 0) + (conversions.get(d.day) ?? 0);
+    }
+    by.set(k, c);
+  }
+  return [...by.values()]
+    .filter((c) => c.cents > 0)
+    .map((c) => ({ platform: c.platform, name: c.name, spend: c.cents / 100, revenue: c.revenueCents === null ? null : c.revenueCents / 100, conversions: c.conversions === null ? null : c.conversions / 100 }));
 }
 
 /**
@@ -765,6 +827,8 @@ export async function rollbackImport(tx: Tx, scope: Scope, id: string, userId: s
         rate: was.rate,
         amount: was.amount,
         revenue: was.revenue,
+        // Snapshots from before conversions were read have none.
+        conversions: was.conversions ?? null,
         impressions: was.impressions,
         clicks: was.clicks,
         line: was.line,
