@@ -3,7 +3,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { CircleDollarSign, Gem, Package, ShoppingCart } from "lucide-react";
+import { CircleDollarSign, Gem, Package, RotateCcw, ShoppingCart } from "lucide-react";
 import { useApp, canManage, StoresPending } from "@/components/AppContext";
 import { EmptyState, Alert } from "@/components/ui";
 import { AboutThisData, EmptyStoreNote, StatusWords, StoreStatus, type LiveState } from "@/components/dashboard/StoreHeader";
@@ -12,7 +12,7 @@ import { SalesActions, SalesCrumbs, SalesHeader, SalesTabs, salesTabOf, StatusPi
 import { HistoryLine } from "@/components/dashboard/HistoryLine";
 import { topicInfo, useDetailView } from "@/components/dashboard/topics";
 import { fmtRange, fmtRelative } from "@/components/dashboard/format";
-import { KpiCard, RefundsLine } from "@/components/dashboard/HomeCards";
+import { KpiCard } from "@/components/dashboard/HomeCards";
 import { sumDays as sum, tileTrend } from "@/components/dashboard/TileBars";
 import { AdvertisingPerformance, ExpensesBreakdown, GrowBusiness, KeyInsights, OrdersAtAGlance, PaidVsOrganic, ProfitOverview, RecentOrdersHome, SalesPerformance, SalesVsAdSpend, TopProductsHome } from "@/components/dashboard/HomePanels";
 import { OverviewCharts } from "@/components/dashboard/OverviewCharts";
@@ -388,21 +388,17 @@ export default function DashboardPage() {
   const trend = ov && s ? trendPeriods(s.series, ov.range, ov.today, historyFrom ?? null) : undefined;
   const name = firstName(me.user.displayName);
 
-  // Under Total sales: what refunds took off it (it is already after them), for a
-  // member who may see refunds; then the store's own calculation, when it shows it: under Shopify's
-  // figure, named, never instead of it.
-  const salesExtra =
-    s && (s.current.totalRefunded !== undefined || custom) ? (
-      <>
-        {s.current.totalRefunded !== undefined && <RefundsLine refunded={s.current.totalRefunded} currency={cur} />}
-        {custom && (
-          <span data-testid="tile-custom-sales" className="mt-1 block first:mt-0" title={`Custom sales · ${custom.name}: ${fmtMoney(custom.current, cur)}`}>
-            Custom sales <span className="font-semibold text-text">{fmtMoney(custom.current, cur)}</span>
-            <span className="block truncate">{custom.name}</span>
-          </span>
-        )}
-      </>
-    ) : undefined;
+  // Under Total sales: the store's own calculation, when it shows it: under Shopify's figure,
+  // named, never instead of it. Refunds have a tile of their own (the owner, 2026-12-06).
+  const salesExtra = custom ? (
+    <span data-testid="tile-custom-sales" className="block" title={`Custom sales · ${custom.name}: ${fmtMoney(custom.current, cur)}`}>
+      Custom sales <span className="font-semibold text-text">{fmtMoney(custom.current, cur)}</span>
+      <span className="block truncate">{custom.name}</span>
+    </span>
+  ) : undefined;
+  // What refunds, returns and cancellations took off total sales in these dates, tax and shipping
+  // in, for a member who may see refunds. Total sales is already after them. Never "-A$0.00".
+  const refunded = s?.current.totalRefunded;
 
   // While the store's dates are custom, their pickers under the header.
   const customPickers = dates.preset === "custom" && (
@@ -604,7 +600,7 @@ export default function DashboardPage() {
           integrations strip. Every number and panel opens the full details, a Sales page of its
           own (components/dashboard/SalesFrame.tsx). */}
       {s && (
-        <section aria-label="Headline numbers" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" data-tour="numbers">
+        <section aria-label="Headline numbers" className={`grid grid-cols-2 gap-3 sm:gap-4 ${refunded !== undefined ? "lg:grid-cols-3 xl:grid-cols-5" : "xl:grid-cols-4"}`} data-tour="numbers">
           {/* Total sales, as Shopify's home page headlines it: the same figure for the same dates. It
               holds tax and shipping, so a member who may not see those (Team & Access) gets net sales. */}
           {s.current.totalSales !== undefined ? (
@@ -624,6 +620,17 @@ export default function DashboardPage() {
           <KpiCard i={1} icon={ShoppingCart} tint="blue" title="Orders" value={figure(<AnimatedNumber value={s.current.orders} format={fmtNum} />)} trend={trend && tileTrend(trend, (days) => sum(days, (d) => d.orders), fmtNum)} onClick={() => detail.open("sales")} />
           <KpiCard i={2} icon={Gem} tint="violet" title="Average order value" value={figure(<AnimatedNumber value={s.current.averageOrderValue} format={(n) => fmtMoney(n, cur)} />)} trend={trend && tileTrend(trend, averageOrderValueOf, (n) => fmtMoney(n, cur))} onClick={() => detail.open("sales")} />
           <KpiCard i={3} icon={Package} tint="amber" title="Total products sold" value={figure(<AnimatedNumber value={s.current.units} format={fmtNum} />)} trend={trend && tileTrend(trend, (days) => (days.some((d) => d.units === undefined) ? null : sum(days, (d) => d.units ?? 0)), fmtNum)} onClick={() => detail.open("products")} />
+          {refunded !== undefined && (
+            <KpiCard
+              i={4}
+              icon={RotateCcw}
+              tint="rose"
+              title="Refunds"
+              value={figure(<span data-testid="tile-refunds" title="What refunds, returns and cancellations took off total sales in these dates, tax and shipping included. Total sales is already after them.">{fmtMoney(refunded > 0 ? refunded : 0, cur)}</span>)}
+              extra={<span>Already taken off total sales</span>}
+              onClick={() => detail.open("sales")}
+            />
+          )}
         </section>
       )}
 
