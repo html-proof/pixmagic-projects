@@ -290,13 +290,21 @@ function QrPairing({ base, overview, back, onConnected }: { base: string; overvi
     return () => window.clearInterval(t);
   }, [pairingNow, poll]);
 
+  // The parent hands a new onConnected on every render (a live update of the overview re-renders it
+  // during the pause): the pause reads the latest through a ref, so a re-render never cancels it.
+  const onConnectedNow = useRef(onConnected);
   useEffect(() => {
-    if (pairing?.status === "connected" && !connectedOnce.current) {
-      connectedOnce.current = true;
-      const t = window.setTimeout(onConnected, 1200);
-      return () => window.clearTimeout(t);
-    }
-  }, [pairing?.status, onConnected]);
+    onConnectedNow.current = onConnected;
+  });
+  useEffect(() => {
+    if (pairing?.status !== "connected" || connectedOnce.current) return;
+    connectedOnce.current = true;
+    const t = window.setTimeout(() => onConnectedNow.current(), 1200);
+    return () => {
+      window.clearTimeout(t);
+      connectedOnce.current = false;
+    };
+  }, [pairing?.status]);
 
   const status = pairing?.status ?? overview.connection?.status ?? null;
   // Always on the page, so a screen reader announces what appears after the button that started it went.
