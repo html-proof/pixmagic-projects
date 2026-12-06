@@ -71,13 +71,8 @@ test("with no ad account connected, Advertising shows Meta's and Google's sales 
   await expect(metaTab.getByText("Ad spend", { exact: true })).toHaveCount(0);
   await expect(metaTab.getByText("Return on ad spend", { exact: true })).toHaveCount(0);
   await expect(metaTab.getByRole("link", { name: "Connect Meta Ads" })).toBeVisible();
-  // Meta, found through Shopify: seen in these orders (the three of the last 90 days), and said not to be authorized for bizinsights.
-  const found = metaTab.getByTestId("meta-discovery");
-  await expect(found).toHaveAttribute("data-state", "CONNECTED_IN_SHOPIFY");
-  await expect(found).toHaveAttribute("data-marker", "CONNECTED_IN_SHOPIFY_BUT_NOT_AUTHORIZED_FOR_OUR_APP");
-  await expect(found).toContainText("Not authorized for bizinsights yet");
-  await expect(found).toContainText("3 orders from Facebook and Instagram in the last 90 days");
-  await expect(found).toContainText("Shopify doesn't share its own Meta access with other apps");
+  // No "Meta found through your Shopify store" note: the owner hid it (2026-12-06).
+  await expect(metaTab.getByTestId("meta-discovery")).toHaveCount(0);
   await card.getByRole("tab", { name: "Google Ads" }).click();
   const googleTab = card.getByTestId("home-ads-google");
   await expect(googleTab).toHaveAttribute("data-source", "shopify");
@@ -111,7 +106,7 @@ test("with no ad account connected, Advertising shows Meta's and Google's sales 
   await expect(page.getByTestId("advertising-not-connected").getByRole("link", { name: "Connect Meta Ads" })).toBeVisible();
   await expect(page.getByTestId("shopify-meta-sales-value")).toHaveText("$140.00");
   await expect(page.getByTestId("shopify-ads-google")).toHaveCount(0);
-  await expect(page.getByTestId("meta-discovery")).toHaveAttribute("data-state", "CONNECTED_IN_SHOPIFY");
+  await expect(page.getByTestId("meta-discovery")).toHaveCount(0);
 
   // AdSense: what a site earns from ads isn't in the orders, so there's only the way to connect it.
   await page.getByRole("navigation", { name: "Advertising" }).getByRole("link", { name: "AdSense" }).click();
