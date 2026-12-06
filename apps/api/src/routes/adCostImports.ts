@@ -61,6 +61,9 @@ export function adCostImportRoutes(app: App, deps: Deps) {
       storeId,
       platform: saved.platform,
       rows: saved.rowsImported,
+      updated: saved.rowsUpdated,
+      removed: saved.rowsRemoved,
+      replace: saved.replaceMissing,
       skipped: saved.rowsSkipped,
       invalid: saved.rowsInvalid,
       amount: saved.totalAmount,
@@ -113,14 +116,14 @@ export function adCostImportRoutes(app: App, deps: Deps) {
     return c.json({ removed: id });
   });
 
-  /** Rolls a whole import back: its records go, it stays in the history as rolled back. */
+  /** Rolls a whole import back: its records go (those it changed get their earlier values back), it stays in the history as rolled back. */
   app.post(`${base}/:id/rollback`, async (c) => {
     const { ws, storeId, id } = c.req.param();
     const a = await requireWorkspace(c, deps, ws, "finance.costs");
     await storeOf(ws, storeId);
     const userId = a.user?.id ?? null;
     const done = await withTenant(ws, (tx) => rollbackImport(tx, { ws, storeId }, id, userId));
-    await record(c, ws, userId, "ad_costs.rolled_back", "ad_cost_import", id, { storeId, platform: done.import.platform, removed: done.removed, amount: done.amount });
+    await record(c, ws, userId, "ad_costs.rolled_back", "ad_cost_import", id, { storeId, platform: done.import.platform, removed: done.removed, restored: done.restored, amount: done.amount });
     return c.json(done);
   });
 }

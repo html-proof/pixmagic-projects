@@ -123,7 +123,38 @@ export function useApi<T>(path: string | null) {
  * `useLiveApi` asks again at once instead of on its next tick.
  */
 export const LIVE_DATA_CHANGED_EVENT = "insights:live-data-changed";
-export const liveDataChanged = () => window.dispatchEvent(new Event(LIVE_DATA_CHANGED_EVENT));
+
+/**
+ * The other tabs of this browser hear of a change too (an ad cost import on Profit & Loss, say, while
+ * the dashboard is open in another tab), so their figures follow without a reload. Each tab re-fires
+ * what it hears as its own event, and never sends it on again.
+ */
+const LIVE_CHANNEL = "insights-live-data";
+let channel: BroadcastChannel | null | undefined;
+/** Listens for other tabs' changes (once per tab); useLiveApi joins by itself. */
+export const joinLiveChannel = () => void liveChannel();
+function liveChannel(): BroadcastChannel | null {
+  if (channel !== undefined) return channel;
+  channel = null;
+  try {
+    if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+      channel = new BroadcastChannel(LIVE_CHANNEL);
+      channel.onmessage = () => window.dispatchEvent(new Event(LIVE_DATA_CHANGED_EVENT));
+    }
+  } catch {
+    channel = null;
+  }
+  return channel;
+}
+
+export const liveDataChanged = () => {
+  window.dispatchEvent(new Event(LIVE_DATA_CHANGED_EVENT));
+  try {
+    liveChannel()?.postMessage("changed");
+  } catch {
+    // A closed channel: this tab's own pages have already heard.
+  }
+};
 
 export function useLiveApi<T>(path: string | null, intervalMs: number) {
   // The answer and its question are set together, so no render ever pairs one with the other's.
@@ -203,6 +234,7 @@ export function useLiveApi<T>(path: string | null, intervalMs: number) {
     const now = () => void check(false);
     window.addEventListener(ACCESS_CHANGED_EVENT, now);
     window.addEventListener(LIVE_DATA_CHANGED_EVENT, now);
+    liveChannel();
     window.addEventListener("online", tick);
     window.addEventListener("insights:retry", tick);
     return () => {

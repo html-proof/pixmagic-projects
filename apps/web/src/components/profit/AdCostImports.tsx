@@ -9,17 +9,19 @@ import {
   IMPORT_FIELD_LABEL,
   IMPORT_FIELDS,
   MAX_IMPORT_FILE_BYTES,
+  RECONCILE_RULES,
   REQUIRED_FIELDS,
   ROW_PROBLEM_WORDS,
   type AdImportPlatform,
   type DateFormat,
   type ImportField,
+  type RowChange,
   type RowProblem,
 } from "@app/shared/adCostImport";
 import { ConfirmDialog, Dialog, Skeleton, useAction } from "@/components/AppUi";
 import { LoadError } from "@/components/LoadError";
 import { Alert } from "@/components/ui";
-import { ApiError, api, fmtMoney, useApi } from "@/lib/api";
+import { ApiError, api, fmtMoney, joinLiveChannel, LIVE_DATA_CHANGED_EVENT, useApi } from "@/lib/api";
 import { MiniTile, PlCard } from "./PlKit";
 import { fileToCsv, SpreadsheetError } from "./spreadsheetToCsv";
 
@@ -48,6 +50,19 @@ interface PreviewRow {
   amount: number | null;
   conversionValue: number | null;
   problems: RowProblem[];
+  change: RowChange;
+  was: number | null;
+}
+
+interface RemovalRow {
+  day: string;
+  endDay: string | null;
+  campaign: string;
+  adSet: string | null;
+  account: string | null;
+  was: number;
+  line: number | null;
+  reason: "no_spend" | "not_in_file";
 }
 
 interface Preview {
@@ -63,7 +78,23 @@ interface Preview {
   fileCurrency: string;
   currencies: Array<{ currency: string; rows: number; spend: number; rate: number | null; amount: number | null }>;
   needsRates: string[];
-  counts: { rows: number; ready: number; invalid: number; skipped: number; awaitingRate: number; duplicateInFile: number; alreadyImported: number };
+  counts: {
+    rows: number;
+    ready: number;
+    invalid: number;
+    skipped: number;
+    awaitingRate: number;
+    duplicateInFile: number;
+    alreadyImported: number;
+    new: number;
+    updated: number;
+    removed: number;
+    notInFile: number;
+    editedOverwritten: number;
+  };
+  replace: boolean;
+  netChange: number | null;
+  removals: RemovalRow[];
   total: number | null;
   revenue: number | null;
   from: string | null;
@@ -87,6 +118,9 @@ interface ImportItem {
   rowsImported: number;
   rowsSkipped: number;
   rowsInvalid: number;
+  rowsUpdated: number;
+  rowsRemoved: number;
+  replaceMissing: boolean;
   totalAmount: number;
   firstDay: string | null;
   lastDay: string | null;
@@ -146,6 +180,14 @@ export function ImportedAdCosts({ base, canManage, onChanged }: { base: string; 
     await ov.reload();
     await onChanged();
   };
+  // An import, change or roll back elsewhere (another tab, another page): the card follows by itself.
+  const { reload } = ov;
+  useEffect(() => {
+    const again = () => void reload();
+    joinLiveChannel();
+    window.addEventListener(LIVE_DATA_CHANGED_EVENT, again);
+    return () => window.removeEventListener(LIVE_DATA_CHANGED_EVENT, again);
+  }, [reload]);
   const d = ov.data;
   const cur = d?.currency ?? "USD";
   const money = (n: number) => fmtMoney(n, cur);
@@ -278,6 +320,11 @@ export function ImportedAdCosts({ base, canManage, onChanged }: { base: string; 
                           <td className="px-3 py-2 whitespace-nowrap">{daysOf({ day: i.firstDay, endDay: i.lastDay !== i.firstDay ? i.lastDay : null })}</td>
                           <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
                             {i.rowsImported} imported
+                            {(i.rowsUpdated > 0 || i.rowsRemoved > 0) && (
+                              <div className="text-xs text-muted">
+                                {[i.rowsUpdated > 0 && `${i.rowsUpdated} updated`, i.rowsRemoved > 0 && `${i.rowsRemoved} taken to 0`].filter(Boolean).join(", ")}
+                              </div>
+                            )}
                             {(i.rowsSkipped > 0 || i.rowsInvalid > 0) && <div className="text-xs text-muted">{i.rowsSkipped + i.rowsInvalid} left out</div>}
                           </td>
                           <td className="px-3 py-2 text-right tabular-nums">{i.status === "rolled_back" ? <span className="text-muted">Rolled back</span> : fmtMoney(i.totalAmount, i.currency)}</td>
@@ -319,8 +366,8 @@ export function ImportedAdCosts({ base, canManage, onChanged }: { base: string; 
         onConfirm={async () => {
           const r = rollback!;
           const ok = await run("rollback", "roll back the import", async () => {
-            const res = await api<{ removed: number }>(`${base}/ad-cost-imports/${r.id}/rollback`, { method: "POST" });
-            return `Rolled back: ${res.removed} record${res.removed === 1 ? "" : "s"} removed.`;
+            const res = await api<{ removed: number; restored: number }>(`${base}/ad-cost-imports/${r.id}/rollback`, { method: "POST" });
+            return `Rolled back: ${res.removed} record${res.removed === 1 ? "" : "s"} removed${res.restored ? `, ${res.restored} put back to the values an earlier import had` : ""}.`;
           });
           if (ok) {
             setRollback(null);
@@ -330,7 +377,7 @@ export function ImportedAdCosts({ base, canManage, onChanged }: { base: string; 
       >
         {rollback && (
           <p>
-            Every record still left of {rollback.fileName} ({fmtMoney(rollback.totalAmount, rollback.currency)}) is removed from your expenses and profit. The import stays in the history as rolled back, and you can import the file again.
+            Every record still left of {rollback.fileName} ({fmtMoney(rollback.totalAmount, rollback.currency)}) is removed from your expenses and profit; records it updated get back the values an earlier import gave them. The import stays in the history as rolled back, and you can import the file again.
           </p>
         )}
       </ConfirmDialog>
@@ -350,6 +397,7 @@ function ImportWizard({ open, onClose, base, onImported }: { open: boolean; onCl
   const [dateFormat, setDateFormat] = useState<DateFormat | null>(null);
   const [currency, setCurrency] = useState<string | null>(null);
   const [rates, setRates] = useState<Record<string, string>>({});
+  const [replace, setReplace] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -366,6 +414,7 @@ function ImportWizard({ open, onClose, base, onImported }: { open: boolean; onCl
     setDateFormat(null);
     setCurrency(null);
     setRates({});
+    setReplace(false);
     setPreview(null);
     setPreviewError(null);
     setShowColumns(false);
@@ -389,6 +438,7 @@ function ImportWizard({ open, onClose, base, onImported }: { open: boolean; onCl
     ...(dateFormat ? { dateFormat } : {}),
     ...(currency ? { currency } : {}),
     ...(Object.keys(numericRates).length ? { rates: numericRates } : {}),
+    ...(replace ? { replace: true } : {}),
   });
 
   // The preview follows every choice (a column, the date format, a currency, a rate), a moment after it.
@@ -448,7 +498,8 @@ function ImportWizard({ open, onClose, base, onImported }: { open: boolean; onCl
   }
 
   const p = preview;
-  const blocked = !p || loading || p.missing.length > 0 || p.dateAmbiguous || p.needsRates.length > 0 || p.counts.ready === 0;
+  const changes = p ? p.counts.ready + p.counts.removed : 0;
+  const blocked = !p || loading || p.missing.length > 0 || p.dateAmbiguous || p.needsRates.length > 0 || changes === 0;
   const money = (n: number | null) => fmtMoney(n, p?.storeCurrency ?? "USD");
 
   return (
@@ -608,9 +659,69 @@ function ImportWizard({ open, onClose, base, onImported }: { open: boolean; onCl
                   <div className="grid grid-cols-2 gap-3" data-testid="ad-import-counts">
                     <MiniTile label="Ready to import" value={String(p.counts.ready + p.counts.awaitingRate)} note={p.from ? daysOf({ day: p.from, endDay: p.to !== p.from ? p.to : null }) : undefined} />
                     <MiniTile label="Total" value={p.total === null ? null : money(p.total)} note={p.revenue !== null ? `${money(p.revenue)} attributed revenue` : undefined} />
-                    <MiniTile label="Left out on purpose" value={String(p.counts.skipped)} note="Totals, no spend, duplicates" />
+                    <MiniTile label="Left out on purpose" value={String(p.counts.skipped)} note={p.counts.alreadyImported ? `${p.counts.alreadyImported} already imported, unchanged` : "Totals, no spend, duplicates"} />
                     <MiniTile label="Rows with errors" value={String(p.counts.invalid)} note={p.counts.invalid ? "Not imported: see below" : "None"} />
                   </div>
+
+                  {(p.counts.updated > 0 || p.counts.removed > 0 || p.counts.alreadyImported > 0 || p.counts.notInFile > 0) && (
+                    <div className="rounded-lg border border-home-line p-3 text-sm" data-testid="ad-import-sync">
+                      <p className="font-medium">Compared with what you imported before</p>
+                      <ul className="mt-1 space-y-0.5 text-muted">
+                        <li>{p.counts.new} new row{p.counts.new === 1 ? "" : "s"} added</li>
+                        <li>{p.counts.updated} row{p.counts.updated === 1 ? "" : "s"} with a changed amount: the new amount replaces the old one</li>
+                        <li>{p.counts.alreadyImported} row{p.counts.alreadyImported === 1 ? "" : "s"} unchanged: left as they are</li>
+                        {p.counts.removed > 0 && <li>{p.counts.removed} earlier record{p.counts.removed === 1 ? "" : "s"} taken to 0</li>}
+                      </ul>
+                      {p.netChange !== null && (
+                        <p className="mt-2 font-medium" data-testid="ad-import-net-change">
+                          Imported ad spend {p.netChange === 0 ? "stays the same" : `${p.netChange > 0 ? "goes up" : "goes down"} by ${money(Math.abs(p.netChange))}`}
+                        </p>
+                      )}
+                      {p.counts.editedOverwritten > 0 && (
+                        <p className="mt-1 text-xs text-muted">
+                          {p.counts.editedOverwritten} of these record{p.counts.editedOverwritten === 1 ? " was" : "s were"} changed by hand: the file&apos;s amounts replace those changes.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {(p.counts.notInFile > 0 || p.replace) && (
+                    <label className="flex items-start gap-2 rounded-lg border border-home-line p-3 text-sm">
+                      <input type="checkbox" className="mt-0.5" checked={replace} onChange={(e) => setReplace(e.target.checked)} data-testid="ad-import-replace" />
+                      <span>
+                        <span className="font-medium">Replace earlier rows on these dates</span>
+                        <span className="block text-muted">
+                          {p.counts.notInFile} earlier record{p.counts.notInFile === 1 ? "" : "s"} on this file&apos;s dates {p.counts.notInFile === 1 ? "isn't" : "aren't"} in it. Tick this when the file is a complete,
+                          newer export of those dates: they are taken to 0. Leave it when the file covers only some campaigns.
+                        </span>
+                      </span>
+                    </label>
+                  )}
+
+                  {p.removals.length > 0 && (p.counts.removed > 0 || replace) && (
+                    <details className="rounded-lg border border-home-line" data-testid="ad-import-removals">
+                      <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Records taken to 0 ({p.counts.removed})</summary>
+                      <ul className="max-h-48 divide-y divide-home-line overflow-y-auto text-sm">
+                        {p.removals.map((r, i) => (
+                          <li key={`${r.day}-${r.campaign}-${i}`} className="flex gap-3 px-3 py-1.5">
+                            <span className="w-28 shrink-0 text-muted">{daysOf(r)}</span>
+                            <span className="min-w-0 flex-1 truncate">{r.campaign}</span>
+                            <span className="tabular-nums text-muted line-through">{money(r.was)}</span>
+                            <span className="w-28 shrink-0 text-xs text-muted">{r.reason === "no_spend" ? `Line ${r.line}: nothing spent` : "Not in this file"}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+
+                  <details className="text-xs text-muted">
+                    <summary className="cursor-pointer">How uploads are matched with earlier imports</summary>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                      {RECONCILE_RULES.map((r) => (
+                        <li key={r}>{r}</li>
+                      ))}
+                    </ul>
+                  </details>
 
                   {p.warnings.sameFile && (
                     <Alert kind="info">
@@ -668,7 +779,10 @@ function ImportWizard({ open, onClose, base, onImported }: { open: boolean; onCl
                                 {(r.adSet || r.account) && <span className="block text-xs text-muted">{[r.account, r.adSet].filter(Boolean).join(" · ")}</span>}
                               </td>
                               <td className="px-3 py-1.5 text-right tabular-nums">{r.spend === null ? "—" : fmtMoney(r.spend, r.currency ?? p.storeCurrency)}</td>
-                              <td className="px-3 py-1.5 text-right tabular-nums">{money(r.amount)}</td>
+                              <td className="px-3 py-1.5 text-right tabular-nums">
+                                {money(r.amount)}
+                                {r.change === "updated" && r.was !== null && <span className="block text-xs text-muted">was {money(r.was)}</span>}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -688,7 +802,13 @@ function ImportWizard({ open, onClose, base, onImported }: { open: boolean; onCl
                 Cancel
               </button>
               <button type="button" className="btn-primary" disabled={blocked || busy === "import"} onClick={() => void confirm()} data-testid="ad-import-confirm">
-                {busy === "import" ? "Importing…" : p && p.counts.ready > 0 && p.total !== null ? `Import ${p.counts.ready} row${p.counts.ready === 1 ? "" : "s"} (${money(p.total)})` : "Import"}
+                {busy === "import"
+                  ? "Importing…"
+                  : p && p.counts.ready > 0 && p.total !== null && p.counts.updated === 0 && p.counts.removed === 0
+                    ? `Import ${p.counts.ready} row${p.counts.ready === 1 ? "" : "s"} (${money(p.total)})`
+                    : p && changes > 0
+                      ? `Apply ${changes} change${changes === 1 ? "" : "s"}`
+                      : "Nothing to change"}
               </button>
             </div>
           </div>
@@ -699,9 +819,11 @@ function ImportWizard({ open, onClose, base, onImported }: { open: boolean; onCl
         <div className="space-y-4" data-testid="ad-import-done">
           <Alert kind="success">
             Imported {result.rowsImported} row{result.rowsImported === 1 ? "" : "s"} of {AD_IMPORT_PLATFORM_LABEL[result.platform]} spend: {fmtMoney(result.totalAmount, result.currency)} from {daysOf({ day: result.firstDay, endDay: result.lastDay !== result.firstDay ? result.lastDay : null })}.
+            {result.rowsUpdated > 0 && ` ${result.rowsUpdated} of them updated amounts imported before.`}
+            {result.rowsRemoved > 0 && ` ${result.rowsRemoved} earlier record${result.rowsRemoved === 1 ? " was" : "s were"} taken to 0.`}
             {result.rowsSkipped + result.rowsInvalid > 0 && ` ${result.rowsSkipped + result.rowsInvalid} row${result.rowsSkipped + result.rowsInvalid === 1 ? " was" : "s were"} left out, each for the reason the preview gave.`}
           </Alert>
-          <p className="text-sm text-muted">Your expenses, profit and the dashboard now include these costs as advertising. You can see every record, change or remove one, or roll the whole import back from the import history.</p>
+          <p className="text-sm text-muted">Your expenses, profit and the dashboard have already updated: pages open in other tabs follow by themselves. You can see every record, change or remove one, or roll the whole import back from the import history.</p>
           <div className="flex justify-end gap-2">
             <button type="button" className="btn-secondary" onClick={reset}>
               Import another file
