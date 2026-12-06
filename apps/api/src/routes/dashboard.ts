@@ -243,7 +243,7 @@ export function dashboardRoutes(app: App, deps: Deps) {
         data: report.data,
       };
     });
-    // The dashboard polls this every 15 s: use that to keep the store fresh from Shopify.
+    // The dashboard polls this every 2 s: use that to keep the store fresh from Shopify.
     if (polled) {
       await autoRefresh(deps, polled).catch((err) => logger.warn({ err, storeId }, "auto refresh failed"));
       // Shopify's own report figures this answer lacked or held stale: the worker fetches them, a later poll shows them.

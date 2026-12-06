@@ -122,20 +122,14 @@ function LockedModule({ c, onRequest, pending }: { c: Capability; onRequest: (c:
 const reconnectHref = (ws: string, shop: string) => `/onboarding?${new URLSearchParams({ ws, shop })}`;
 
 /**
- * The dashboard re-checks the backend this often and only redraws when something changed.
- * (Each check also lets the server re-pull recent data from Shopify on its own schedule.)
+ * The dashboard re-checks the backend this often and only redraws when something changed. Each
+ * check also lets the server ask Shopify for orders changed in the last few minutes, at most every
+ * 2 seconds per store (apps/api sync.ts AUTO_REFRESH.liveEverySec): the owner wants Shopify's
+ * changes on screen within about 2 seconds (2026-12-06). A check never overlaps the one before it.
  */
-const LIVE_EVERY_SEC = 15;
-
-/**
- * While the store is still importing, though, 15s is most of what a small import *costs*: the
- * data was there seconds after connecting and the page simply hadn't looked yet. Check every
- * couple of seconds until the store goes active, then drop back to the relaxed cadence.
- */
-const IMPORTING_EVERY_SEC = 2;
-const IMPORTING = new Set(["syncing", "pending"]);
-/** Just after an ad account is connected, its first 90 days arrive within a minute or two: look more often until they do. */
-const ADS_FETCHING_EVERY_SEC = 5;
+const LIVE_EVERY_SEC = 2;
+/** A check that answered this recently keeps the page "live": a slow answer or two is not an outage. */
+const LIVE_STALE_MS = 30_000;
 
 const AD_PLATFORM_NAME: Record<string, string> = { meta: "Meta Ads", google: "Google Ads", adsense: "Google AdSense" };
 
@@ -245,16 +239,9 @@ export default function DashboardPage() {
   useEffect(() => {
     if (detail.view) window.scrollTo({ top: 0 });
   }, [detail.view]);
-  // Driven by the answer the poll itself brings back, so the page speeds up the moment it sees
-  // an import running and relaxes again as soon as that import reports it is done.
-  const [everySec, setEverySec] = useState(LIVE_EVERY_SEC);
+  const everySec = LIVE_EVERY_SEC;
   const path = store && asking && sharesData ? `/workspaces/${workspace.id}/stores/${store.id}/overview?${asking.qs}` : null;
   const { data, dataPath, error, loading, checkedAt, failing } = useLiveApi<Overview>(path, everySec * 1000);
-  const syncState = data?.store?.status;
-  const adsFetching = !!data && [...(data.modules.ads?.accounts ?? []), ...(data.modules.adsense?.accounts ?? [])].some((a) => a.status === "active" && !a.lastSyncedAt);
-  useEffect(() => {
-    setEverySec(syncState && IMPORTING.has(syncState) ? IMPORTING_EVERY_SEC : adsFetching ? ADS_FETCHING_EVERY_SEC : LIVE_EVERY_SEC);
-  }, [syncState, adsFetching]);
   // The page's own connection: "live" while the last successful check is recent (a missed check or two is fine: the odd
   // request fails even when all is well, e.g. a slow cold start); "checking" until the first
   // answer for this question arrives, or "Reconnecting…" straight away if that check failed
@@ -265,7 +252,7 @@ export default function DashboardPage() {
     return () => window.clearInterval(t);
   }, []);
   const live: LiveState =
-    checkedAt === null ? (failing ? "stale" : "checking") : now - checkedAt < LIVE_EVERY_SEC * 3 * 1000 ? "live" : "stale";
+    checkedAt === null ? (failing ? "stale" : "checking") : now - checkedAt < LIVE_STALE_MS ? "live" : "stale";
 
   // ---- optional scope grants ----
   const [pendingScope, setPendingScope] = useState<string | null>(null);

@@ -30,7 +30,7 @@ export default function SupportPage() {
       <LegalSection id="faq" title="Common questions">
         <dl className="divide-y divide-border">
           <Faq q="How quickly do new orders show up?">
-            While your dashboard is open, bizinsights checks Shopify for new orders and refunds every 5 minutes, and every night it reads the
+            While your dashboard is open, bizinsights checks Shopify for new orders and refunds every 2 seconds, and every night it reads the
             latest days again to catch anything missed. To check straight away, press <strong>Sync now</strong> in Settings → Shopify.
           </Faq>
 

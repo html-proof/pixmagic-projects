@@ -28,11 +28,14 @@ export function liveSyncJobs(storeId: string, idleMs: number): Prisma.SyncJobWhe
 }
 
 /**
- * While someone has the dashboard open (it polls every 15 s), keep the store close to Shopify
- * even when webhooks are missed: re-pull recently updated orders every 5 minutes and the
- * catalog + stock every 30; a store with a sync problem retries its import every 30 minutes.
+ * While someone has the dashboard open (it polls every 2 s), keep the store close to Shopify
+ * even when webhooks are missed: every 2 seconds ask Shopify for orders updated in the last
+ * `liveMinutes` (the owner, 2026-12-06: Shopify's changes on screen within about 2 seconds), every
+ * 5 minutes re-pull the last `orderDays`, and the catalog + stock every 30; a store with a sync
+ * problem retries its import every 30 minutes. A pull still running holds the next one off, so a
+ * slow store pulls back to back rather than piling up.
  */
-export const AUTO_REFRESH = { ordersEverySec: 300, catalogEverySec: 1800, retryEverySec: 1800, orderDays: 2, sourcesEverySec: 86_400, sourcesDays: 60, shopEverySec: 86_400 } as const;
+export const AUTO_REFRESH = { liveEverySec: 2, liveMinutes: 10, ordersEverySec: 300, catalogEverySec: 1800, retryEverySec: 1800, orderDays: 2, sourcesEverySec: 86_400, sourcesDays: 60, shopEverySec: 86_400 } as const;
 
 /**
  * Whether the store has orders in the import window that were stored without something only a
@@ -75,7 +78,7 @@ export async function autoRefresh(
     if (!(await due("retry", AUTO_REFRESH.retryEverySec))) return [];
     return (await seedResync(deps, store)).map((j) => j.kind);
   }
-  const kinds: Array<{ kind: SyncKind; sinceDays?: number }> = [];
+  const kinds: Array<{ kind: SyncKind; sinceDays?: number; live?: boolean }> = [];
   // Orders stored before bizinsights recorded where customers came from, or before the sales totals
   // were read from Shopify's sales records: re-read the import window once (by creation date),
   // which fills them in. At most daily, and only while any lack one. (The key was "sources" before
@@ -83,6 +86,7 @@ export async function autoRefresh(
   if ((await due("reread", AUTO_REFRESH.sourcesEverySec)) && (await needsReread(store.id))) {
     kinds.push({ kind: "orders", sinceDays: AUTO_REFRESH.sourcesDays });
   } else if (await due("orders", AUTO_REFRESH.ordersEverySec)) kinds.push({ kind: "orders", sinceDays: AUTO_REFRESH.orderDays });
+  else if (await due("live", AUTO_REFRESH.liveEverySec)) kinds.push({ kind: "orders", sinceDays: AUTO_REFRESH.liveMinutes / 1440, live: true });
   if (expandScopes(store.grantedScopes).has("read_products") && (await due("catalog", AUTO_REFRESH.catalogEverySec))) {
     kinds.push({ kind: "products" }, { kind: "variants" });
   }
@@ -91,6 +95,13 @@ export async function autoRefresh(
   if (store.shopCreatedAt === null && (await due("shop", AUTO_REFRESH.shopEverySec))) kinds.push({ kind: "shop" });
   for (const k of kinds) {
     const job = await systemDb.syncJob.create({ data: { workspaceId: store.workspaceId, storeId: store.id, kind: k.kind } });
+    // A 2-second pull leaves one sync_jobs row per store, not ~43,000 a day: the previous one goes
+    // once it has finished (a failed one stays, for the store's sync problem).
+    if (k.live) {
+      const previous = await deps.coord.take(`auto:livejob:${store.id}`);
+      if (previous) await systemDb.syncJob.deleteMany({ where: { id: previous, storeId: store.id, status: "succeeded" } });
+      await deps.coord.put(`auto:livejob:${store.id}`, job.id, 86_400);
+    }
     await deps.queues.sync.send({
       storeId: store.id,
       kind: k.kind,

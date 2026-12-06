@@ -1260,7 +1260,8 @@ describe("channels and catalog details", () => {
   });
 });
 
-describe("live updates (dashboard polls every 15 s)", () => {
+describe("live updates (dashboard polls every 2 s)", () => {
+  const LIVE = `orders:${10 / 1440}`;
   const sent = () => ctx.deps.queues.sent.sync.map((j) => `${j.kind}:${j.sinceDays ?? "-"}`).sort();
 
   it("re-pulls recent orders and the catalog from Shopify at most once per window, however often it is polled", async () => {
@@ -1273,11 +1274,33 @@ describe("live updates (dashboard polls every 15 s)", () => {
     // Jobs still queued: the next polls don't pile more on top...
     expect((await overview(a.headers, ws, store.id)).statusCode).toBe(200);
     expect(ctx.deps.queues.sent.sync).toHaveLength(3);
-    // ...and once they're done, nothing is due again until the window passes.
+    // ...and once they're done, only the 2-second pull of the last 10 minutes' changes is due,
+    // once per 2-second window however many polls land in it.
+    await systemDb.syncJob.updateMany({ where: { storeId: store.id }, data: { status: "succeeded" } });
+    ctx.deps.queues.clear();
+    await overview(a.headers, ws, store.id);
     await systemDb.syncJob.updateMany({ where: { storeId: store.id }, data: { status: "succeeded" } });
     await overview(a.headers, ws, store.id);
-    expect(ctx.deps.queues.sent.sync).toHaveLength(3);
+    expect(sent()).toEqual([LIVE]);
   });
+
+  it("asks Shopify for the last 10 minutes' order changes every 2 seconds, keeping one row for them", async () => {
+    const { a, ws, store } = await owner(["read_orders"]);
+    await systemDb.store.update({ where: { id: store.id }, data: { lastSyncedAt: new Date(), shopCreatedAt: new Date("2022-03-14T03:00:00Z") } });
+    await overview(a.headers, ws, store.id); // the 5-minute pull of the last 2 days
+    await systemDb.syncJob.updateMany({ where: { storeId: store.id }, data: { status: "succeeded" } });
+    const rows = () => systemDb.syncJob.count({ where: { storeId: store.id } });
+    const before = await rows();
+    for (let i = 0; i < 3; i++) {
+      ctx.deps.queues.clear();
+      await overview(a.headers, ws, store.id);
+      expect(sent()).toEqual([LIVE]);
+      await systemDb.syncJob.updateMany({ where: { storeId: store.id }, data: { status: "succeeded" } });
+      await new Promise((r) => setTimeout(r, 2_050));
+    }
+    // Each pull's row went once the next one was queued: one left, not three.
+    expect(await rows()).toBe(before + 1);
+  }, 15_000);
 
   it("reads when Shopify created a store connected before that was read, once a day until it is known", async () => {
     const { a, ws, store } = await owner(["read_orders"]);
@@ -1290,7 +1313,7 @@ describe("live updates (dashboard polls every 15 s)", () => {
     await systemDb.syncJob.updateMany({ where: { storeId: store.id }, data: { status: "succeeded" } });
     ctx.deps.queues.clear();
     await overview(a.headers, ws, store.id);
-    expect(sent()).toEqual([]);
+    expect(sent()).toEqual([LIVE]);
   });
 
   it("a sync still making progress holds refreshes off; one that died in an outage does not", async () => {
