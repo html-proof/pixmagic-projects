@@ -1177,6 +1177,12 @@ model AdCostImport {
   rowsImported       Int            @map("rows_imported")
   rowsSkipped        Int            @map("rows_skipped")
   rowsInvalid        Int            @map("rows_invalid")
+  /// Records an earlier import held whose values this file changed (the latest upload wins).
+  rowsUpdated        Int            @default(0) @map("rows_updated")
+  /// Records this file took to 0: a row now with nothing spent, or (replaceMissing) a row it no longer has.
+  rowsRemoved        Int            @default(0) @map("rows_removed")
+  /// Whether earlier records on this file's days that the file no longer has were taken to 0.
+  replaceMissing     Boolean        @default(false) @map("replace_missing")
   /// What was imported, in the store's currency.
   totalAmount        Decimal        @map("total_amount") @db.Decimal(18, 2)
   /// The days the file covers: a platform's spend on those days is the file's (days without a row: none).
@@ -1234,6 +1240,9 @@ model AdCostRecord {
   line            Int
   editedByUserId  String?      @map("edited_by_user_id")
   editedAt        DateTime?    @map("edited_at")
+  /// The values later imports replaced, newest last (at most 20): a rollback of the import that owns
+  /// the record puts the last one back whose import still stands (core adCostImports.ts).
+  history         Json         @default("[]")
   createdAt       DateTime     @default(now()) @map("created_at")
   import          AdCostImport @relation(fields: [importId], references: [id], onDelete: Cascade)
   store           Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)

@@ -15,6 +15,7 @@ import {
 import { TRAFFIC_SPLIT_LABEL } from "@app/shared/traffic";
 import { Card as KitCard, FigureTile, InShortLine, ShareRow } from "@/components/PageKit";
 import { useApp } from "@/components/AppContext";
+import { ProductThumb } from "@/components/inventory/InventoryUi";
 import { fmtMoney, fmtNum, fmtPct, friendlyError, useApi } from "@/lib/api";
 import { collectionName, CollectionSales, useCollectionSales, type CollectionChoice } from "./CollectionSales";
 import { ContactsCard } from "./Contacts";
@@ -219,6 +220,7 @@ function TopFive({ ov, currency, onOpen }: { ov: Overview; currency: string; onO
                   <td className="px-3 py-3">
                     <span className="flex min-w-0 items-center gap-3">
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-home-soft text-xs font-medium text-muted tabular-nums">{p.rank}</span>
+                      <ProductThumb url={p.imageUrl} title={p.title} size={52} />
                       <span className="min-w-0 truncate">{p.title}</span>
                     </span>
                   </td>

@@ -7,6 +7,11 @@
  * currency and campaign, and says what is wrong with every row it won't import. Nothing is dropped
  * without a reason the page shows.
  *
+ * Uploading a file again, or a newer export over the same days, keeps the records in step with it
+ * (`RECONCILE_RULES`, core adCostImports.ts): a row is matched to the record of an earlier import by
+ * its fingerprint (`recordKey`: platform, account, campaign, ad set, ad and days, never the amount),
+ * and the latest upload wins. Nothing is ever counted twice.
+ *
  * Imported costs go into profit as the owner's own advertising costs (one category per platform,
  * `IMPORTED_AD_CATEGORY`), in the store's currency at the rate the merchant gave for each other
  * currency (the rate is kept with every record). A day a connected account of the same platform
@@ -326,8 +331,23 @@ export const ROW_PROBLEM_WORDS: Record<RowProblem, string> = {
   summary_row: "A totals row, not a day's spend: not imported.",
   no_spend: "Nothing was spent: not imported.",
   duplicate_in_file: "The same platform, account, campaign and date as an earlier row of this file.",
-  already_imported: "Already imported: the same platform, account, campaign and date are in an earlier import.",
+  already_imported: "Already imported with the same amount: nothing to change.",
 };
+
+/**
+ * How an upload is reconciled with what earlier imports hold, row by row (the import page shows
+ * these words; docs/kpis.md "Imported advertising costs").
+ */
+export const RECONCILE_RULES = [
+  "A row is matched to an earlier record by platform, account, campaign, ad set, ad and date: never by its amount.",
+  "A new row is added. A row with the same amount is left as it is. A row whose amount, currency rate, conversion value, impressions or clicks changed replaces the earlier values: the latest upload wins.",
+  "A row that now has nothing spent takes the earlier record to 0.",
+  "With \"Replace earlier rows on these dates\", earlier records on the file's dates that it no longer has are taken to 0 too.",
+  "Rolling an upload back puts back the values it replaced.",
+] as const;
+
+/** What an upload does to one row's record: added, changed, or taken to 0. */
+export type RowChange = "new" | "updated" | "removed";
 
 /** Problems that are information, not errors: the row is left out on purpose and needs nothing done. */
 export const SKIP_PROBLEMS: readonly RowProblem[] = ["summary_row", "no_spend", "duplicate_in_file", "already_imported"];
@@ -508,6 +528,11 @@ export const adImportInput = z
       .optional(),
     /** 1 unit of each other currency in the store's currency. */
     rates: z.record(z.string().regex(CURRENCY), z.number().positive().max(1_000_000)).optional(),
+    /**
+     * The file replaces what earlier imports hold on its days: their records for this platform (and
+     * the file's accounts, when it names them) that the file no longer has are taken to 0.
+     */
+    replace: z.boolean().optional(),
   })
   .strict();
 export type AdImportInput = z.infer<typeof adImportInput>;

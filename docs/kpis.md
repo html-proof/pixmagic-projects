@@ -1148,8 +1148,25 @@ server's side in core's `adCostImports.ts`; tables `ad_cost_imports` and `ad_cos
   date, a date that can't be read or is in the future, an amount that isn't a number or is below 0, a
   currency without a rate) or a row left out on purpose (a totals row, nothing spent, the same
   platform, account, campaign, ad set, ad and days as an earlier row of the file or an earlier import).
-- **Never twice.** Each record has a fingerprint unique per store, so the same spend is never
-  imported twice; the same file again is named on the preview. A day that a connected, enabled
+- **Never twice.** Each record has a fingerprint unique per store (platform, account, campaign, ad
+  set, ad and days; never the amount), so the same spend is never imported twice; the same file
+  again is named on the preview.
+- **Uploading again keeps it in step (the latest upload wins).** A newer export of the same days, or
+  the same file after a correction, is matched row by row with the records earlier imports hold
+  (`RECONCILE_RULES`): a new row is added; a row with the same values is left out as "already
+  imported"; a row whose amount, rate, conversion value, impressions or clicks changed replaces the
+  earlier values; a row that now has nothing spent takes its record to 0. With **Replace earlier
+  rows on these dates** (off unless ticked, for a complete export), records of the platform (and of
+  the file's accounts, when it names them) on the file's dates that it no longer has are taken to 0
+  as well. The preview says how many rows are new, changed, unchanged and taken to 0, by how much the
+  imported spend goes up or down, and how many hand-changed records the file overwrites. A record an
+  upload changes moves to that upload and keeps the values it had (`ad_cost_records.history`, the
+  last 20): rolling the upload back puts back the values from the last import of its history that
+  still stands. The import history shows each upload's updated and taken-to-0 counts.
+- **Live.** After an import, change or roll back, every figure that reads the costs (the card,
+  Profit & Loss, the dashboard, Advertising) asks again at once (`liveDataChanged`), in this tab and
+  in the browser's other open tabs (a `BroadcastChannel`); no reload. A file on the merchant's own
+  computer can't be watched from the browser: uploading it again is what syncs it. A day that a connected, enabled
   account of the same platform reports (its stored history) counts the account's spend, never the
   file's as well, unless the row names another account; the import page says how much was left out
   that way. The owner's own advertising costs over the same dates are named on the preview, as they

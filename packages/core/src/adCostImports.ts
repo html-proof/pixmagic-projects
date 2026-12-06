@@ -28,6 +28,7 @@ import {
   type ColumnMapping,
   type ImportRow,
   type ProfitCost,
+  type RowChange,
 } from "@app/shared";
 import { AppError } from "./errors.js";
 import { dailyRows } from "./reports/sales.js";
@@ -43,6 +44,14 @@ import { dailyRows } from "./reports/sales.js";
  * expenseTerms): one category per platform, in the store's currency. A day that a connected,
  * enabled ad account of the same platform covers (its stored history, `accountCoverage`) is counted
  * from that account, never from the file as well, unless the file's row names another account.
+ *
+ * Reconciling (`reconcile`, the rules the page shows in @app/shared RECONCILE_RULES): an upload is
+ * matched row by row to the records earlier imports hold, by fingerprint. A new row is added; a row
+ * with the same values is left out ("already_imported"); a row whose values changed replaces them
+ * (the latest upload wins); a row now with nothing spent takes its record to 0; and with `replace`,
+ * the records on the file's days that it no longer has are taken to 0 too. A record changed or taken
+ * to 0 moves to the new import, keeping the values it had in `history`, so rolling that import back
+ * puts them back (from the last import of its history that still stands) and never counts twice.
  *
  * `tx` is a tenant transaction (`withTenant`): RLS keeps every workspace to its own stores, and the
  * workspace is in every filter as well.
@@ -107,16 +116,123 @@ function prepare(input: AdImportInput, store: ImportStore, today: string) {
   return { headers, headerRow, detected, mapping, missing, dateFormat, dateAmbiguous: !input.dateFormat && detectedFormat.ambiguous, fileCurrency, rows, fileHash: sha256(input.content) };
 }
 
-/** Marks every ready row whose spend an earlier import already holds. */
-async function markImported(tx: Tx, scope: Scope, rows: ImportRow[]) {
+/** The values of a record an upload may change, as kept in its `history`. */
+type Snapshot = { importId: string; spend: number; currency: string; rate: number; amount: number; revenue: number | null; conversions?: number | null; impressions: number | null; clicks: number | null; line: number; at: string };
+const MAX_HISTORY = 20;
+
+const snapshotOf = (r: AdCostRecord): Snapshot => ({
+  importId: r.importId,
+  spend: Number(r.spend),
+  currency: r.currency,
+  rate: Number(r.rate),
+  amount: Number(r.amount),
+  revenue: money(r.revenue),
+  conversions: money(r.conversions),
+  impressions: r.impressions,
+  clicks: r.clicks,
+  line: r.line,
+  at: new Date().toISOString(),
+});
+const historyOf = (r: AdCostRecord): Snapshot[] => (Array.isArray(r.history) ? (r.history as unknown as Snapshot[]) : []);
+const pushHistory = (r: AdCostRecord) => [...historyOf(r), snapshotOf(r)].slice(-MAX_HISTORY) as unknown as Prisma.InputJsonValue;
+
+/** A row's revenue in the store's currency, as kept. */
+const revenueOf = (r: ImportRow) => (r.conversionValue === null || r.rate === null ? null : Math.round(r.conversionValue * r.rate * 100) / 100);
+
+/** Whether a ready row holds exactly what its record already does. */
+function sameValues(rec: AdCostRecord, r: ImportRow) {
+  return (
+    Number(rec.spend) === r.spend &&
+    rec.currency === r.currency &&
+    // The rate is kept to 8 decimals: a longer one given again is the same rate.
+    r.rate !== null && Math.abs(Number(rec.rate) - r.rate) < 5e-9 &&
+    Number(rec.amount) === r.amount &&
+    money(rec.revenue) === revenueOf(r) &&
+    money(rec.conversions) === r.conversions &&
+    rec.impressions === r.impressions &&
+    rec.clicks === r.clicks
+  );
+}
+
+/** A record an upload takes to 0, and why: the file's row now has nothing spent, or (replace) it has no row for it. */
+type Removal = { rec: AdCostRecord; row: ImportRow | null };
+
+/**
+ * Matches a file's rows with the records earlier imports hold (the rules at the top of this file).
+ * Marks every ready row whose record holds the same values as "already_imported" (it is then left
+ * out); says which ready rows are new and which update a record, which records a row with nothing
+ * spent takes to 0, and which records on the file's days the file no longer has (`stale`: taken to 0
+ * only when the upload replaces).
+ */
+async function reconcile(tx: Tx, scope: Scope, platform: AdImportPlatform, rows: ImportRow[]) {
   const ready = rows.filter(isReady);
-  const prints = new Map(ready.map((r) => [sha256(r.key), r]));
-  const keys = [...prints.keys()];
-  for (let i = 0; i < keys.length; i += 5000) {
-    const found = await tx.adCostRecord.findMany({ where: { ...where(scope), fingerprint: { in: keys.slice(i, i + 5000) } }, select: { fingerprint: true } });
-    for (const f of found) prints.get(f.fingerprint)?.problems.push("already_imported");
+  // A row with nothing spent can still take an earlier record to 0, unless the file has the same
+  // spend again in a ready row.
+  const zero = rows.filter((r) => r.key && r.problems.length === 1 && r.problems[0] === "no_spend");
+  const fpOf = new Map<ImportRow, string>([...ready, ...zero].map((r) => [r, sha256(r.key)]));
+  const prints = [...new Set(fpOf.values())];
+  const byFp = new Map<string, AdCostRecord>();
+  for (let i = 0; i < prints.length; i += 5000) {
+    const found = await tx.adCostRecord.findMany({ where: { ...where(scope), fingerprint: { in: prints.slice(i, i + 5000) } } });
+    for (const f of found) byFp.set(f.fingerprint, f);
   }
-  return prints;
+
+  const creates: ImportRow[] = [];
+  const updates: Array<{ row: ImportRow; rec: AdCostRecord }> = [];
+  const readyPrints = new Set<string>();
+  for (const r of ready) {
+    const fp = fpOf.get(r)!;
+    readyPrints.add(fp);
+    const rec = byFp.get(fp);
+    if (!rec) creates.push(r);
+    else if (sameValues(rec, r)) r.problems.push("already_imported");
+    else updates.push({ row: r, rec });
+  }
+  const zeroed: Removal[] = [];
+  for (const r of zero) {
+    const fp = fpOf.get(r)!;
+    const rec = byFp.get(fp);
+    if (rec && !readyPrints.has(fp) && Number(rec.amount) !== 0) zeroed.push({ rec, row: r });
+  }
+
+  // The file's days and accounts: every row it has for a day (with or without spend), errors aside.
+  const inFile = rows.filter((r) => r.key && r.day && r.problems.every((x) => SKIP_ROW.has(x)));
+  const filePrints = new Set(inFile.map((r) => sha256(r.key)));
+  const days = inFile.flatMap((r) => [r.day!, r.endDay ?? r.day!]).sort();
+  const accounts = new Set(inFile.map((r) => norm(r.account)).filter(Boolean));
+  let stale: Removal[] = [];
+  if (days.length) {
+    const from = days[0]!;
+    const to = days.at(-1)!;
+    const candidates = await tx.adCostRecord.findMany({
+      where: { ...where(scope), platform, day: { gte: from, lte: to }, OR: [{ endDay: null }, { endDay: { lte: to } }], NOT: { amount: 0 } },
+      take: MAX_IMPORT_ROWS,
+    });
+    const zeroPrints = new Set(zeroed.map((z) => z.rec.id));
+    stale = candidates
+      .filter((c) => !filePrints.has(c.fingerprint) && !zeroPrints.has(c.id))
+      // A file that names its accounts replaces only theirs.
+      .filter((c) => !accounts.size || accounts.has(norm(c.account)))
+      .map((rec) => ({ rec, row: null }));
+  }
+  return { creates, updates, zeroed, stale, fpOf };
+}
+type Reconciled = Awaited<ReturnType<typeof reconcile>>;
+const SKIP_ROW = new Set<string>(["no_spend", "duplicate_in_file", "already_imported"]);
+
+/** What an upload changes in the imported spend (store's currency), and how many hand-changed records it overwrites. */
+function changeOf(c: Reconciled, replace: boolean) {
+  const removals = replace ? [...c.zeroed, ...c.stale] : c.zeroed;
+  const cents = (n: number | null | undefined) => Math.round((n ?? 0) * 100);
+  const net =
+    c.creates.reduce((a, r) => a + cents(r.amount), 0) +
+    c.updates.reduce((a, u) => a + cents(u.row.amount) - cents(Number(u.rec.amount)), 0) -
+    removals.reduce((a, z) => a + cents(Number(z.rec.amount)), 0);
+  return {
+    removals,
+    netChange: net / 100,
+    editedOverwritten: [...c.updates, ...removals].filter((x) => x.rec.editedAt !== null).length,
+  };
 }
 
 /** An account as compared: lowercase letters and digits only ("act_123" and "ACT 123" are the same). */
@@ -161,8 +277,10 @@ const coveredBy = (live: readonly LiveAccount[], platform: string, account: stri
 export async function previewImport(tx: Tx, scope: Scope, store: ImportStore, input: AdImportInput, now: Date) {
   const today = localDay(now, store.timezone);
   const p = prepare(input, store, today);
-  await markImported(tx, scope, p.rows);
+  const rec = await reconcile(tx, scope, input.platform, p.rows);
   const ready = p.rows.filter(isReady);
+  const { removals, netChange, editedOverwritten } = changeOf(rec, !!input.replace);
+  const updated = new Map(rec.updates.map((u) => [u.row, Number(u.rec.amount)]));
 
   // Each currency's rows: what they spent, and (with a rate) what they come to, row by row as imported.
   const byCurrency = new Map<string, { rows: number; spend: number; amount: number }>();
@@ -212,6 +330,19 @@ export async function previewImport(tx: Tx, scope: Scope, store: ImportStore, in
     amount: r.amount,
     conversionValue: r.conversionValue,
     problems: r.problems,
+    change: (updated.has(r) ? "updated" : "new") as RowChange,
+    /** What the record held before, for a row that updates one. */
+    was: updated.get(r) ?? null,
+  });
+  const removalView = (z: Removal) => ({
+    day: z.rec.day,
+    endDay: z.rec.endDay,
+    campaign: z.rec.campaignName,
+    adSet: z.rec.adSet,
+    account: z.rec.account,
+    was: Number(z.rec.amount),
+    line: z.row?.line ?? null,
+    reason: z.row ? ("no_spend" as const) : ("not_in_file" as const),
   });
   return {
     platform: input.platform,
@@ -235,14 +366,30 @@ export async function previewImport(tx: Tx, scope: Scope, store: ImportStore, in
       /** Rows ready but for their currency's exchange rate. */
       awaitingRate: p.rows.filter(awaitsRate).length,
       duplicateInFile: p.rows.filter((r) => r.problems.includes("duplicate_in_file")).length,
+      /** Rows whose record holds the same values: nothing to change. */
       alreadyImported: p.rows.filter((r) => r.problems.includes("already_imported")).length,
+      /** Ready rows no earlier import has. */
+      new: rec.creates.length,
+      /** Ready rows whose earlier record they change (the latest upload wins). */
+      updated: rec.updates.length,
+      /** Records this upload takes to 0 (rows now with nothing spent; with replace, those it no longer has). */
+      removed: removals.length,
+      /** Records on the file's dates the file no longer has: taken to 0 only with replace. */
+      notInFile: rec.stale.length,
+      /** Hand-changed records this upload overwrites. */
+      editedOverwritten,
     },
+    replace: !!input.replace,
+    /** How much the imported spend changes, in the store's currency (null while a rate is missing). */
+    netChange: needsRates.length ? null : netChange,
     total: needsRates.length ? null : Math.round(ready.reduce((a, r) => a + (r.amount ?? 0) * 100, 0)) / 100,
     revenue: ready.some((r) => r.conversionValue !== null) && !needsRates.length ? Math.round(ready.reduce((a, r) => a + (r.conversionValue ?? 0) * (r.rate ?? 0) * 100, 0)) / 100 : null,
     from,
     to,
     sample: ready.slice(0, MAX_PREVIEW_ROWS).map(view),
     problems: problems.slice(0, MAX_LISTED_PROBLEMS).map(view),
+    /** The records taken to 0 (or, without replace, that would be with it): the first ones. */
+    removals: (input.replace ? removals : [...rec.zeroed, ...rec.stale]).slice(0, MAX_PREVIEW_ROWS).map(removalView),
     warnings: {
       sameFile: sameFile ? { id: sameFile.id, fileName: sameFile.fileName, importedAt: sameFile.createdAt.toISOString() } : null,
       /** Rows on days a connected account of the platform already reports: those days count the account's spend. */
@@ -267,11 +414,17 @@ export async function commitImport(tx: Tx, scope: Scope, store: ImportStore, inp
   if (p.rows.some((r) => r.problems.includes("ambiguous_date"))) throw new AdImportError("Choose the file's date format first.", 400, "date_format_needed");
   const noRate = [...new Set(p.rows.filter((r) => r.problems.includes("no_rate")).map((r) => r.currency))];
   if (noRate.length) throw new AdImportError("Give an exchange rate for each currency first.", 400, "rates_needed", { currencies: noRate });
-  const prints = await markImported(tx, scope, p.rows);
+  const rec = await reconcile(tx, scope, input.platform, p.rows);
+  const replace = !!input.replace;
+  const { removals } = changeOf(rec, replace);
   const ready = p.rows.filter(isReady);
-  if (!ready.length) throw new AdImportError("Nothing in this file can be imported: every row is already imported or has a problem.", 409, "nothing_to_import");
+  if (!ready.length && !removals.length)
+    throw new AdImportError("Nothing changed: every row in this file is already imported with the same amount, or has a problem.", 409, "nothing_to_import");
 
-  const days = ready.flatMap((r) => [r.day!, r.endDay ?? r.day!]).sort();
+  const fileDays = [...ready, ...removals.map((z) => z.row).filter((r): r is ImportRow => r !== null)].flatMap((r) => [r.day!, r.endDay ?? r.day!]);
+  const staleDays = replace ? rec.stale.flatMap((z) => [z.rec.day, z.rec.endDay ?? z.rec.day]) : [];
+  const days = [...fileDays, ...staleDays].sort();
+  const rowsSkipped = p.rows.filter(isSkipped).length - rec.zeroed.length;
   const batch = await tx.adCostImport.create({
     data: {
       ...where(scope),
@@ -281,7 +434,7 @@ export async function commitImport(tx: Tx, scope: Scope, store: ImportStore, inp
       currency: store.currency,
       rowsTotal: p.rows.length,
       rowsImported: 0,
-      rowsSkipped: p.rows.filter(isSkipped).length,
+      rowsSkipped,
       rowsInvalid: p.rows.filter((r) => !isReady(r) && !isSkipped(r)).length,
       totalAmount: 0,
       firstDay: days[0]!,
@@ -289,14 +442,16 @@ export async function commitImport(tx: Tx, scope: Scope, store: ImportStore, inp
       mapping: p.mapping,
       dateFormat: p.dateFormat,
       rates: Object.fromEntries(ready.filter((r) => r.currency !== store.currency).map((r) => [r.currency, r.rate])),
+      replaceMissing: replace,
       createdByUserId: userId,
     },
   });
-  const fp = new Map([...prints].map(([k, r]) => [r, k]));
-  let imported = 0;
-  for (let i = 0; i < ready.length; i += 2000) {
+
+  // New records. Another import that meets this one may have added the same a moment ago: those are skipped.
+  let created = 0;
+  for (let i = 0; i < rec.creates.length; i += 2000) {
     const res = await tx.adCostRecord.createMany({
-      data: ready.slice(i, i + 2000).map((r) => ({
+      data: rec.creates.slice(i, i + 2000).map((r) => ({
         ...where(scope),
         importId: batch.id,
         platform: input.platform,
@@ -311,22 +466,51 @@ export async function commitImport(tx: Tx, scope: Scope, store: ImportStore, inp
         currency: r.currency!,
         rate: r.rate!,
         amount: r.amount!,
-        revenue: r.conversionValue === null ? null : Math.round(r.conversionValue * r.rate! * 100) / 100,
+        revenue: revenueOf(r),
         conversions: r.conversions,
         impressions: r.impressions,
         clicks: r.clicks,
-        fingerprint: fp.get(r)!,
+        fingerprint: rec.fpOf.get(r)!,
         line: r.line,
       })),
       skipDuplicates: true,
     });
-    imported += res.count;
+    created += res.count;
   }
-  if (!imported) throw new AdImportError("Everything in this file was imported a moment ago.", 409, "nothing_to_import");
+
+  // Records this file changes or takes to 0 move to it, keeping what they held. Each only if it is
+  // still as it was read (another import or a hand change in between leaves it alone).
+  const touched = new Set<string>();
+  const move = async (old: AdCostRecord, data: Prisma.AdCostRecordUpdateManyMutationInput) => {
+    const res = await tx.adCostRecord.updateMany({
+      where: { ...where(scope), id: old.id, importId: old.importId, amount: old.amount, spend: old.spend },
+      data: { ...data, importId: batch.id, history: pushHistory(old) },
+    });
+    if (res.count) touched.add(old.importId);
+    return res.count;
+  };
+  let updated = 0;
+  for (const { row: r, rec: old } of rec.updates) {
+    updated += await move(old, { spend: r.spend!, currency: r.currency!, rate: r.rate!, amount: r.amount!, revenue: revenueOf(r), conversions: r.conversions, impressions: r.impressions, clicks: r.clicks, line: r.line });
+  }
+  let removed = 0;
+  for (const { row: r, rec: old } of removals) {
+    removed += await move(old, r ? { spend: 0, amount: 0, revenue: revenueOf(r), conversions: r.conversions, impressions: r.impressions, clicks: r.clicks, line: r.line } : { spend: 0, amount: 0, revenue: null, conversions: null, impressions: null, clicks: null });
+  }
+  if (!created && !updated && !removed) throw new AdImportError("Everything in this file was imported a moment ago.", 409, "nothing_to_import");
+
+  for (const id of touched) await refreshBatch(tx, id);
   const total = await tx.adCostRecord.aggregate({ where: { importId: batch.id }, _sum: { amount: true } });
   const saved = await tx.adCostImport.update({
     where: { id: batch.id },
-    data: { rowsImported: imported, rowsSkipped: { increment: ready.length - imported }, totalAmount: total._sum.amount ?? 0 },
+    data: {
+      rowsImported: created + updated,
+      rowsUpdated: updated,
+      rowsRemoved: removed,
+      // Rows another import added or changed a moment ago are left out too.
+      rowsSkipped: rowsSkipped + (rec.creates.length - created) + (rec.updates.length - updated),
+      totalAmount: total._sum.amount ?? 0,
+    },
   });
   return importView(saved);
 }
@@ -341,6 +525,9 @@ const importView = (b: AdCostImport) => ({
   rowsImported: b.rowsImported,
   rowsSkipped: b.rowsSkipped,
   rowsInvalid: b.rowsInvalid,
+  rowsUpdated: b.rowsUpdated,
+  rowsRemoved: b.rowsRemoved,
+  replaceMissing: b.replaceMissing,
   totalAmount: Number(b.totalAmount),
   firstDay: b.firstDay,
   lastDay: b.lastDay,
@@ -549,7 +736,7 @@ const notFound = () => new AdImportError("Not found", 404, "not_found");
 
 /** Brings a batch's total and count in line with its records (after a record is changed or removed). */
 async function refreshBatch(tx: Tx, importId: string) {
-  const agg = await tx.adCostRecord.aggregate({ where: { importId }, _sum: { amount: true }, _count: true });
+  const agg = await tx.adCostRecord.aggregate({ where: { importId, NOT: { amount: 0 } }, _sum: { amount: true }, _count: true });
   await tx.adCostImport.update({ where: { id: importId }, data: { totalAmount: agg._sum.amount ?? 0, rowsImported: agg._count } });
 }
 
@@ -605,14 +792,56 @@ export async function deleteRecord(tx: Tx, scope: Scope, id: string) {
   return recordView(r);
 }
 
-/** Rolls a whole import back: its records go, the import stays in the history as rolled back. */
+/**
+ * Rolls a whole import back: the records it added go; those it changed or took to 0 get back the
+ * values they had, from the last import of their history that still stands (none left: they go too).
+ * The import stays in the history as rolled back.
+ */
 export async function rollbackImport(tx: Tx, scope: Scope, id: string, userId: string | null) {
   const b = await tx.adCostImport.findFirst({ where: { ...where(scope), id } });
   if (!b) throw notFound();
   if (b.status === "rolled_back") throw new AdImportError("This import was already rolled back.", 409, "already_rolled_back");
-  const { count } = await tx.adCostRecord.deleteMany({ where: { ...where(scope), importId: id } });
+  const owned = await tx.adCostRecord.findMany({ where: { ...where(scope), importId: id } });
+  const earlier = [...new Set(owned.flatMap((r) => historyOf(r).map((h) => h.importId)))].filter((x) => x !== id);
+  const standing = new Set(
+    earlier.length ? (await tx.adCostImport.findMany({ where: { ...where(scope), id: { in: earlier }, status: "imported" }, select: { id: true } })).map((x) => x.id) : [],
+  );
+  const gone: string[] = [];
+  const touched = new Set<string>();
+  let restored = 0;
+  for (const r of owned) {
+    const h = historyOf(r);
+    let at = h.length - 1;
+    while (at >= 0 && !standing.has(h[at]!.importId)) at -= 1;
+    if (at < 0) {
+      gone.push(r.id);
+      continue;
+    }
+    const was = h[at]!;
+    await tx.adCostRecord.update({
+      where: { id: r.id },
+      data: {
+        importId: was.importId,
+        spend: was.spend,
+        currency: was.currency,
+        rate: was.rate,
+        amount: was.amount,
+        revenue: was.revenue,
+        // Snapshots from before conversions were read have none.
+        conversions: was.conversions ?? null,
+        impressions: was.impressions,
+        clicks: was.clicks,
+        line: was.line,
+        history: h.slice(0, at) as unknown as Prisma.InputJsonValue,
+      },
+    });
+    touched.add(was.importId);
+    restored += 1;
+  }
+  const { count } = gone.length ? await tx.adCostRecord.deleteMany({ where: { ...where(scope), id: { in: gone } } }) : { count: 0 };
+  for (const t of touched) await refreshBatch(tx, t);
   const saved = await tx.adCostImport.update({ where: { id }, data: { status: "rolled_back", rolledBackAt: new Date(), rolledBackByUserId: userId } });
-  return { import: importView(saved), removed: count, amount: Number(b.totalAmount) };
+  return { import: importView(saved), removed: count, restored, amount: Number(b.totalAmount) };
 }
 
 /**
