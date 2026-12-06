@@ -77,6 +77,8 @@ describe("advertising cost imports", () => {
     expect(ov.totals).toEqual({ meta: 2000, google: 0, total: 2000 });
     expect(ov.monthly).toEqual([{ period: MONTH, meta: 2000, google: 0, total: 2000 }]);
     expect(ov.roas).toEqual({ revenue: 6000, spend: 1500, value: 4 });
+    // The store's own sales against the same days' spend: ₹10,000 on the 2nd, none on the 3rd.
+    expect(ov.mer).toEqual({ sales: 10_000, spend: 2000, value: 5, from: DAY, to: "2026-09-03" });
     expect(ov.imports).toHaveLength(1);
 
     // Profit and loss takes the ₹1,500 off that day, as an advertising cost of its own.
@@ -87,6 +89,21 @@ describe("advertising cost imports", () => {
     expect(day.afterKnownCosts ?? day.operatingProfit).toBe((dayBefore.afterKnownCosts ?? dayBefore.operatingProfit) - 1500);
     // Imported costs aren't counted as costs the owner keeps.
     expect(after.setup.costsCount).toBe(0);
+  });
+
+  it("without a conversion value, sets the store's own sales against the spend, from its first day of sales", async () => {
+    const { a, ws, store } = await owner("nomer");
+    const csv = ["Day,Campaign,Cost", `2026-09-01,Search,400`, `${DAY},Search,1000`, `2026-09-03,Search,1000`].join("\n");
+    ok(await call("POST", url(ws, store.id), a.headers, { platform: "google", fileName: "g.csv", content: csv }), 201);
+    // No sales held for any of those days: nothing to set the spend against.
+    let ov = ok(await call("GET", url(ws, store.id), a.headers));
+    expect(ov.roas).toBeNull();
+    expect(ov.mer).toBeNull();
+    // Sales from the 2nd on: the 1st's spend is left out on both sides.
+    await sell(store, DAY);
+    ov = ok(await call("GET", url(ws, store.id), a.headers));
+    expect(ov.roas).toBeNull();
+    expect(ov.mer).toEqual({ sales: 10_000, spend: 2000, value: 5, from: DAY, to: "2026-09-03" });
   });
 
   it("never imports the same spend twice", async () => {
