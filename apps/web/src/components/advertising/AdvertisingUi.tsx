@@ -9,7 +9,6 @@ import { GoogleIcon, MetaIcon } from "@/components/BrandIcons";
 import { CustomDates, DateRangeSelect, type DateRangeState, type Shown } from "@/components/dashboard/DateRange";
 import { fmtDateTime, fmtRange } from "@/components/dashboard/format";
 import type { Overview } from "@/components/dashboard/types";
-import { StoreMetaDiscovery } from "@/components/integrations/MetaDiscovery";
 import { LoadError } from "@/components/LoadError";
 import { Alert, EmptyState } from "@/components/ui";
 import { apiHref, friendlyError, isTransient, liveDataChanged } from "@/lib/api";
@@ -242,22 +241,19 @@ export function NotConnected({ ov, platform, compact = false }: { ov: Overview; 
       {hidden ? "Manage ad accounts" : `Connect ${platform ? name : "advertising accounts"}`}
     </Link>
   ) : undefined;
-  // Meta, found through the store's Shopify connection: seen in its orders, or a sign-in of theirs to use here.
-  const meta = !hidden && (platform === "meta" || !platform) ? <StoreMetaDiscovery compact boxed /> : null;
+  // No "Meta found through your Shopify store" card: the owner hid it (2026-12-06). Settings → Integrations still says it.
   if (compact) {
     return (
       <>
         <Banner testid="advertising-not-connected" title={title} body={`${body.trim()} Until then, below is what your Shopify orders show.`}>
           {action}
         </Banner>
-        {meta}
       </>
     );
   }
   return (
     <div data-testid="advertising-not-connected" className="space-y-4">
       <EmptyState title={title} body={body.trim()} action={action} />
-      {meta}
     </div>
   );
 }

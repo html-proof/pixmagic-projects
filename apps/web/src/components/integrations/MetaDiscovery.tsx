@@ -38,22 +38,6 @@ export function useMetaDiscovery(storeBase: string | null) {
   return useApi<MetaDiscoveryAnswer>(storeBase ? `${storeBase}/meta/discovery` : null);
 }
 
-/**
- * The note for the store picked at the top, on pages that already say Meta isn't connected (the
- * Advertising pages, the dashboard's advertising card): shown only when it adds something, which is
- * Meta seen in Shopify, a sign-in to reuse, or one to fix. Nothing for someone who may not see
- * integration status.
- */
-export function StoreMetaDiscovery({ compact = false, boxed = false }: { compact?: boolean; /** In a card of its own. */ boxed?: boolean }) {
-  const { workspace, store, allowed } = useApp();
-  const storeBase = store && allowed("integrations.status") ? `/workspaces/${workspace.id}/stores/${store.id}` : null;
-  const { data } = useMetaDiscovery(storeBase);
-  if (!data || !storeBase || !store) return null;
-  if (data.state === "AUTHORIZED_FOR_OUR_APP" || (data.state === "NOT_CONNECTED" && data.action !== "reuse")) return null;
-  const note = <MetaDiscoveryNote d={data} storeBase={storeBase} storeId={store.id} compact={compact} />;
-  return boxed ? <div className="card">{note}</div> : note;
-}
-
 /** What Shopify's orders show, in one sentence; null when they show nothing. */
 export function shopifyEvidenceLine(d: MetaDiscoveryAnswer): string | null {
   const s = d.shopify;

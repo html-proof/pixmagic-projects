@@ -9,7 +9,6 @@ import { PROFIT_GAP_WORDS } from "@app/shared/expenses";
 import type { OrderOutcomes } from "@app/shared/orders";
 import { adSourcesOf, SourceBadge, type BadgeSource } from "@/components/advertising/sources";
 import { GoogleAdsIcon, MetaIcon } from "@/components/BrandIcons";
-import { StoreMetaDiscovery } from "@/components/integrations/MetaDiscovery";
 import { ShopifyIcon } from "@/components/ShopifyIcon";
 import { fmtMoney, fmtNum, fmtPct } from "@/lib/api";
 import { shownFigures, upToWords } from "./adFigures";
@@ -689,12 +688,7 @@ function ShopifyAds({ ov, provider, state, manage }: { ov: Overview; provider: A
         From the last click before each order, as Shopify recorded it. What the ads cost, how often they were shown and clicked, and what they returned come only from {name} itself:{" "}
         {lost ? `its access has ended, so reconnect it to bring them back.` : `connect it to add them.`}
       </p>
-      {/* Meta, found through the store's Shopify connection: seen in these orders, or a sign-in of theirs to use here. */}
-      {provider === "meta" && !lost && (
-        <div className="mt-3 border-t border-border pt-3 empty:hidden">
-          <StoreMetaDiscovery compact />
-        </div>
-      )}
+      {/* No "Meta found through your Shopify store" note here: the owner hid it (2026-12-06); Connect is below. */}
       <div className="mt-3">
         <ConnectAds manage={manage} label={`${lost ? "Reconnect" : "Connect"} ${name}`} />
       </div>
