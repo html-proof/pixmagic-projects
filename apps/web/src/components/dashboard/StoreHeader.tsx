@@ -57,7 +57,7 @@ export function freshnessPill(live: LiveState, f: Freshness | undefined, now: nu
   return {
     tone: fresh ? "good" : "neutral",
     label: `Updated ${updated}`,
-    title: `${since} While this page is open, bizinsights checks Shopify for new orders and refunds about every 5 minutes, and every night it reads the latest days again. Shopify's own reports can take a few minutes to include new orders too.`,
+    title: `${since} While this page is open, bizinsights checks Shopify for new orders and refunds every 2 seconds, and every night it reads the latest days again. Shopify's own reports can take a few minutes to include new orders too.`,
   };
 }
 
@@ -65,7 +65,7 @@ const pill = "inline-flex h-9 items-center gap-2 rounded-full border border-bord
 
 /**
  * The store's connection, and how current its numbers are. The dashboard keeps itself up to date
- * (it re-checks every few seconds), so there is no refresh button: the second pill says when the
+ * (it re-checks every 2 seconds), so there is no refresh button: the second pill says when the
  * numbers last matched Shopify (freshnessPill), or "Reconnecting…" if the page lost the server.
  */
 export function StoreStatus({ store, live, freshness, check, now }: { store: OverviewStore; live: LiveState; freshness: Freshness | undefined; check?: CheckSummary; now: number }) {
@@ -185,8 +185,8 @@ export function AboutThisData({
             Money in {store.currency}. {store.shopDomain}
           </p>
           <p>
-            This page asks for new numbers every {everySec} seconds. While it is open, bizinsights checks Shopify for new orders and refunds about every 5
-            minutes (Sync now in Settings → Shopify checks straight away), and every night it reads the latest days again, so Shopify&apos;s reports and
+            This page asks for new numbers every {everySec} seconds. While it is open, bizinsights checks Shopify for new orders and refunds every 2 seconds,
+            and every night it reads the latest days again, so Shopify&apos;s reports and
             these may briefly differ. Test orders aren&apos;t counted, as in Shopify&apos;s reports.
           </p>
           {!fullHistory && <p>Shopify shares the most recent 60 days of orders with apps, so older history isn&apos;t included.</p>}
