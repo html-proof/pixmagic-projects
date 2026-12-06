@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 import { fmtNum } from "@/lib/api";
 import { fmtDay, fmtRelative } from "./format";
 import { Dot, type Tone } from "./Primitives";
@@ -61,6 +62,15 @@ export function freshnessPill(live: LiveState, f: Freshness | undefined, now: nu
   };
 }
 
+/**
+ * Whether the freshness pill shows. The owner hid it (2026-12-06): "Updated 2 seconds ago" said
+ * nothing a client needs, so it shows only when something is wrong (can't reach bizinsights,
+ * changes waiting or failed).
+ */
+export function showsFreshness(fresh: { tone: Tone }): boolean {
+  return fresh.tone === "warn" || fresh.tone === "danger";
+}
+
 const pill = "inline-flex h-9 items-center gap-2 rounded-full border border-border bg-surface px-3.5 text-sm font-medium shadow-[var(--shadow)]";
 
 /**
@@ -78,10 +88,12 @@ export function StoreStatus({ store, live, freshness, check, now }: { store: Ove
         <Dot tone={status.tone} pulse={store.status === "syncing"} />
         {status.label}
       </span>
-      <span className={pill} title={fresh.title} data-testid="live-indicator">
-        <Dot tone={fresh.tone} />
-        {fresh.label}
-      </span>
+      {showsFreshness(fresh) && (
+        <span className={pill} title={fresh.title} data-testid="live-indicator">
+          <Dot tone={fresh.tone} />
+          {fresh.label}
+        </span>
+      )}
       <CheckPill check={check} now={now} />
     </>
   );
@@ -97,31 +109,28 @@ export function StatusWords({ store, live, freshness, check, now }: { store: Ove
   const fresh = freshnessPill(live, freshness, now);
   const checked = checkPill(check, now);
   const synced = fmtRelative(store.lastSyncedAt);
-  return (
-    <>
-      {store.status !== "active" && (
-        <>
-          <span className="inline-flex items-center gap-1.5" data-testid="store-status" title={synced ? `Synced with Shopify ${synced}` : "Waiting for the first sync with Shopify"}>
-            <Dot tone={status.tone} pulse={store.status === "syncing"} />
-            {status.label}
-          </span>
-          {" · "}
-        </>
-      )}
-      <span className="inline-flex items-center gap-1.5" title={fresh.title} data-testid="live-indicator">
+  const parts: ReactNode[] = [];
+  if (store.status !== "active")
+    parts.push(
+      <span key="status" className="inline-flex items-center gap-1.5" data-testid="store-status" title={synced ? `Synced with Shopify ${synced}` : "Waiting for the first sync with Shopify"}>
+        <Dot tone={status.tone} pulse={store.status === "syncing"} />
+        {status.label}
+      </span>,
+    );
+  if (showsFreshness(fresh))
+    parts.push(
+      <span key="fresh" className="inline-flex items-center gap-1.5" title={fresh.title} data-testid="live-indicator">
         <Dot tone={fresh.tone} />
         {fresh.label}
-      </span>
-      {checked && (
-        <>
-          {" · "}
-          <span title={checked.title} data-testid="shopify-check" className={checked.tone === "danger" || checked.tone === "warn" ? "text-warn" : undefined}>
-            {checked.label}
-          </span>
-        </>
-      )}
-    </>
-  );
+      </span>,
+    );
+  if (checked)
+    parts.push(
+      <span key="check" title={checked.title} data-testid="shopify-check" className={checked.tone === "danger" || checked.tone === "warn" ? "text-warn" : undefined}>
+        {checked.label}
+      </span>,
+    );
+  return <>{parts.flatMap((part, i) => (i === 0 ? [part] : [" · ", part]))}</>;
 }
 
 /** What has been imported and how the numbers are counted, folded away at the foot of the page. */

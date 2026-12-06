@@ -111,7 +111,7 @@ export function SalesCrumbs({ here }: { here: string }) {
 
 /** "Matches Shopify · Updated 3 min ago" as the design's pill: StatusWords' own words and tooltips. */
 export function StatusPill({ children }: { children: ReactNode }) {
-  return <p className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full bg-accent/10 px-3 py-1 text-xs font-medium text-text">{children}</p>;
+  return <p className="inline-flex min-h-9 max-w-full empty:hidden items-center gap-1 rounded-full bg-accent/10 px-3 py-1 text-xs font-medium text-text">{children}</p>;
 }
 
 /** Download (this tab as CSV, for a member allowed to export) and Print, as the design's two quiet buttons. */
