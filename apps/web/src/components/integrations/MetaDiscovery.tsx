@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import { META_ACTION_LABEL, META_STATE_INFO, type MetaConnectionState, type MetaDiscoveryAction, type MetaShopifyMarker } from "@app/shared/metaDiscovery";
-import { useApp } from "@/components/AppContext";
 import { ShopifyIcon } from "@/components/ShopifyIcon";
 import { plural } from "@/components/dashboard/format";
 import { leavingForSignIn } from "@/lib/adSignIn";
