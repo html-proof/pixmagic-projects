@@ -74,10 +74,12 @@ function hasControlCharacters(s: string) {
 
 /** The file read and checked, before anything is compared with what the store holds. */
 function prepare(input: AdImportInput, store: ImportStore, today: string) {
-  if (!ALLOWED_EXTENSIONS.test(input.fileName)) throw new AdImportError("Choose a CSV file (.csv) exported from Meta Ads or Google Ads.", 400, "not_csv");
+  // The browser converts Excel and OpenDocument spreadsheets to CSV before they're sent (apps/web
+  // spreadsheetToCsv.ts), so only text reaches here; anything else was sent around the dialog.
+  if (!ALLOWED_EXTENSIONS.test(input.fileName)) throw new AdImportError("This file couldn't be read. Choose the report exported from Meta Ads or Google Ads again.", 400, "not_csv");
   if (Buffer.byteLength(input.content, "utf8") > MAX_IMPORT_FILE_BYTES) throw new AdImportError("The file is larger than 5 MB. Export fewer days or fewer columns.", 413, "file_too_large");
   // A spreadsheet saved as .xlsx, an image or anything else that isn't text.
-  if (hasControlCharacters(input.content.slice(0, 64 * 1024))) throw new AdImportError("This file isn't a CSV file. In Excel or Google Sheets, save it as CSV first.", 400, "not_csv");
+  if (hasControlCharacters(input.content.slice(0, 64 * 1024))) throw new AdImportError("This file couldn't be read. Choose the report exported from Meta Ads or Google Ads again.", 400, "not_csv");
   const table = parseCsv(input.content);
   const headerRow = findHeaderRow(table);
   const headers = (table[headerRow] ?? []).map((h) => h.slice(0, 120));

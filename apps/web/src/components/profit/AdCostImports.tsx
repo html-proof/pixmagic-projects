@@ -21,6 +21,10 @@ import { LoadError } from "@/components/LoadError";
 import { Alert } from "@/components/ui";
 import { ApiError, api, fmtMoney, useApi } from "@/lib/api";
 import { MiniTile, PlCard } from "./PlKit";
+import { fileToCsv, SpreadsheetError } from "./spreadsheetToCsv";
+
+/** What the file picker offers: CSV and text, Excel and OpenDocument spreadsheets (converted to CSV on the way in). */
+const ACCEPTED_FILES = ".csv,.tsv,.txt,text/csv,.xlsx,.xlsm,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet";
 
 // ---------------------------------------------------------------------------
 // Advertising costs imported from CSV files (Profit & Loss → Expenses; the rules in
@@ -406,10 +410,17 @@ function ImportWizard({ open, onClose, base, onImported }: { open: boolean; onCl
     setFile(null);
     setFileError(null);
     if (!f) return;
-    if (!/\.(csv|tsv|txt)$/i.test(f.name)) return setFileError("Choose a CSV file (.csv). In Excel or Google Sheets, save the report as CSV first.");
-    if (f.size > MAX_IMPORT_FILE_BYTES) return setFileError("The file is larger than 5 MB. Export fewer days or fewer columns.");
     if (f.size === 0) return setFileError("The file is empty.");
-    setFile({ name: f.name, content: await f.text() });
+    // An Excel or OpenDocument spreadsheet is converted to CSV here; a CSV is read as it is.
+    let read: { name: string; content: string };
+    try {
+      read = await fileToCsv(f.name, new Uint8Array(await f.arrayBuffer()));
+    } catch (err) {
+      return setFileError(err instanceof SpreadsheetError ? err.message : "The file couldn't be read. Try again, or choose the report as a CSV file.");
+    }
+    if (new Blob([read.content]).size > MAX_IMPORT_FILE_BYTES) return setFileError("The file is larger than 5 MB. Export fewer days or fewer columns.");
+    if (!read.content.trim()) return setFileError("The file is empty.");
+    setFile({ name: read.name, content: read.content });
   }
 
   async function confirm() {
@@ -431,7 +442,7 @@ function ImportWizard({ open, onClose, base, onImported }: { open: boolean; onCl
   return (
     <Dialog open={open} title="Import advertising costs" onClose={close} wide>
       <ol className="mb-5 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-muted" aria-label="Steps">
-        {["Upload CSV", "Select platform", "Map columns", "Preview expenses", "Confirm import"].map((s, i) => {
+        {["Upload file", "Select platform", "Map columns", "Preview expenses", "Confirm import"].map((s, i) => {
           const at = step === "file" ? (platform ? (file ? 2 : 1) : 0) : step === "preview" ? (blocked ? 2 : 4) : 5;
           return (
             <li key={s} className={i < at ? "text-good" : i === at ? "text-text" : ""} aria-current={i === at ? "step" : undefined}>
@@ -451,19 +462,19 @@ function ImportWizard({ open, onClose, base, onImported }: { open: boolean; onCl
                   <input type="radio" name="ad-platform" value={pl} checked={platform === pl} onChange={() => setPlatform(pl)} data-testid={`ad-import-platform-${pl}`} />
                   <span>
                     <span className="font-medium">{AD_IMPORT_PLATFORM_LABEL[pl]}</span>
-                    <span className="block text-xs text-muted">{pl === "meta" ? "Ads Manager → Reports → Export table data (CSV)" : "Reports → Campaigns → Download (CSV)"}</span>
+                    <span className="block text-xs text-muted">{pl === "meta" ? "Ads Manager → Reports → Export table data (CSV or Excel)" : "Reports → Campaigns → Download (CSV or Excel)"}</span>
                   </span>
                 </label>
               ))}
             </div>
           </fieldset>
           <div>
-            <p className="text-sm font-semibold">The CSV file</p>
-            <p className="text-xs text-muted">Break the report down by day for the best results. Any dates, up to 5 MB and 50,000 rows.</p>
+            <p className="text-sm font-semibold">The report file</p>
+            <p className="text-xs text-muted">CSV or Excel (.xlsx) both work. Break the report down by day for the best results. Any dates, up to 50,000 rows.</p>
             <label className="mt-2 flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-home-line p-6 text-center text-sm hover:bg-home-soft">
               <FileUp aria-hidden className="h-6 w-6 text-muted" />
-              <span className="font-medium">{file ? file.name : "Choose a CSV file"}</span>
-              <input type="file" accept=".csv,.tsv,.txt,text/csv" className="sr-only" onChange={(e) => void pick(e)} data-testid="ad-import-file" />
+              <span className="font-medium">{file ? file.name : "Choose a CSV or Excel file"}</span>
+              <input type="file" accept={ACCEPTED_FILES}className="sr-only" onChange={(e) => void pick(e)} data-testid="ad-import-file" />
             </label>
             {fileError && <p className="mt-2 text-sm text-danger" role="alert">{fileError}</p>}
           </div>
