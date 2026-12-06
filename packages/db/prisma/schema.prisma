@@ -1350,6 +1350,10 @@ model FunnelVisit {
   // utm_medium and click id names; none of them kept). Null: the pixel reported no arrival, as every
   // pixel did before it sent them.
   source       String?
+  // The arrival's medium, read with its source (classifyVisit): "paid" when the link was tagged as an
+  // ad or carried a Google, TikTok or Microsoft click id; unpaid, email, direct, referral otherwise.
+  // Null: recorded before the pixel's arrivals were read for it (2026-12-06), or no arrival reported.
+  medium       String?
 
   @@id([storeId, day, visitor])
   @@index([workspaceId])
@@ -1362,8 +1366,11 @@ model FunnelVisit {
 // funnel_visits) and product.
 // `handle` is the product's from its storefront address (/products/<handle>); `steps` bit 0: the
 // product page was viewed, bit 1: added to cart from that page, bit 2: added to cart elsewhere (a
-// quick add), bit 3: in a checkout the visit started, bit 4: in one it completed. Bits 2-4 only from
-// pixels that name the products (packages/shared/src/funnel.ts, productStepsOf).
+// quick add), bit 3: in a checkout the visit started, bit 4: in one it completed, bit 5 (32): listed
+// on a collection page or in search results the visit saw. Bits 2-4 only from pixels that name the
+// products, bit 5 only from pixels that send product_list_viewed (packages/shared/src/funnel.ts,
+// productStepsOf). `views`: how many times the visit opened its page, `listings`: how many lists it
+// was in; both 0 on rows recorded before they were counted (2026-12-06, Product Analytics).
 model FunnelProductVisit {
   workspaceId String @map("workspace_id")
   storeId     String @map("store_id")
@@ -1371,6 +1378,8 @@ model FunnelProductVisit {
   visitor     String
   handle      String
   steps       Int    @default(0) @db.SmallInt
+  views       Int    @default(0)
+  listings    Int    @default(0)
 
   @@id([storeId, day, visitor, handle])
   @@index([workspaceId])

@@ -814,6 +814,7 @@ visits in the same dates and filter, so no rate mixes two sources:
   the others (z-test, 20 viewing visits or more), added from its page by 10 visits or more with no
   order holding it, a landing page that visits leave from more often than the store's other product
   pages' (z-test), or ordered with no tracked view, quick add or checkout.
+- **Product Analytics** (/product-analytics) reads the same visits per product, with list impressions and page view counts: [product-reach.md](product-reach.md).
 - **Not measured**: paid or unpaid per visit (only the source word is kept), a visit's purchase
   matched to its order, people across devices, and Shopify Analytics' own sessions without
   `read_reports`. Traffic sources and checkouts per product need the updated pixel released to each

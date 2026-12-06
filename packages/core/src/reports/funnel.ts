@@ -272,6 +272,8 @@ export async function funnelDetail(tx: Tx, scope: Scope, range: DateRange, store
     FROM funnel_product_visits p
     JOIN funnel_visits v ON v.store_id = p.store_id AND v.day = p.day AND v.visitor = p.visitor
     WHERE p.workspace_id = ${ws} AND p.store_id = ${storeId} AND p.day BETWEEN ${range.from} AND ${range.to} AND ${inRange}
+      -- A product only seen in a list (Product Analytics' impressions, bit 32) isn't in this funnel.
+      AND p.steps & 31 <> 0
     GROUP BY p.handle ORDER BY viewed DESC, p.handle LIMIT ${TOP_VIEWED}`;
   const edgeRows = await tx.$queryRaw<Array<{ kind: "landed" | "exit" | "landedLeft"; handle: string; visits: number }>>`
     SELECT 'landed' AS kind, substr(v.entry_path, 11) AS handle, COUNT(*)::int AS visits

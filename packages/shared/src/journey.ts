@@ -23,6 +23,10 @@ export const EVENT_STEP = {
   product_added_to_cart: 2,
   checkout_started: 3,
   checkout_completed: 4,
+  // Not a Shopify event of its own: the pixel's name for a collection page or search results that
+  // listed products (Shopify's collection_viewed and search_submitted), naming the products listed.
+  // It is no step down the funnel, and no page view (page_viewed is sent for the same page).
+  product_list_viewed: 0,
 } as const satisfies Record<string, number>;
 export type PixelEventName = keyof typeof EVENT_STEP;
 

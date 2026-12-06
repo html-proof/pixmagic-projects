@@ -19,3 +19,4 @@ export { EXPORT_SECTION_IDS, EXPORT_SECTIONS, exportTable, type ExportSection } 
 export { googleAdsAnalytics, type GoogleAdsAnalytics, type GoogleAdsAnalyticsOptions } from "./googleAdsAnalytics.js";
 export { GOOGLE_ANALYTICS_PART_IDS, GOOGLE_ANALYTICS_PARTS, googleAnalyticsTable, googleReportTable, metaReportTable, type CsvTable, type GoogleAnalyticsPart, type LiveReportCsvOptions } from "./adsExport.js";
 export { abandonedCheckoutsModule, type AbandonedCheckoutsModule, type CheckoutFigures, type CheckoutsStatus } from "./abandonedCheckouts.js";
+export { productReach, REACH_DAILY_MAX_DAYS, REACH_PRODUCT_LIMIT, type ProductReachReport, type ProductReachView } from "./productReach.js";

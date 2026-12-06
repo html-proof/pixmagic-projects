@@ -9,7 +9,9 @@ import { register } from "@shopify/web-pixels-extension";
  *   the referring site's host, the landing link's utm_source and utm_medium, and the names of the
  *   ad click ids it carried. Never a URL, another site's path or a query string; the API keeps one
  *   word for the source (arrivalSource in packages/shared/src/funnel.ts).
- * - `products`, with an add to cart or a checkout: the handles of the products it holds.
+ * - `products`, with an add to cart or a checkout: the handles of the products it holds; with
+ *   `product_list_viewed` (a collection page or search results: Shopify's collection_viewed and
+ *   search_submitted), the handles of the products listed, for Product Analytics' impressions.
  * The pathname carries no query string; the API also strips checkout, order and account tokens
  * before storing it. Runs only with analytics consent (see customer_privacy in
  * shopify.extension.toml). The API takes events without the optional fields too (older pixels).
@@ -45,9 +47,12 @@ interface Doc {
 }
 
 type ProductRef = { url?: string | null } | null | undefined;
+type VariantList = { productVariants?: Array<{ product?: ProductRef } | null> | null } | null;
 interface EventData {
   cartLine?: { merchandise?: { product?: ProductRef } | null } | null;
   checkout?: { lineItems?: Array<{ variant?: { product?: ProductRef } | null }> } | null;
+  collection?: VariantList;
+  searchResult?: VariantList;
 }
 
 const bareHost = (host: string) => host.toLowerCase().replace(/^www\./, "");
@@ -79,7 +84,11 @@ function handleOf(product: ProductRef): string | undefined {
 
 /** The products an add to cart or a checkout holds, by handle. */
 function productsOf(name: string, data: EventData | undefined): string[] | undefined {
-  const refs = name === "product_added_to_cart" ? [data?.cartLine?.merchandise?.product] : name === "checkout_started" || name === "checkout_completed" ? (data?.checkout?.lineItems ?? []).map((l) => l.variant?.product) : null;
+  const refs =
+    name === "product_added_to_cart" ? [data?.cartLine?.merchandise?.product]
+    : name === "checkout_started" || name === "checkout_completed" ? (data?.checkout?.lineItems ?? []).map((l) => l.variant?.product)
+    : name === "product_list_viewed" ? [...(data?.collection?.productVariants ?? []), ...(data?.searchResult?.productVariants ?? [])].map((v) => v?.product)
+    : null;
   if (!refs) return undefined;
   return [...new Set(refs.map(handleOf).filter((h): h is string => !!h))].slice(0, MAX_PRODUCTS);
 }
@@ -96,26 +105,34 @@ register(({ analytics, settings }) => {
     fetch(url, { method: "POST", body, keepalive: true, headers: { "content-type": "text/plain" } }).catch(() => {});
   };
 
-  for (const name of STEPS) {
-    analytics.subscribe(name, (event) => {
-      const doc = event.context?.document as Doc | undefined;
-      const path = doc?.location?.pathname;
-      const arrival = name === "page_viewed" ? arrivalOf(doc) : undefined;
-      const products = productsOf(name, (event as { data?: EventData }).data);
-      buffer.push({
-        id: event.id,
-        name,
-        clientId: event.clientId,
-        timestamp: event.timestamp,
-        ...(path ? { path: path.slice(0, 2048) } : {}),
-        ...(arrival ? { arrival } : {}),
-        ...(products ? { products } : {}),
-      });
-      if (name === "checkout_completed" || buffer.length >= 20) flush();
-      else {
-        clearTimeout(timer);
-        timer = setTimeout(flush, 2000);
-      }
+  const record = (name: string, event: { id: string; clientId: string; timestamp: string; context?: { document?: unknown }; data?: unknown }) => {
+    const doc = event.context?.document as Doc | undefined;
+    const path = doc?.location?.pathname;
+    const arrival = name === "page_viewed" ? arrivalOf(doc) : undefined;
+    const products = productsOf(name, (event as { data?: EventData }).data);
+    buffer.push({
+      id: event.id,
+      name,
+      clientId: event.clientId,
+      timestamp: event.timestamp,
+      ...(path ? { path: path.slice(0, 2048) } : {}),
+      ...(arrival ? { arrival } : {}),
+      ...(products ? { products } : {}),
     });
-  }
+    if (name === "checkout_completed" || buffer.length >= 20) flush();
+    else {
+      clearTimeout(timer);
+      timer = setTimeout(flush, 2000);
+    }
+  };
+
+  for (const name of STEPS) analytics.subscribe(name, (event) => record(name, event));
+  // A list naming no product (an empty collection, a search with no results) says nothing about products.
+  const listed = (event: { data?: unknown }) => !!productsOf("product_list_viewed", event.data as EventData | undefined)?.length;
+  analytics.subscribe("collection_viewed", (event) => {
+    if (listed(event)) record("product_list_viewed", event);
+  });
+  analytics.subscribe("search_submitted", (event) => {
+    if (listed(event)) record("product_list_viewed", event);
+  });
 });

@@ -6,6 +6,7 @@ export * from "./dates.js";
 export * from "./kpi.js";
 export * from "./journey.js";
 export * from "./funnel.js";
+export * from "./productReach.js";
 export * from "./roles.js";
 export * from "./access.js";
 export * from "./sales.js";
