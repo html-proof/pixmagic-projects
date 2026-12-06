@@ -318,7 +318,9 @@ sign-in and legal pages.
 page expects is not an error response. Who is signed in comes from `getMe()` (lib/apiClient.ts):
 GET /auth/whoami answers a visitor with `user: null` and a 200, where /me would answer 401 on every
 app page a signed-out visitor opens. A refusal (a wrong code, a cancelled sign-in, an expired link)
-stays a 4xx.
+stays a 4xx. Nothing on a page loads from a host ad blockers refuse: Cloudflare would add its Web
+Analytics script (static.cloudflareinsights.com) to every page, so pages go out with
+`Cache-Control: no-transform` and the server compresses them itself (`apps/aws/src/staticSite.ts`).
 
 **Business logic.** Pages and components format and arrange what the API returns; rules and
 calculations belong in `@app/shared` (shared with the API) or the API itself. The dashboard's

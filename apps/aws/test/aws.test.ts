@@ -1,9 +1,10 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { apiPath } from "../src/paths.js";
-import { parseHeaders, staticSite } from "../src/staticSite.js";
+import { pageEncoding, parseHeaders, staticSite } from "../src/staticSite.js";
 
 describe("which requests are the API's", () => {
   it("strips /api and keeps the bare API paths", () => {
@@ -53,10 +54,61 @@ describe("the static UI", () => {
     const page = await get("/login");
     expect(page.headers.get("x-frame-options")).toBe("DENY");
     expect(page.headers.get("x-other")).toBeNull();
-    expect(page.headers.get("cache-control")).toBe("no-cache");
+    expect(page.headers.get("cache-control")).toBe("no-cache, no-transform");
     expect((await get("/_next/static/chunks/a.js")).headers.get("cache-control")).toContain("immutable");
     for (const p of ["/../package.json", "/%2e%2e/secret", "/_headers"]) expect((await get(p)).status).toBe(404);
     expect(parseHeaders("/*\n  A: 1\n")).toEqual({ A: "1" });
+  });
+
+  it("sends pages with no-transform, so Cloudflare adds no script, and compresses them itself", async () => {
+    const page = (path: string, acceptEncoding?: string) =>
+      site(new Request(`https://x.example${path}`, acceptEncoding === undefined ? {} : { headers: { "accept-encoding": acceptEncoding } }));
+    const body = async (r: Response) => Buffer.from(await r.arrayBuffer());
+
+    const br = page("/login", "gzip, deflate, br, zstd");
+    expect(br.headers.get("cache-control")).toBe("no-cache, no-transform");
+    expect(br.headers.get("vary")).toBe("Accept-Encoding");
+    expect(br.headers.get("content-encoding")).toBe("br");
+    expect(brotliDecompressSync(await body(br)).toString()).toBe("login");
+    // Compressed once, then the same bytes again.
+    expect(await body(page("/login", "br"))).toEqual(await body(page("/login", "br")));
+
+    const gzip = page("/auth/callback", "gzip");
+    expect(gzip.headers.get("content-encoding")).toBe("gzip");
+    expect(gunzipSync(await body(gzip)).toString()).toBe("callback");
+
+    const plain = page("/", undefined);
+    expect(plain.headers.get("content-encoding")).toBeNull();
+    expect(plain.headers.get("cache-control")).toBe("no-cache, no-transform");
+    expect(await plain.text()).toBe("home");
+
+    // The 404 page is a page too.
+    const missing = page("/nope", "gzip");
+    expect([missing.status, missing.headers.get("cache-control")]).toEqual([404, "no-cache, no-transform"]);
+    expect(gunzipSync(await body(missing)).toString()).toBe("missing");
+
+    // Other files are left to Cloudflare, which compresses them on the way.
+    const js = page("/_next/static/chunks/a.js", "gzip, br");
+    expect(js.headers.get("content-encoding")).toBeNull();
+    expect(js.headers.get("cache-control")).not.toContain("no-transform");
+    expect(await js.text()).toBe("js");
+  });
+
+  it("picks Brotli, then gzip, from what the browser accepts", () => {
+    expect(pageEncoding("gzip, deflate, br")).toBe("br");
+    expect(pageEncoding("gzip")).toBe("gzip");
+    expect(pageEncoding("br;q=0, gzip;q=0.5")).toBe("gzip");
+    expect(pageEncoding("BR;Q=1")).toBe("br");
+    expect(pageEncoding("*")).toBe("br");
+    expect(pageEncoding("gzip;q=0, *;q=0")).toBeNull();
+    expect(pageEncoding("identity")).toBeNull();
+    expect(pageEncoding("")).toBeNull();
+    expect(pageEncoding(null)).toBeNull();
+  });
+
+  it("no longer lets Cloudflare's analytics script run on the pages", () => {
+    const shipped = parseHeaders(readFileSync(new URL("../../web/public/_headers", import.meta.url), "utf8"));
+    expect(shipped["Content-Security-Policy"]).not.toContain("cloudflareinsights");
   });
 
   it("enforces the pages' Content-Security-Policy: where scripts load from and what they may reach", () => {
