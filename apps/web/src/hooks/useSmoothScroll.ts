@@ -23,8 +23,11 @@ export function useSmoothScroll(enabled: boolean) {
     const lenis = new Lenis({
       autoRaf: false,
       // How much of the remaining distance each frame covers (time-corrected, so the same feel at
-      // 60 and 144 Hz): a little softer than Lenis's 0.1, for a long, settled glide.
-      lerp: 0.085,
+      // 60 and 144 Hz). 0.15: a notch is 95% there in about a third of a second. The owner found
+      // 0.085 (about 0.6 s) slow, 2026-12-06.
+      lerp: 0.15,
+      // Each notch travels a fifth further than the browser's own ~100px, so the page keeps pace.
+      wheelMultiplier: 1.2,
       smoothWheel: true,
       // Anything scrollable inside the page (code blocks, menus) scrolls on its own.
       allowNestedScroll: true,
