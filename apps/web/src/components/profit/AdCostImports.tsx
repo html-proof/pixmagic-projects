@@ -141,6 +141,8 @@ interface Overview {
   totals: { meta: number; google: number; total: number };
   leftOut: Partial<Record<AdImportPlatform, number>>;
   roas: { revenue: number; spend: number; value: number } | null;
+  /** Store net sales ÷ imported spend on the same days: shown when the files carry no conversion value. */
+  mer: { sales: number; spend: number; value: number; from: string; to: string } | null;
   monthly: Period[];
   yearly: Period[];
   imports: ImportItem[];
@@ -222,13 +224,23 @@ export function ImportedAdCosts({ base, canManage, onChanged }: { base: string; 
                 <MiniTile label="Meta ads (imported)" value={money(d.totals.meta)} testid="ad-import-meta" />
                 <MiniTile label="Google ads (imported)" value={money(d.totals.google)} testid="ad-import-google" />
                 <MiniTile label="Total imported ad spend" value={money(d.totals.total)} note="As counted in your profit" testid="ad-import-total" />
-                <MiniTile
-                  label="Return on ad spend"
-                  value={d.roas ? `${d.roas.value.toFixed(2)}×` : null}
-                  help="The revenue Meta or Google credit to the ads, divided by what they cost. Only over the days whose files had a conversion value column."
-                  note={d.roas ? `${money(d.roas.revenue)} attributed revenue` : "Needs a conversion value column"}
-                  testid="ad-import-roas"
-                />
+                {d.roas || !d.mer ? (
+                  <MiniTile
+                    label="Return on ad spend"
+                    value={d.roas ? `${d.roas.value.toFixed(2)}×` : null}
+                    help="The revenue Meta or Google credit to the ads, divided by what they cost. Only over the days whose files had a conversion value column."
+                    note={d.roas ? `${money(d.roas.revenue)} attributed revenue` : "Needs a conversion value column or store sales on those days"}
+                    testid="ad-import-roas"
+                  />
+                ) : (
+                  <MiniTile
+                    label="Sales ÷ ad spend"
+                    value={`${d.mer.value.toFixed(2)}×`}
+                    help={`Your store's net sales divided by the imported ad spend, over the same days (${fmtDay(d.mer.from)} – ${fmtDay(d.mer.to)}). Every sale counts, whatever brought it: the reports have no conversion value column, so the revenue Meta or Google credit to the ads isn't known.`}
+                    note={`${money(d.mer.sales)} store net sales`}
+                    testid="ad-import-roas"
+                  />
+                )}
               </div>
               {(d.leftOut.meta || d.leftOut.google) && (
                 <Alert kind="info">

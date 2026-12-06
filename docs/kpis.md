@@ -1181,7 +1181,9 @@ server's side in core's `adCostImports.ts`; tables `ad_cost_imports` and `ad_cos
   connected account's history starts, a platform whose imports cover the day counts 0 from the
   account, so that day's profit can be given rather than an `ad_spend` gap.
 - **The card** shows imported Meta and Google spend and the total (as profit counts it), month by
-  month or year by year, the return on ad spend over the days whose files had a conversion value,
+  month or year by year, the return on ad spend over the days whose files had a conversion value
+  (without one, "Sales ÷ ad spend": the store's net sales ÷ the imported spend over the same days,
+  MER, from the store's first day of sales on, `mer` in the overview; since 2026-12-06),
   and every import with what it brought and left out. A record can be changed (amount, day,
   campaign) or removed; a whole import rolled back (its records go; it stays in the history). Each
   change is in the audit log.

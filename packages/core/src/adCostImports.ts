@@ -31,6 +31,7 @@ import {
   type RowChange,
 } from "@app/shared";
 import { AppError } from "./errors.js";
+import { dailyRows } from "./reports/sales.js";
 
 /**
  * Advertising costs imported from CSV files (Profit & Loss → Expenses → Import advertising costs,
@@ -603,6 +604,35 @@ export async function importedAdCosts(tx: Tx, scope: Scope, storeTimeZone: strin
 }
 
 /**
+ * The store's net sales against the imported spend on the same days (MER, as docs/kpis.md defines
+ * it): every sale the store made, whatever brought it, per unit of spend. It answers where the files
+ * carry no conversion value, so the return on the spend isn't left blank. Only days from the store's
+ * first day of sales on (`daily_store_metrics`) count, on both sides: before that bizinsights holds no
+ * sales to set the spend against. Null when no such day had spend.
+ */
+async function salesPerSpend(tx: Tx, scope: Scope, days: ReadonlyArray<{ day: string; cents: number }>) {
+  const spent = new Map<string, number>();
+  for (const d of days) if (d.cents > 0) spent.set(d.day, (spent.get(d.day) ?? 0) + d.cents);
+  if (!spent.size) return null;
+  const sorted = [...spent.keys()].sort();
+  const rows = await dailyRows(tx, scope.ws, scope.storeId, { from: sorted[0]!, to: sorted[sorted.length - 1]! });
+  if (!rows.length) return null;
+  const firstSales = rows[0]!.day;
+  const sales = new Map(rows.map((r) => [r.day, Math.round((r.grossSales - r.discounts - r.refunds) * 100)]));
+  let spendCents = 0;
+  let salesCents = 0;
+  let from: string | null = null;
+  for (const day of sorted) {
+    if (day < firstSales) continue;
+    from ??= day;
+    spendCents += spent.get(day)!;
+    salesCents += sales.get(day) ?? 0;
+  }
+  if (spendCents <= 0) return null;
+  return { sales: salesCents / 100, spend: spendCents / 100, value: Math.round((salesCents / spendCents) * 100) / 100, from: from!, to: sorted[sorted.length - 1]! };
+}
+
+/**
  * The import page's figures and history: imported spend by platform and in all, month by month and
  * year by year (as profit counts it: days a connected account reports left out, and said how much),
  * the return on that spend where the files carried the attributed revenue, and every import, newest
@@ -624,6 +654,7 @@ export async function importOverview(tx: Tx, scope: Scope, store: ImportStore, n
     /** Imported spend not counted because a connected account reports those days. */
     leftOut,
     roas: withRevenue.length && revenueSpend > 0 ? { revenue, spend: revenueSpend, value: Math.round((revenue / revenueSpend) * 100) / 100 } : null,
+    mer: await salesPerSpend(tx, scope, days),
     ...trendOf(days),
     imports: imports.map(importView),
   };
