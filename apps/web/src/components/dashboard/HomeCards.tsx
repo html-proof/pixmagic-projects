@@ -1,12 +1,11 @@
 "use client";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { fmtMoney } from "@/lib/api";
 import { TileBars, type TileTrend } from "./TileBars";
 import { FitAmount } from "@/components/FitAmount";
 
 // ---------------------------------------------------------------------------
-// The top of the dashboard: four headline numbers, each on a tinted tile with a small bar chart
+// The top of the dashboard: the headline numbers (refunds on a tile of their own, the owner 2026-12-06), each on a tinted tile with a small bar chart
 // of it over the dates picked (TileBars.tsx; the panels under them are HomePanels.tsx). Each opens
 // the details behind it, like every card on the page.
 // ---------------------------------------------------------------------------
@@ -32,24 +31,12 @@ const TINT = {
     disc: "bg-orange-500 dark:bg-orange-500",
     ink: "text-orange-600 dark:text-orange-400",
   },
+  rose: {
+    disc: "bg-rose-600 dark:bg-rose-500",
+    ink: "text-rose-600 dark:text-rose-400",
+  },
 } as const;
 export type Tint = keyof typeof TINT;
-
-/**
- * Under the Total sales tile: what refunds, returns and cancellations took off it in the dates
- * picked, tax and shipping in. The figure above is already after them (Shopify's total sales), so
- * this says by how much, never takes it off again. An item returned with no money given back takes
- * nothing off, so a day with a return can still say A$0.00.
- */
-export function RefundsLine({ refunded, currency }: { refunded: number; currency: string }) {
-  // Never "-A$0.00": Intl writes a negative zero with its sign.
-  const amount = refunded > 0 ? `−${fmtMoney(refunded, currency)}` : fmtMoney(refunded < 0 ? -refunded : 0, currency);
-  return (
-    <span data-testid="tile-refunds" className="block truncate" title={`Refunds in these dates took ${fmtMoney(refunded, currency)} off total sales (tax and shipping included). Total sales is already after them.`}>
-      Refunds <span className="font-semibold text-text">{amount}</span>
-    </span>
-  );
-}
 
 /** One headline number. Tapping it opens the full details behind it. */
 export function KpiCard({
