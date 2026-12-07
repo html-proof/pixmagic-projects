@@ -204,6 +204,35 @@ test("the guided setup switches cart reminders on in test mode, and the marketin
   await expect(page.getByTestId("wa-get-started")).toHaveCount(0);
 });
 
+test("the Customers tab lists names and whole numbers, and only the numbers verified on WhatsApp unless asked", async ({ page }) => {
+  const { ws, store } = await ownerWithStore(page);
+  await linkPhone(page, `614${String(Date.now()).slice(-8)}`);
+  const phone = `+6141${String(Date.now()).slice(-7)}`;
+  await page.evaluate(
+    async ({ ws, store, phone }) => {
+      const r = await fetch(`/api/workspaces/${ws}/stores/${store}/whatsapp/contacts/consent`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone, scope: "marketing", status: "opted_in" }) });
+      if (!r.ok) throw new Error(await r.text());
+    },
+    { ws, store, phone },
+  );
+
+  // It opens on the numbers WhatsApp confirmed: none yet.
+  await page.goto("/dashboard/whatsapp-automation?tab=customers");
+  await expect(page.getByTestId("wa-number-filter-on_whatsapp")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/No number is confirmed on WhatsApp yet/)).toBeVisible();
+
+  // The customer's whole number, not checked yet; the linked phone checks it.
+  const table = page.getByRole("table", { name: "Customers" });
+  await page.getByTestId("wa-number-filter-unchecked").click();
+  await expect(table.getByTestId("wa-contact-phone")).toHaveText(`+61 ${phone.slice(3)}`);
+  await page.getByTestId("wa-check-numbers").click();
+  await expect(page.getByText("Checked 1 number: 1 on WhatsApp, 0 not.")).toBeVisible();
+  await page.getByTestId("wa-number-filter-on_whatsapp").click();
+  await expect(table.getByTestId("wa-contact-phone")).toHaveText(`+61 ${phone.slice(3)}`);
+  await expect(table.getByTestId("wa-contact-whatsapp")).toContainText("Verified on WhatsApp");
+  await expect(page.getByTestId("wa-check-numbers")).toHaveCount(0); // nothing left to check
+});
+
 test("with bizinsights' WhatsApp service switched off, the page says so instead of calling it an outage", async ({ page }) => {
   await ownerWithStore(page);
   await page.goto("/dashboard/whatsapp-automation");

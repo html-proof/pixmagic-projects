@@ -563,6 +563,25 @@ export const WA_CONSENT_SOURCE_LABEL: Record<WaConsentSource, string> = {
 export const WA_SUPPRESSION_SCOPES = ["all", "marketing"] as const;
 export type WaSuppressionScope = (typeof WA_SUPPRESSION_SCOPES)[number];
 
+/**
+ * Whether a customer's number is on WhatsApp, as WhatsApp itself said: the customer wrote to the
+ * store, a message to them was delivered or read, or a check through the linked phone answered.
+ * Never guessed from the number. The two dates are kept apart (the later answer clears the other).
+ */
+export const WA_NUMBER_STATES = ["on_whatsapp", "unchecked", "not_on_whatsapp"] as const;
+export type WaNumberState = (typeof WA_NUMBER_STATES)[number];
+export const WA_NUMBER_STATE_LABEL: Record<WaNumberState, string> = { on_whatsapp: "On WhatsApp", unchecked: "Not checked yet", not_on_whatsapp: "Not on WhatsApp" };
+export const waNumberState = (c: { onWhatsappAt: Date | string | null; notOnWhatsappAt: Date | string | null }): WaNumberState =>
+  c.onWhatsappAt ? "on_whatsapp" : c.notOnWhatsappAt ? "not_on_whatsapp" : "unchecked";
+
+/**
+ * Numbers checked with WhatsApp through a linked phone: at most this many at a time, and per store
+ * in 24 hours. Looking numbers up in bulk is what WhatsApp bans linked phones for, so the check is
+ * kept small and only ever covers the store's own customers' numbers.
+ */
+export const WA_NUMBER_CHECK_BATCH = 50;
+export const WA_NUMBER_CHECK_DAILY = 250;
+
 // ---------------------------------------------------------------------------
 // Automation triggers and conditions
 // ---------------------------------------------------------------------------

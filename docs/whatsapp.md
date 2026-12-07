@@ -223,8 +223,10 @@ described under [Marketing](#marketing). Every state on it comes from the API, w
 - **Campaigns**: an audience of customers who agreed to marketing (country, new or returning,
   ordered within / not for N days, minimum orders or spend), a live count for the chosen template,
   launch now or later **only with the exact count confirmed**, cancel, a delivery report.
-- **Customers** (with "View contact information"): consent and its history, recording consent or an
-  opt-out given another way, the do-not-message list.
+- **Customers** (with "View contact information"): each customer's name and **whole number**, and
+  whether the number is on WhatsApp (see [Numbers on WhatsApp](#numbers-on-whatsapp)); it opens on
+  the numbers confirmed on WhatsApp. Consent and its history, recording consent or an opt-out given
+  another way, the do-not-message list.
 - **Settings**: Step 3's settings, Pause all automation / Resume, Reconnect, Disconnect, and
   Evolution API's licence notice.
 
@@ -477,8 +479,9 @@ token (constant-time).
   to it. Queries run under row-level security for that workspace, and every row carries
   `workspace_id` and `store_id`. A browser-supplied id is never trusted alone.
 - Instance names, instance tokens, webhook keys, the global key, QR codes (except to the person
-  pairing, with `cache-control: no-store`), Meta tokens and full phone numbers never
-  appear in an answer; numbers are masked, stored encrypted and matched by a keyed hash.
+  pairing, with `cache-control: no-store`) and Meta tokens never appear in an answer. Numbers are
+  stored encrypted and matched by a keyed hash, and shown masked everywhere but the Customers list,
+  which shows them whole to members with "View contact information" (the owner, 2026-12-07).
 - The logger redacts `apikey`, `token`, `jwt_key`, `qrcode`, `base64`, `pairingCode`, `remoteJid`,
   `ownerJid`, `wuid`, `text`.
 
@@ -489,12 +492,39 @@ token (constant-time).
 | See the page and its data | **View campaigns** (`marketing.campaigns`) |
 | See how the connection stands (Settings → Integrations) | **View integration connection status** too: the overview answers that person with the connection alone |
 | See customers' numbers, names, what was said; the Customers tab | **View contact information** as well |
+| Check numbers on WhatsApp | The store's **owners and admins**, with **View contact information** |
 | Change what customers receive: settings, test number, templates, automations, campaigns, sends, retries, consent records, the do-not-message list; delete a message from the history | The store's **owners and admins** (`stores:manage`), signed in themselves |
 | Connect, reconnect, disconnect | **Manage integrations**, signed in themselves |
 
 A shared dashboard link never administers WhatsApp, whatever it was given (only "Check again"
 refreshes the connection's state), and neither does a workspace API key. Every route is in
 `apps/api/test/routeAccess.test.ts`'s deny-by-default matrix.
+
+## Numbers on WhatsApp
+
+The Customers list says, for each number, what WhatsApp itself said about it (the owner, 2026-12-07:
+"only the WhatsApp number, verify it"). Nothing is guessed from the number.
+
+| State | When |
+| --- | --- |
+| **On WhatsApp** (`wapp_contacts.on_whatsapp_at`) | The customer wrote to the store, WhatsApp reported a message to them delivered or read, or a check said so |
+| **Not on WhatsApp** (`not_on_whatsapp_at`) | A send was refused because the number isn't on WhatsApp, or a check said so; sends to it are skipped for 30 days |
+| **Not checked yet** | Neither |
+
+The later answer clears the other, so a number is in one state only. The migration
+`20261207150000_wapp_contact_on_whatsapp` filled **On WhatsApp** from the messages already delivered
+or read and the customers who had written.
+
+**Check numbers on WhatsApp** (owners and admins with "View contact information"; a linked phone
+only) asks WhatsApp, through the store's own linked phone (Evolution's `POST /chat/whatsappNumbers`),
+about up to **50** numbers not checked yet, and at most **250** a store in 24 hours
+(`WA_NUMBER_CHECK_BATCH`, `WA_NUMBER_CHECK_DAILY` in `@app/shared/whatsapp`; `whatsapp_checked_at`
+counts them). Bulk look-ups are what WhatsApp bans linked phones for, so the check is small, covers
+only numbers the store already holds (its own customers), and never asks about a number twice.
+Meta's Cloud API has no such check: there a number is confirmed when the customer writes or a
+message is delivered. Each check is audited (`whatsapp.numbers_checked`, with the counts). Code:
+`packages/core/src/whatsapp/numbers.ts`; routes `GET …/contacts/numbers` and
+`POST …/contacts/numbers/check` (rate limit `waNumberCheck`).
 
 ## Consent
 

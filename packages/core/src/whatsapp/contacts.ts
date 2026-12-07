@@ -62,6 +62,11 @@ export async function contactByPhone(storeId: string, phone: NormalizedPhone): P
 
 export const contactFirstName = (c: Pick<WappContact, "storeId" | "firstNameEnc">) => (c.firstNameEnc ? waDecrypt(c.storeId, "name", c.firstNameEnc) : null);
 
+/** WhatsApp confirmed the number at `at` (the customer wrote, or a message to them was delivered or read). */
+export async function markOnWhatsapp(contactId: string, at: Date): Promise<void> {
+  await systemDb.wappContact.updateMany({ where: { id: contactId, OR: [{ onWhatsappAt: null }, { onWhatsappAt: { lt: at } }] }, data: { onWhatsappAt: at, notOnWhatsappAt: null } });
+}
+
 /** The store's do-not-message list for a number: which scopes it is on. */
 export async function suppressionsOf(storeId: string, phoneHash: string): Promise<Set<WaSuppressionScope>> {
   const rows = await systemDb.wappSuppression.findMany({ where: { storeId, phoneHash }, select: { scope: true } });

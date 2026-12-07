@@ -38,7 +38,7 @@ import {
 import { providerDetail } from "../errors.js";
 import { logger } from "../logger.js";
 import { audit } from "../notify.js";
-import { consentFacts, onDoNotMessageList } from "./contacts.js";
+import { consentFacts, markOnWhatsapp, onDoNotMessageList } from "./contacts.js";
 import { dailyLimitOf, DOWN_GRACE_MS, settingsOf, storeById, WA_MAX_QUEUE_DELAY_S, waDecrypt, waEncrypt, waPhoneHash, waQueue, WhatsappError, type WaDeps, type WaSettingsView } from "./common.js";
 import { checkConnection, clientFor, instanceToken } from "./connection.js";
 import { EvolutionError, isNotConnected } from "./evolution.js";
@@ -279,7 +279,7 @@ export async function sendQueuedMessage(deps: Pick<WaDeps, "queues" | "fetchImpl
     if (!(e instanceof EvolutionError)) throw e;
     const detail = providerDetail(e.detail);
     if (e.notOnWhatsapp) {
-      if (contact) await systemDb.wappContact.update({ where: { id: contact.id }, data: { notOnWhatsappAt: new Date() } });
+      if (contact) await systemDb.wappContact.update({ where: { id: contact.id }, data: { notOnWhatsappAt: new Date(), onWhatsappAt: null } });
       return end("skipped", "not_on_whatsapp", { errorCode: "not_on_whatsapp" });
     }
     if (e.uncertain) {
@@ -333,6 +333,8 @@ export async function applyMessageStatus(conn: Pick<WappConnection, "id" | "stor
     where: { id: m.id },
     data: { status: next, ...stamp, ...(isFinalStatus(next) ? { finalAt: report.at, payloadEnc: null } : {}), ...(next === "failed" ? { reason: "provider_rejected", errorCode: "whatsapp_error" } : {}) },
   });
+  // Delivered or read: WhatsApp has the number.
+  if ((next === "delivered" || next === "read") && m.contactId) await markOnWhatsapp(m.contactId, report.at);
   if (m.source === "test" && (next === "sent" || next === "delivered" || next === "read")) {
     await systemDb.wappSettings.updateMany({ where: { storeId: m.storeId, testPassedAt: null, testVerifiedAt: { not: null } }, data: { testPassedAt: report.at } });
   }

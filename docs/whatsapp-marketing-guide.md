@@ -85,11 +85,23 @@ Saved groups of customers for campaigns, such as "Big spenders", "Haven't ordere
 "Left a checkout this week" or "Bought the linen shirt". Each shows how many people it has today. A
 segment only narrows who gets a campaign; it never adds anyone who hasn't agreed to marketing.
 
+## Your customers' WhatsApp numbers
+
+**Customers** lists each customer's name and whole number (for team members allowed to "View
+contact information"). It opens on the numbers **verified on WhatsApp**: the customer wrote to you,
+or WhatsApp reported a message to them delivered. The other tabs show the numbers **not checked
+yet** and those WhatsApp said are **not on WhatsApp** (nothing is sent to those).
+
+With a linked phone, **Check numbers on WhatsApp** asks WhatsApp about the numbers not checked yet:
+up to 50 at a time and 250 a day. More would put your phone at risk of a ban, since WhatsApp blocks
+phones that look up numbers in bulk. On Meta's Cloud API there is no such check: a number is
+verified once the customer writes or a message to them is delivered.
+
 ## Website visitors
 
 How many people visited your store, how far they got and what they left in their carts, from
 bizinsights' Shopify pixel (only shoppers who allowed analytics). **Visitors are anonymous: they
-can't be messaged on WhatsApp.** Nobody's number is ever looked up. A shopper becomes reachable only
+can't be messaged on WhatsApp.** A visitor's number is never looked up or guessed. A shopper becomes reachable only
 by giving their number at checkout (then they appear under Abandoned carts) or by writing to you.
 
 ## Analytics: what WhatsApp earned

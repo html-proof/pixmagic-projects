@@ -4,6 +4,7 @@ import type {
   WaCondition,
   WaConnectionStatus,
   WaMessageStatus,
+  WaNumberState,
   WaOrderUpdateBasis,
   WaProvider,
   WaRecipient,
@@ -262,9 +263,13 @@ export interface WaCampaign {
 
 export interface WaContact {
   id: string;
+  /** The whole number ("+61 412345678"): the list is only for members who may see contact details. */
   phone: string;
   firstName: string | null;
   country: string | null;
+  whatsapp: WaNumberState;
+  onWhatsappAt: string | null;
+  notOnWhatsappAt: string | null;
   optedOut: boolean;
   optedIn: boolean;
   marketing: "opted_in" | "opted_out" | "unknown";
@@ -487,4 +492,19 @@ export interface WaTimeline {
     currency: string;
   };
   items: Array<{ at: string; kind: "message_out" | "message_in" | "consent" | "cart" | "cart_finished" | "order" | "link_click" | "not_sent"; title: string; detail: string | null; messageId?: string | null }>;
+}
+
+/** GET …/contacts/numbers: how many numbers are on WhatsApp, and whether more can be checked today. */
+export interface WaNumbers {
+  counts: Record<WaNumberState, number>;
+  check: { available: boolean; unavailableReason: string | null; allowance: number; batch: number };
+}
+
+/** POST …/contacts/numbers/check. */
+export interface WaNumberCheck {
+  checked: number;
+  onWhatsapp: number;
+  notOnWhatsapp: number;
+  left: number;
+  allowance: number;
 }

@@ -2,11 +2,13 @@ import { z } from "zod";
 import { systemDb, withTenant, type Prisma, type Store, type WappAutomation, type WappCampaign, type WappTemplate } from "@app/db";
 import {
   activateAutomation,
+  checkCustomerNumbers,
   addWaSuppression,
   automationInput,
   automationProblemsFor,
   campaignReport,
   cancelCampaign,
+  numberCheckAllowance,
   checkConnection,
   pauseCampaign,
   resumeCampaign,
@@ -67,6 +69,7 @@ import {
   type WaTemplatePurpose,
   describeWaAudience,
   describeWaCondition,
+  formatPhone,
   normalizePhone,
   returnOnSpend,
   startOfLocalDay,
@@ -75,6 +78,10 @@ import {
   waSkipLabel,
   WA_CONSENT_SOURCE_LABEL,
   WA_MESSAGE_STATUSES,
+  WA_NUMBER_CHECK_BATCH,
+  WA_NUMBER_STATES,
+  waNumberState,
+  type WaNumberState,
   WA_TRIGGER_INFO,
   type WaAudience,
   type WaCondition,
@@ -93,11 +100,19 @@ import { limit, LIMITS } from "../rateLimit.js";
  *    message from the history: the store's owners and admins (stores:manage), signed in themselves;
  *    a shared link never can;
  *  - connect and disconnect the number: "Manage integrations", signed in themselves.
- * Instance keys, webhook keys, QR codes (except to the person pairing), tokens and full numbers are
- * never in an answer.
+ * Instance keys, webhook keys, QR codes (except to the person pairing) and tokens are never in an
+ * answer. Full numbers are only in the customer list, for "View contact information" (the owner,
+ * 2026-12-07); everywhere else a number is masked.
  */
 export const base = "/workspaces/:ws/stores/:storeId/whatsapp";
 export const idParam = z.string().min(1).max(40);
+
+/** The customer list's filter by what WhatsApp said about the number (the two dates are never both set). */
+const NUMBER_STATE_WHERE: Record<WaNumberState, Prisma.WappContactWhereInput> = {
+  on_whatsapp: { onWhatsappAt: { not: null } },
+  unchecked: { onWhatsappAt: null, notOnWhatsappAt: null },
+  not_on_whatsapp: { onWhatsappAt: null, notOnWhatsappAt: { not: null } },
+};
 
 export async function waStore(ws: string, storeId: string): Promise<Store> {
   const store = await withTenant(ws, (tx) => tx.store.findFirst({ where: { id: storeId, workspaceId: ws } }));
@@ -716,7 +731,9 @@ export function whatsappRoutes(app: App, deps: Deps) {
     const a = await requireView(c, deps, ws);
     requireContacts(a);
     const store = await waStore(ws, storeId);
-    const q = z.object({ phone: z.string().trim().min(6).max(32).optional(), consent: z.enum(["opted_in", "opted_out", "unknown"]).optional(), cursor: idParam.optional() }).parse(c.req.query());
+    const q = z
+      .object({ phone: z.string().trim().min(6).max(32).optional(), consent: z.enum(["opted_in", "opted_out", "unknown"]).optional(), whatsapp: z.enum(WA_NUMBER_STATES).optional(), cursor: idParam.optional() })
+      .parse(c.req.query());
     const where: Prisma.WappContactWhereInput = { storeId: store.id, workspaceId: ws };
     if (q.phone) {
       const p = normalizePhone(q.phone, null);
@@ -725,6 +742,7 @@ export function whatsappRoutes(app: App, deps: Deps) {
     }
     if (q.consent === "opted_out") where.optedOut = true;
     else if (q.consent) where.marketing = q.consent;
+    if (q.whatsapp) Object.assign(where, NUMBER_STATE_WHERE[q.whatsapp]);
     if (q.cursor) where.id = { lt: q.cursor };
     const rows = await withTenant(ws, (tx) => tx.wappContact.findMany({ where, orderBy: { id: "desc" }, take: 51 }));
     const page = rows.slice(0, 50);
@@ -732,9 +750,13 @@ export function whatsappRoutes(app: App, deps: Deps) {
     return c.json({
       contacts: page.map((r) => ({
         id: r.id,
-        phone: r.phoneMasked,
+        // The whole number: this list is only for members who may see contact details (requireContacts above).
+        phone: formatPhone(waDecrypt(r.storeId, "phone", r.phoneEnc)),
         firstName: r.firstNameEnc ? waDecrypt(r.storeId, "name", r.firstNameEnc) : null,
         country: r.country,
+        whatsapp: waNumberState(r),
+        onWhatsappAt: r.onWhatsappAt,
+        notOnWhatsappAt: r.notOnWhatsappAt,
         optedOut: r.optedOut,
         optedIn: r.optedIn,
         marketing: r.marketing,
@@ -745,6 +767,40 @@ export function whatsappRoutes(app: App, deps: Deps) {
       })),
       nextCursor: rows.length > 50 ? page.at(-1)!.id : null,
     });
+  });
+
+  // Which numbers are on WhatsApp: how many of each, and whether (and how many more) can be checked today.
+  app.get(`${base}/contacts/numbers`, async (c) => {
+    const { ws, storeId } = c.req.param();
+    const a = await requireView(c, deps, ws);
+    requireContacts(a);
+    const store = await waStore(ws, storeId);
+    const count = (state: WaNumberState) => withTenant(ws, (tx) => tx.wappContact.count({ where: { storeId: store.id, workspaceId: ws, ...NUMBER_STATE_WHERE[state] } }));
+    const [on, unchecked, off, conn, allowance] = await Promise.all([count("on_whatsapp"), count("unchecked"), count("not_on_whatsapp"), connectionOf(store.id), numberCheckAllowance(store.id)]);
+    const ready = conn?.status === "connected";
+    return c.json({
+      counts: { on_whatsapp: on, unchecked, not_on_whatsapp: off },
+      check: {
+        // Only a linked phone can ask WhatsApp about a number; Meta's Cloud API can't.
+        available: ready && conn?.provider === "qr",
+        unavailableReason: !ready
+          ? "Connect WhatsApp to check numbers."
+          : conn?.provider !== "qr"
+            ? "Meta's Cloud API can't check a number before it is messaged: a number shows as on WhatsApp once the customer writes to you or a message to them is delivered."
+            : null,
+        allowance,
+        batch: WA_NUMBER_CHECK_BATCH,
+      },
+    });
+  });
+
+  app.post(`${base}/contacts/numbers/check`, async (c) => {
+    const { ws, storeId } = c.req.param();
+    const a = await requireManage(c, deps, ws);
+    requireContacts(a);
+    const store = await waStore(ws, storeId);
+    await limit(deps.coord, `rl:wa-numbers:${store.id}`, LIMITS.waNumberCheck);
+    return c.json(await checkCustomerNumbers(deps, store, { userId: a.user.id, ip: clientIp(c) }));
   });
 
   app.post(`${base}/contacts/consent`, async (c) => {
