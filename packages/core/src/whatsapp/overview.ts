@@ -175,7 +175,7 @@ export async function whatsappOverview(store: Store, opts: { contacts: boolean }
     systemDb.wappMessage.count({ where: { storeId: store.id, direction: "out", status: { in: ["queued", "sending"] } } }),
     systemDb.wappMessage.groupBy({ by: ["reason"], where: { storeId: store.id, direction: "out", status: "queued", reason: { not: null } }, _count: { _all: true } }),
     systemDb.wappMessage.groupBy({ by: ["reason", "errorCode"], where: { storeId: store.id, direction: "out", status: "failed", createdAt: { gte: new Date(now - 7 * 86_400_000) } }, _count: { _all: true } }),
-    systemDb.wappMessage.findMany({ where: { storeId: store.id }, orderBy: { createdAt: "desc" }, take: 8 }),
+    systemDb.wappMessage.findMany({ where: { storeId: store.id, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 8 }),
     systemDb.wappWebhookEvent.findFirst({ where: { storeId: store.id }, orderBy: { receivedAt: "desc" }, select: { receivedAt: true } }),
     systemDb.wappTemplate.count({ where: { storeId: store.id, active: true } }),
     systemDb.wappCampaign.groupBy({ by: ["status"], where: { storeId: store.id }, _count: { _all: true } }),
