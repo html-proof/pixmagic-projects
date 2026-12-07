@@ -11,13 +11,13 @@ import { Alert, EmptyState } from "@/components/ui";
 import { LoadError } from "@/components/LoadError";
 import { api, useApi } from "@/lib/api";
 import { LiveStatus } from "./Setup";
-import type { WaMessage, WaMessageEvent, WaOverview, WaTemplatesResponse } from "./types";
+import type { WaMessage, WaMessageEvent, WaOverview, WaStats, WaTemplatesResponse } from "./types";
 import { fmtAgo, fmtShare, MessageStatus, newIdempotencyKey, SOURCE_LABEL, useWaAction, WaBubble, waHref } from "./WaUi";
 
 // Message history (searchable, filtered, paged), each message's delivery reports, Retry, and the
 // composer. Customers' texts show only to people who may see contact information. Laid out as the
-// Stitch design's Results screen (17): the filters in a row, what WhatsApp reported in the last 30
-// days as a few numbers (the overview's own counts), then the history as a table. Someone who may
+// Stitch design's Results screen (17): the filters in a row, what WhatsApp reported of the messages
+// they pick as a few numbers (all time by default), then the history as a table. Someone who may
 // manage WhatsApp can delete a message from the history: bizinsights' copy only (DeleteMessage).
 
 /** A message still waiting to go can't be deleted (it would still be sent): the API says so too. */
@@ -51,9 +51,9 @@ export function Messages({ base, overview }: { base: string; overview: WaOvervie
   const [compose, setCompose] = useState(params.get("compose") === "1");
   const [deleting, setDeleting] = useState<WaMessage | null>(null);
   const canDelete = overview.can.manage;
-  const path = useMemo(() => {
+  // The filters but the status: the figures count by status, so they follow every other filter.
+  const filters = useMemo(() => {
     const q = new URLSearchParams();
-    if (status) q.set("status", status);
     if (direction) q.set("direction", direction);
     if (source) q.set("source", source);
     if (from) q.set("from", from);
@@ -61,12 +61,22 @@ export function Messages({ base, overview }: { base: string; overview: WaOvervie
     if (phoneQuery) q.set("phone", phoneQuery);
     if (campaignId) q.set("campaignId", campaignId);
     if (automationId) q.set("automationId", automationId);
-    const s = q.toString();
+    return q.toString();
+  }, [direction, source, from, to, phoneQuery, campaignId, automationId]);
+  const path = useMemo(() => {
+    const s = [status ? `status=${encodeURIComponent(status)}` : "", filters].filter(Boolean).join("&");
     return `${base}/messages${s ? `?${s}` : ""}`;
-  }, [base, status, direction, source, from, to, phoneQuery, campaignId, automationId]);
+  }, [base, filters, status]);
   const list = usePagedList<WaMessage>(path, "messages");
+  const counted = useApi<{ counts: WaStats }>(`${base}/message-counts${filters ? `?${filters}` : ""}`);
   const canSend = overview.can.manage && overview.connection?.status === "connected";
-  const month = overview.stats.month;
+  const n = counted.data?.counts;
+  const when = from || to ? "In the dates picked" : "All time";
+  /** A send or a retry: the history and its figures. (A delete changes only the history: the figures keep counting it.) */
+  const reload = () => {
+    void list.reload();
+    void counted.reload();
+  };
 
   return (
     <div className="space-y-4">
@@ -127,12 +137,12 @@ export function Messages({ base, overview }: { base: string; overview: WaOvervie
         </div>
       </section>
 
-      {/* The last 30 days in numbers, as the overview counts them from each message's record: they don't follow the filters. */}
-      <div role="group" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Last 30 days">
-        <FigureTile testId="wa-figure-delivered" title="Delivered" value={month.delivered} sub="Last 30 days, from WhatsApp's reports" />
-        <FigureTile testId="wa-figure-read" title="Read" value={month.read} sub={`Read rate ${fmtShare(month.readRate)}`} />
-        <FigureTile testId="wa-figure-failed" title="Failed" value={month.failed} sub={month.notSent ? `${month.notSent} not sent, each with its reason` : "Last 30 days"} />
-        <FigureTile testId="wa-figure-rate" title="Delivery rate" value={fmtShare(month.deliveryRate)} sub="Delivered or read, of what reached WhatsApp." />
+      {/* The history's messages in numbers, counted from each message's record over the same filters (all but the status, which they break down). */}
+      <div role="group" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="The messages in numbers">
+        <FigureTile testId="wa-figure-delivered" title="Delivered" value={n ? n.delivered : "–"} sub={`${when}, from WhatsApp's reports`} />
+        <FigureTile testId="wa-figure-read" title="Read" value={n ? n.read : "–"} sub={`Read rate ${fmtShare(n?.readRate ?? null)}`} />
+        <FigureTile testId="wa-figure-failed" title="Failed" value={n ? n.failed : "–"} sub={n?.notSent ? `${n.notSent} not sent, each with its reason` : when} />
+        <FigureTile testId="wa-figure-rate" title="Delivery rate" value={fmtShare(n?.deliveryRate ?? null)} sub="Delivered or read, of what reached WhatsApp." />
       </div>
 
       {list.error ? (
@@ -206,7 +216,7 @@ export function Messages({ base, overview }: { base: string; overview: WaOvervie
         </TableCard>
       )}
 
-      {open && <MessageDrawer base={base} id={open} overview={overview} onClose={() => setOpen(null)} onChanged={() => void list.reload()} onDelete={
+      {open && <MessageDrawer base={base} id={open} overview={overview} onClose={() => setOpen(null)} onChanged={reload} onDelete={
             canDelete
               ? (m) => {
                   // The drawer closes first: one dialog at a time, and focus goes back to the page.
@@ -234,7 +244,7 @@ export function Messages({ base, overview }: { base: string; overview: WaOvervie
             setCompose(false);
             if (params.get("compose")) router.replace(waHref("messages"));
           }}
-          onSent={() => void list.reload()}
+          onSent={reload}
         />
       )}
     </div>

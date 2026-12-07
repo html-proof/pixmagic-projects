@@ -129,6 +129,14 @@ export function waMessageView(m: WappMessage, opts: { contacts: boolean }) {
 /** Counts of the store's messages since `since`, by what reached whom. */
 async function stats(storeId: string, since: Date) {
   const rows = await systemDb.wappMessage.groupBy({ by: ["status", "direction"], where: { storeId, createdAt: { gte: since } }, _count: { _all: true } });
+  return waMessageStats(rows);
+}
+
+/**
+ * Messages counted by what reached whom, from a count grouped by status and direction: the
+ * overview's figures and those above the message history (which follow its filters).
+ */
+export function waMessageStats(rows: ReadonlyArray<{ status: string; direction: string; _count: { _all: number } }>) {
   const out = { waiting: 0, sent: 0, delivered: 0, read: 0, failed: 0, notSent: 0, received: 0 };
   for (const r of rows) {
     const b = r.direction === "in" ? "received" : statusBucket(r.status);

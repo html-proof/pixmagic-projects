@@ -47,6 +47,7 @@ import {
   updateWaTemplate,
   waConnectionView,
   waDecrypt,
+  waMessageStats,
   waMessageView,
   waPhoneHash,
   whatsappOverview,
@@ -195,6 +196,28 @@ const BUCKET_STATUSES: Record<string, string[]> = {
   not_sent: ["skipped", "cancelled"],
   received: ["received"],
 };
+
+/**
+ * The messages the history's filters pick (status, the cursor and deleted messages aside: each
+ * caller adds what it needs). A search by number needs "View contact information".
+ */
+function messagesWhere(f: z.infer<typeof messageFilters>, a: WorkspaceAccess, store: Store, ws: string): Prisma.WappMessageWhereInput {
+  if (f.phone) requireContacts(a);
+  const where: Prisma.WappMessageWhereInput = { storeId: store.id, workspaceId: ws };
+  if (f.direction) where.direction = f.direction;
+  if (f.source) where.source = f.source;
+  if (f.automationId) where.automationId = f.automationId;
+  if (f.campaignId) where.campaignId = f.campaignId;
+  if (f.from || f.to) {
+    where.createdAt = { ...(f.from ? { gte: startOfLocalDay(f.from, store.timezone) } : {}), ...(f.to ? { lt: startOfLocalDay(addDays(f.to, 1), store.timezone) } : {}) };
+  }
+  if (f.phone) {
+    const p = normalizePhone(f.phone, null);
+    if (!p) throw new HttpError(400, "Search with a full international number (+61...).", "invalid_phone");
+    where.phoneHash = waPhoneHash(store.id, p.waId);
+  }
+  return where;
+}
 
 export function whatsappRoutes(app: App, deps: Deps) {
   // ---------------------------------------------------------------------------
@@ -358,21 +381,8 @@ export function whatsappRoutes(app: App, deps: Deps) {
     const a = await requireView(c, deps, ws);
     const store = await waStore(ws, storeId);
     const f = messageFilters.parse(c.req.query());
-    if (f.phone) requireContacts(a);
-    const where: Prisma.WappMessageWhereInput = { storeId: store.id, workspaceId: ws, deletedAt: null };
+    const where: Prisma.WappMessageWhereInput = { ...messagesWhere(f, a, store, ws), deletedAt: null };
     if (f.status) where.status = { in: BUCKET_STATUSES[f.status] ?? [f.status] };
-    if (f.direction) where.direction = f.direction;
-    if (f.source) where.source = f.source;
-    if (f.automationId) where.automationId = f.automationId;
-    if (f.campaignId) where.campaignId = f.campaignId;
-    if (f.from || f.to) {
-      where.createdAt = { ...(f.from ? { gte: startOfLocalDay(f.from, store.timezone) } : {}), ...(f.to ? { lt: startOfLocalDay(addDays(f.to, 1), store.timezone) } : {}) };
-    }
-    if (f.phone) {
-      const p = normalizePhone(f.phone, null);
-      if (!p) throw new HttpError(400, "Search with a full international number (+61...).", "invalid_phone");
-      where.phoneHash = waPhoneHash(store.id, p.waId);
-    }
     if (f.cursor) {
       const [at, id] = f.cursor.split("_");
       const t = new Date(Number(at));
@@ -383,6 +393,20 @@ export function whatsappRoutes(app: App, deps: Deps) {
     const page = rows.slice(0, f.limit);
     const last = page.at(-1);
     return c.json({ messages: page.map((m) => waMessageView(m, { contacts: seesContacts(a) })), nextCursor: rows.length > f.limit && last ? `${last.createdAt.getTime()}_${last.id}` : null });
+  });
+
+  /**
+   * The figures above the history: its messages counted by what reached whom, over the same
+   * filters, all time unless dates are picked. Not by status (the figures are that breakdown), and
+   * with messages deleted from the history, which the figures keep counting (deleteMessage).
+   */
+  app.get(`${base}/message-counts`, async (c) => {
+    const { ws, storeId } = c.req.param();
+    const a = await requireView(c, deps, ws);
+    const store = await waStore(ws, storeId);
+    const where = messagesWhere(messageFilters.parse(c.req.query()), a, store, ws);
+    const rows = await withTenant(ws, (tx) => tx.wappMessage.groupBy({ by: ["status", "direction"], where, _count: { _all: true } }));
+    return c.json({ counts: waMessageStats(rows) });
   });
 
   app.get(`${base}/messages/:id`, async (c) => {

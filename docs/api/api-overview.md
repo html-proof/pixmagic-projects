@@ -275,6 +275,7 @@ Shopify HMAC of the raw body ||||||||||| GET | `/workspaces/:ws/stores/:storeId/
 | DELETE | `/workspaces/:ws/stores/:storeId/whatsapp/templates/:id` | stores:manage | whatsapp.ts |
 | POST | `/workspaces/:ws/stores/:storeId/whatsapp/templates/:id/test` | stores:manage | whatsapp.ts |
 | GET | `/workspaces/:ws/stores/:storeId/whatsapp/messages` | marketing.campaigns (text: customers.contact) | whatsapp.ts |
+| GET | `/workspaces/:ws/stores/:storeId/whatsapp/message-counts` | marketing.campaigns (search by number: customers.contact) | whatsapp.ts |
 | GET | `/workspaces/:ws/stores/:storeId/whatsapp/messages/:id` | marketing.campaigns (text: customers.contact) | whatsapp.ts |
 | POST | `/workspaces/:ws/stores/:storeId/whatsapp/messages` | stores:manage + customers.contact | whatsapp.ts |
 | POST | `/workspaces/:ws/stores/:storeId/whatsapp/messages/:id/retry` | stores:manage | whatsapp.ts |

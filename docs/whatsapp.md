@@ -397,8 +397,17 @@ copy** of a message, after a confirmation that says so: `DELETE …/whatsapp/mes
 direction, source, status, when; never its text or number). The text, the send's payload and any
 attachment go at once and the history, the overview's recent messages, the drawer and Retry no
 longer find it. The row stays (`deleted_at`, `deleted_by_user_id`) until the sweep's 365 days, so
-the daily limits, the 30-day figures, a campaign's report and the de-duplication of sends still
-count it. A message still queued or sending can't be deleted (it would still go).
+the daily limits, the overview's figures and those above the history, a campaign's report and the
+de-duplication of sends still count it. A message still queued or sending can't be deleted (it would
+still go).
+
+### The figures above the history
+
+Delivered, Read, Failed and Delivery rate on the Messages tab count the messages the history's
+filters pick, **all time** unless dates are picked (`GET …/whatsapp/message-counts`, the same query
+as `…/messages` without the status, which they break down; a message deleted from the history still
+counts). Before 2026-12-07 they were the overview's last 30 days whatever the filters, so a store
+whose messages were all older than that saw zeros above a history of delivered and read messages.
 
 It is never "delete for everyone": the customer's chat and the store's phone keep it. Meta's Cloud
 API has no call to take back a sent message. Evolution has one for linked phones
