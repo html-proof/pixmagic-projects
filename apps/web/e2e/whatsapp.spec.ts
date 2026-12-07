@@ -89,6 +89,10 @@ test("an owner links a phone, configures, verifies their number and sees WhatsAp
   // The overview shows the connection as the provider reported it.
   await page.getByRole("link", { name: "Overview", exact: true }).click();
   await expect(page.getByText("Connected").first()).toBeVisible();
+  // Only what matters: nothing needs the merchant yet, the way to start, and the details folded.
+  await expect(page.getByTestId("wa-attention-none")).toBeVisible();
+  await expect(page.getByTestId("wa-get-started")).toBeVisible();
+  await expect(page.getByTestId("more-detail-whatsapp-overview")).not.toHaveAttribute("open");
 });
 
 /** Steps 1-3: a phone linked by its QR code, and the settings saved (marketing messages on, if asked). */
@@ -171,8 +175,15 @@ test("the guided setup switches cart reminders on in test mode, and the marketin
   await expect(autos.getByTestId("wa-automation-flow").filter({ hasText: "1 day" })).toContainText(/Send\s*“Cart reminder \(last call\)”/);
   await expect(autos.getByText("Test mode")).toHaveCount(2);
 
+  // Six entries in the menu; an entry's other pages are tabs on its page.
+  const menu = page.getByRole("navigation", { name: "WhatsApp", exact: true });
+  await expect(menu.getByRole("link")).toHaveText(["Overview", "Automations", "Campaigns", "Customers", "Messages", "Settings"]);
+  const tabs = page.getByTestId("wa-subtabs");
+  await expect(tabs.getByRole("link")).toHaveText(["Automations", "Abandoned carts"]);
+
   // A store with no checkouts or sales yet: zeros and plain words, nothing made up.
-  await page.goto("/dashboard/whatsapp-automation?tab=carts");
+  await tabs.getByRole("link", { name: "Abandoned carts" }).click();
+  await expect(menu.getByRole("link", { name: "Automations" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByTestId("wa-carts-left")).toContainText("0");
   await expect(page.getByText("No checkouts in this period.")).toBeVisible();
   await page.goto("/dashboard/whatsapp-automation?tab=festivals");
@@ -186,6 +197,11 @@ test("the guided setup switches cart reminders on in test mode, and the marketin
   await expect(page.getByRole("heading", { name: "Orders credited to WhatsApp" })).toBeVisible();
   await page.goto("/dashboard/whatsapp-automation?tab=history");
   await expect(page.getByText("Nothing has triggered an automation yet.")).toBeVisible();
+
+  // The overview says what the merchant might not know: the reminders go to the test number for now.
+  await menu.getByRole("link", { name: "Overview" }).click();
+  await expect(page.getByTestId("wa-attention-test-mode")).toContainText("2 automations are in test mode");
+  await expect(page.getByTestId("wa-get-started")).toHaveCount(0);
 });
 
 test("with bizinsights' WhatsApp service switched off, the page says so instead of calling it an outage", async ({ page }) => {

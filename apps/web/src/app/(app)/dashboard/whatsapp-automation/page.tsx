@@ -50,13 +50,17 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 const LABEL = Object.fromEntries(TABS) as Record<Tab, string>;
 
-// Grouped under headings in the side menu: getting going, reaching customers, who they are, and what came of it.
-const GROUPS: Array<[string, Tab[]]> = [
-  ["Start", ["overview", "start", "setup"]],
-  ["Reach customers", ["automations", "campaigns", "festivals", "carts", "templates"]],
-  ["Customers", ["customers", "segments", "visitors"]],
-  ["Results", ["analytics", "history", "messages"]],
-  ["", ["settings"]],
+// The side menu: six entries (the owner, 2026-12-07: "make it more easy", fewer choices). Each entry
+// opens its first page; its other pages are tabs along the top of the page, so no page is lost and
+// every ?tab= link still opens. `also`: pages that light the entry without a tab of their own (Get
+// started is reached from the overview).
+const MENU: Array<{ label: string; pages: Tab[]; also?: Tab[] }> = [
+  { label: "Overview", pages: ["overview"], also: ["start"] },
+  { label: "Automations", pages: ["automations", "carts"] },
+  { label: "Campaigns", pages: ["campaigns", "festivals"] },
+  { label: "Customers", pages: ["customers", "segments", "visitors"] },
+  { label: "Messages", pages: ["messages", "analytics", "history"] },
+  { label: "Settings", pages: ["settings", "setup", "templates"] },
 ];
 
 export default function WhatsappAutomationPage() {
@@ -82,10 +86,12 @@ function WhatsappAutomation() {
   if (data && base && opened?.base !== base) setOpened({ base, tab: data.setup.current ? "setup" : "overview" });
   const fallback: Tab = opened?.base === base ? opened.tab : data?.setup.current ? "setup" : "overview";
   const tab: Tab = tabs.some(([key]) => key === asked) ? (asked as Tab) : fallback;
-  const items = GROUPS.flatMap(([heading, group]) => {
-    const links = group.filter((key) => shown(key)).map((key) => ({ href: waHref(key), label: LABEL[key], active: key === tab }));
-    return links.length ? [...(heading ? [{ heading }] : []), ...links] : [];
+  const items = MENU.flatMap(({ label, pages, also }) => {
+    const first = pages.find(shown);
+    return first ? [{ href: waHref(first), label, active: pages.includes(tab) || !!also?.includes(tab) }] : [];
   });
+  const entry = MENU.find(({ pages, also }) => pages.includes(tab) || also?.includes(tab));
+  const row = entry ? entry.pages.filter(shown) : [];
   const title = "WhatsApp Automation";
 
   let body;
@@ -139,6 +145,21 @@ function WhatsappAutomation() {
           <div data-testid="wa-off">
             <Alert kind="info">{WA_OFF} Nothing can be connected and no message is sent until it is back on. Your automations, templates and message history are kept.</Alert>
           </div>
+        )}
+        {/* The menu entry's own pages, as tabs; an entry with one page has none. */}
+        {entry && row.length > 1 && (
+          <nav aria-label={`${entry.label} pages`} data-testid="wa-subtabs" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-bg p-1">
+            {row.map((key) => (
+              <Link
+                key={key}
+                href={waHref(key)}
+                aria-current={key === tab ? "page" : undefined}
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-sm whitespace-nowrap transition ${key === tab ? "bg-surface font-medium shadow-sm" : "text-muted hover:text-text"}`}
+              >
+                {LABEL[key]}
+              </Link>
+            ))}
+          </nav>
         )}
         {tab === "overview" && <Overview base={base} overview={data} reload={reload} />}
         {tab === "setup" && <Setup base={base} overview={data} reload={reload} />}

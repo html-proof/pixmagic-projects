@@ -96,7 +96,8 @@ export function attentionItems(ov: Overview, currency: string): { items: Attenti
   return { items: items.sort((a, b) => ORDER[a.level] - ORDER[b.level]).slice(0, MAX_ITEMS), checked };
 }
 
-const LOOK: Record<AttentionLevel | "good", { icon: LucideIcon; row: string; disc: string; word: string }> = {
+/** Each level's icon, colours and word; the WhatsApp page's own attention list draws its rows with them. */
+export const LOOK: Record<AttentionLevel | "good", { icon: LucideIcon; row: string; disc: string; word: string }> = {
   attention: { icon: OctagonAlert, row: "border-red-200/70 bg-red-50/60 dark:border-red-400/20 dark:bg-red-400/[0.07]", disc: "bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-300", word: "Needs attention" },
   watch: { icon: TriangleAlert, row: "border-amber-200/70 bg-amber-50/60 dark:border-amber-400/20 dark:bg-amber-400/[0.07]", disc: "bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300", word: "Keep an eye on" },
   tip: { icon: Lightbulb, row: "border-sky-200/70 bg-sky-50/60 dark:border-sky-400/20 dark:bg-sky-400/[0.07]", disc: "bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300", word: "Tip" },

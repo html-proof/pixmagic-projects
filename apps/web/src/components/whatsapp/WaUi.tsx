@@ -21,11 +21,12 @@ export function useWa() {
   return { ws: workspace.id, store, base: store ? `/workspaces/${workspace.id}/stores/${store.id}/whatsapp` : null };
 }
 
-/** A link to one of the page's tabs (with extra query values). */
-export const waHref = (tab: string, extra: Record<string, string> = {}) => {
-  const q = new URLSearchParams({ ...(tab === "overview" ? {} : { tab }), ...extra }).toString();
-  return `${WA_PAGE}${q ? `?${q}` : ""}`;
-};
+/**
+ * A link to one of the page's tabs (with extra query values). The overview too gets its `?tab=`: the
+ * bare address opens whichever tab the page chose for the store (the setup while it is unfinished),
+ * so a link to it from the setup stayed on the setup.
+ */
+export const waHref = (tab: string, extra: Record<string, string> = {}) => `${WA_PAGE}?${new URLSearchParams({ tab, ...extra }).toString()}`;
 
 /** Refusals whose message the API wrote for the merchant (WhatsappError: a rule broken, a step to take first). */
 const SAID_BY_API = new Set([400, 403, 404, 409, 422]);
