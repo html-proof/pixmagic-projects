@@ -10,6 +10,7 @@ import { Badge, Empty, type Tone } from "@/components/dashboard/Primitives";
 import { Card } from "@/components/PageKit";
 import { api, useApi } from "@/lib/api";
 import { COUNTRY_CHOICES, countryName, plural, usePagedList } from "./ListUi";
+import { TimelineDrawer } from "./Timeline";
 import type { WaContact, WaOverview, WaSuppression } from "./types";
 import { fmtAgo, useWaAction, waHref } from "./WaUi";
 
@@ -114,15 +115,21 @@ export function Customers({ base, overview }: { base: string; overview: WaOvervi
           )}
         </form>
       </section>
-      <ContactList path={path} filtered={!!(search || consent)} />
+      <ContactList base={base} timeZone={overview.store.timezone} path={path} filtered={!!(search || consent)} />
       <DoNotMessage base={base} manage={manage} />
       {recording && <RecordConsentDialog base={base} onClose={() => setRecording(false)} />}
     </div>
   );
 }
 
-function ContactList({ path, filtered }: { path: string; filtered: boolean }) {
+function ContactList({ base, timeZone, path, filtered }: { base: string; timeZone: string; path: string; filtered: boolean }) {
   const { rows, cursor, loading, error, loadMore, reload } = usePagedList<WaContact>(path, "contacts");
+  const [timeline, setTimeline] = useState<string | null>(null);
+  const timelineButton = (c: WaContact) => (
+    <button type="button" className="home-btn h-7 px-2 text-xs" data-testid="wa-contact-timeline" onClick={() => setTimeline(c.id)}>
+      Timeline
+    </button>
+  );
   if (error) return <LoadError what="the customers" error={error} onRetry={() => void reload()} busy={loading} />;
   if (!rows) return <Skeleton lines={4} />;
   if (!rows.length)
@@ -147,7 +154,10 @@ function ContactList({ path, filtered }: { path: string; filtered: boolean }) {
               </p>
             </div>
             <ConsentBadges c={c} />
-            <ConsentHistory c={c} />
+            <div className="flex flex-wrap items-center gap-2">
+              <ConsentHistory c={c} />
+              {timelineButton(c)}
+            </div>
           </li>
         ))}
       </ul>
@@ -159,6 +169,9 @@ function ContactList({ path, filtered }: { path: string; filtered: boolean }) {
           <Th>Marketing</Th>
           <Th>Order updates</Th>
           <Th>Last messages</Th>
+          <Th>
+            <span className="sr-only">Timeline</span>
+          </Th>
         </TableHead>
         <tbody>
           {rows.map((c) => (
@@ -186,6 +199,7 @@ function ContactList({ path, filtered }: { path: string; filtered: boolean }) {
                 <p>From them {fmtAgo(c.lastInboundAt)}</p>
                 <p>Sent {fmtAgo(c.lastOutboundAt)}</p>
               </td>
+              <td className={`${TD} text-right`}>{timelineButton(c)}</td>
             </tr>
           ))}
         </tbody>
@@ -197,6 +211,7 @@ function ContactList({ path, filtered }: { path: string; filtered: boolean }) {
           </button>
         </div>
       )}
+      {timeline && <TimelineDrawer base={base} contactId={timeline} timeZone={timeZone} onClose={() => setTimeline(null)} />}
     </TableCard>
   );
 }

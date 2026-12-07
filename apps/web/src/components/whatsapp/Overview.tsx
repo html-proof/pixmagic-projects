@@ -7,8 +7,8 @@ import { StepNumber, TableCard } from "./MarketingKit";
 import { Badge, Dot, Empty, type Tone } from "@/components/dashboard/Primitives";
 import { Card, FigureTile } from "@/components/PageKit";
 import { Alert } from "@/components/ui";
-import { api } from "@/lib/api";
-import type { WaOverview, WaStats } from "./types";
+import { api, fmtMoney, fmtNum, useApi } from "@/lib/api";
+import type { WaAnalytics, WaOverview, WaStats } from "./types";
 import { CONNECTION_TONE, fmtAgo, fmtShare, MessageStatus, SOURCE_LABEL, waHref, useWaAction } from "./WaUi";
 
 // The page's first tab: the connection as the provider last reported it, the setup, automation as a
@@ -22,6 +22,12 @@ export function Overview({ base, overview: o, reload }: { base: string; overview
   const conn = o.connection && o.connection.status !== "disconnected" ? o.connection : null;
   const down = !!conn && (conn.status === "logged_out" || conn.status === "failed");
   const { busy, run } = useWaAction();
+  // The results row: the last 30 days from the message records and the orders credited to a message.
+  const results = useApi<WaAnalytics>(`${base}/analytics?days=30`);
+  const r = results.data;
+  const cur = r?.currency ?? "USD";
+  const waiting = results.error ? "—" : "…";
+  const campaignsLive = (o.campaigns.sending ?? 0) + (o.campaigns.scheduled ?? 0) + (o.campaigns.paused ?? 0);
   const check = () =>
     run("check", "check the connection", async () => {
       await api(`${base}/connection/check`, { method: "POST", body: {} });
@@ -64,6 +70,40 @@ export function Overview({ base, overview: o, reload }: { base: string; overview
           sub={o.queue.held.length ? `Held: ${o.queue.held.map((h) => `${h.label ?? h.reason} (${h.count})`).join(", ")}` : "Nothing held."}
         />
       </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="wa-results">
+        <FigureTile
+          testId="wa-figure-sent"
+          title="Sent · 30 days"
+          value={r ? fmtNum(r.messages.sent + r.messages.delivered + r.messages.read) : waiting}
+          sub={r ? `${fmtNum(r.messages.delivered + r.messages.read)} delivered · ${fmtNum(r.messages.failed)} failed` : undefined}
+        />
+        <FigureTile testId="wa-figure-replies" title="Replies · 30 days" value={r ? fmtNum(r.messages.received) : waiting} sub={r ? `${fmtNum(r.messages.optOuts)} opted out` : undefined} />
+        <FigureTile
+          testId="wa-figure-recovered"
+          title="Recovered carts"
+          value={r ? fmtNum(r.revenue.recoveredCarts.orders) : waiting}
+          sub={r ? `${fmtMoney(r.revenue.recoveredCarts.revenue, cur)} recovered revenue` : undefined}
+          help="Checkouts finished after a cart reminder reached WhatsApp, in the last 30 days. Cancelled orders are taken out."
+        />
+        <FigureTile
+          testId="wa-figure-revenue"
+          title="Revenue from WhatsApp"
+          value={r ? fmtMoney(r.revenue.confident.revenue, cur) : waiting}
+          sub={r ? `${fmtNum(campaignsLive)} campaign${campaignsLive === 1 ? "" : "s"} running · ${fmtMoney(r.revenue.byAttribution.after_message.revenue, cur)} more after a message` : undefined}
+          help="Orders that used a campaign's discount code or came after a tracked link was opened. Orders that only followed a message are shown apart and not counted."
+        />
+      </div>
+      {o.automation.total === 0 && o.can.manage && (
+        <div className="home-card animate-rise flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+          <p className="min-w-0 flex-1 text-sm">
+            <span className="font-semibold">New here?</span> Set up cart reminders, order updates or a festival campaign in five short steps.
+          </p>
+          <Link href={waHref("start")} className="btn-primary h-9">
+            Get started
+          </Link>
+        </div>
+      )}
 
       {o.setup.current && (
         <Card id="wa-setup" title="Finish setting up">

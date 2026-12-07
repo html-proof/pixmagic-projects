@@ -21,6 +21,7 @@ import {
   type WaRecipient,
   type WaTrigger,
 } from "@app/shared/whatsapp";
+import { waitLabel, WA_ALWAYS_CHECKED, WA_BUILT_IN_CHECKS, WA_WAIT_PRESETS } from "@app/shared/whatsappMarketing";
 import { Plus } from "lucide-react";
 import { ConfirmDialog, Skeleton } from "@/components/AppUi";
 import { Chip, FactsLine, SoftBox, StepCard, StepNumber, TableCard } from "./MarketingKit";
@@ -335,10 +336,7 @@ export function Automations({ base, overview, reload }: { base: string; overview
                       <Chip>WhatsApp</Chip>
                       {WA_TRIGGER_INFO[a.trigger]?.category === "marketing" && <Chip tone="accent">marketing</Chip>}
                     </div>
-                    <p className="mt-1 text-sm text-muted">
-                      {a.triggerLabel}
-                      {a.conditionLabels.length ? `, if ${a.conditionLabels.join(" and ").toLowerCase()}` : ""} · sends {fmtDelay(a.delayMinutes)}
-                    </p>
+                    <FlowLine a={a} template={tpls.find((t) => t.id === a.templateId)?.name ?? null} />
                     {problems.length > 0 && (
                       <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-warn">
                         {problems.map((p) => (
@@ -675,6 +673,25 @@ function Builder({
                   <option value="days">days</option>
                 </select>
               </div>
+              <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Common waits">
+                {WA_WAIT_PRESETS.map((w) => {
+                  const on = delayMinutesOf(d) === w.minutes;
+                  return (
+                    <button
+                      key={w.minutes}
+                      type="button"
+                      aria-pressed={on}
+                      className={`rounded-full border px-2.5 py-0.5 text-xs ${on ? "border-[var(--accent)] bg-[var(--accent)]/10 font-medium" : "border-home-line hover:bg-home-soft"}`}
+                      onClick={() => {
+                        const sd = splitDelay(w.minutes);
+                        set({ delayValue: sd.value, delayUnit: sd.unit });
+                      }}
+                    >
+                      {w.label}
+                    </button>
+                  );
+                })}
+              </div>
               <p className="mt-1 text-xs text-muted">Sends {fmtDelay(delayMinutesOf(d))} after the event (at most 30 days). Old events (over 2 days) never send.</p>
             </div>
             <div>
@@ -947,5 +964,27 @@ function RunsDrawer({ base, automation, tz, onClose }: { base: string; automatio
         </ul>
       )}
     </Drawer>
+  );
+}
+
+/** An automation in the builder's words: when → wait → check → send. */
+function FlowLine({ a, template }: { a: WaAutomation; template: string | null }) {
+  const checks = [...a.conditionLabels, ...(WA_BUILT_IN_CHECKS[a.trigger] ? [WA_BUILT_IN_CHECKS[a.trigger]!] : [])];
+  const step = (k: string, v: string, title?: string) => (
+    <span className="inline-flex items-baseline gap-1" title={title}>
+      <span className="text-[11px] font-semibold tracking-wider uppercase">{k}</span>
+      <span>{v}</span>
+    </span>
+  );
+  return (
+    <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm text-muted" data-testid="wa-automation-flow">
+      {step("When", a.triggerLabel.toLowerCase())}
+      <span aria-hidden>→</span>
+      {step("Wait", waitLabel(a.delayMinutes).toLowerCase())}
+      <span aria-hidden>→</span>
+      {step("Check", checks.length ? checks.join("; ").toLowerCase() : "consent and limits", WA_ALWAYS_CHECKED)}
+      <span aria-hidden>→</span>
+      {step("Send", template ? `“${template}”` : "the WhatsApp message")}
+    </p>
   );
 }

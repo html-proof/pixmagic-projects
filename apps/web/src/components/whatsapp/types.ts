@@ -13,6 +13,7 @@ import type {
   WaTrigger,
   WaValues,
 } from "@app/shared/whatsapp";
+import type { UpcomingOccasion, WaAttribution, WaCampaignDisplay, WaCampaignObjective, WaTemplatePurpose } from "@app/shared/whatsappMarketing";
 
 // What the WhatsApp Automation API answers (apps/api/src/routes/whatsapp.ts). Dates arrive as ISO strings.
 
@@ -69,6 +70,8 @@ export interface WaSettings {
   testPassedAt: string | null;
   testCodeExpiresAt: string | null;
   automationPausedAt: string | null;
+  /** Count clicks on checkout and campaign links (they go through bizinsights' own address). */
+  trackLinks: boolean;
 }
 
 export interface WaStats {
@@ -169,6 +172,8 @@ export interface WaTemplate {
   usable: boolean;
   unusableReason: string | null;
   meta: { name: string; language: string | null; status: string | null; reason: string | null; checkedAt: string | null } | null;
+  purpose: WaTemplatePurpose | null;
+  purposeLabel: string | null;
   usedBy: { automations: number; campaigns: number } | null;
   updatedAt: string;
 }
@@ -233,7 +238,17 @@ export interface WaCampaign {
   templateId: string;
   audience: WaAudience;
   audienceLabel: string;
-  status: "draft" | "scheduled" | "sending" | "completed" | "cancelled";
+  status: "draft" | "scheduled" | "sending" | "paused" | "completed" | "cancelled";
+  /** The status as the merchant reads it (Pending approval, Failed... worked out from the records). */
+  display: WaCampaignDisplay;
+  displayLabel: string;
+  objective: WaCampaignObjective;
+  objectiveLabel: string;
+  occasion: string | null;
+  discountCode: string | null;
+  linkUrl: string | null;
+  cost: number | null;
+  pausedAt: string | null;
   scheduledAt: string | null;
   confirmedRecipients: number | null;
   recipients: number;
@@ -266,4 +281,210 @@ export interface WaSuppression {
   reason: string;
   note: string | null;
   createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Marketing (apps/api/src/routes/whatsappMarketing.ts)
+// ---------------------------------------------------------------------------
+
+export interface WaMoneyCount {
+  orders: number;
+  revenue: number;
+}
+
+export interface WaConversionTotals {
+  byAttribution: Record<WaAttribution, WaMoneyCount>;
+  confident: WaMoneyCount;
+  total: WaMoneyCount;
+  recoveredCarts: WaMoneyCount;
+}
+
+export interface WaAnalytics {
+  days: number;
+  from: string;
+  to: string;
+  currency: string;
+  messages: WaStats & { optOuts: number };
+  daily: Array<{ day: string; sent: number; delivered: number; read: number; failed: number; replies: number }>;
+  revenue: WaConversionTotals & {
+    kinds: Array<{ attribution: WaAttribution; label: string; help: string; confident: boolean } & WaMoneyCount>;
+    windowDays: number;
+  };
+  campaigns: Array<
+    WaCampaignReport & {
+      id: string;
+      name: string;
+      objective: WaCampaignObjective;
+      objectiveLabel: string;
+      occasion: string | null;
+      display: WaCampaignDisplay;
+      displayLabel: string;
+      startedAt: string | null;
+      recipients: number;
+      readRate: number | null;
+      revenue: WaConversionTotals;
+      cost: number | null;
+      returnOnSpend: number | null;
+    }
+  >;
+  automations: Array<{
+    id: string;
+    name: string;
+    trigger: WaTrigger;
+    triggerLabel: string;
+    status: string;
+    testMode: boolean;
+    runs: number;
+    skipped: number;
+    sent: number;
+    delivered: number;
+    read: number;
+    failed: number;
+    revenue: WaConversionTotals;
+  }>;
+}
+
+export interface WaCartReminder {
+  automationId: string;
+  automation: string | null;
+  delayMinutes: number | null;
+  outcome: "queued" | "skipped";
+  reason: string | null;
+  reasonLabel: string | null;
+  testMode: boolean;
+  messageStatus: WaMessageStatus | null;
+  messageStatusLabel: string | null;
+  at: string;
+}
+
+export interface WaCart {
+  id: string;
+  status: "open" | "recovered" | "completed";
+  phone: string | null;
+  contactId: string | null;
+  items: string | null;
+  itemCount: number;
+  total: number | null;
+  currency: string;
+  startedAt: string;
+  lastActivityAt: string;
+  linkClickedAt: string | null;
+  completedAt: string | null;
+  order: { name: string | null; total: number | null } | null;
+  reminders: WaCartReminder[];
+}
+
+export interface WaCartsResponse {
+  days: number;
+  currency: string;
+  recording: boolean;
+  totals: {
+    carts: number;
+    open: number;
+    openValue: number;
+    recovered: number;
+    completedWithoutReminder: number;
+    linkClicks: number;
+    recoveryRate: number | null;
+    recoveredRevenue: number;
+    recoveredOrders: number;
+  };
+  carts: WaCart[];
+  nextCursor: string | null;
+}
+
+export interface WaVisitors {
+  days: number;
+  from: string;
+  to: string;
+  pixel: { installed: boolean; historyFrom: string | null };
+  visits: number;
+  visitors: number;
+  returningVisitors: number;
+  purchases: number;
+  conversionRate: number | null;
+  steps: Array<{ step: string; reached: number; shareOfVisits: number | null }>;
+  byDay: Array<{ day: string; visits: number | null }>;
+  checkouts: { started: number; completed: number; left: number; from: string | null } | null;
+  cartProducts: Array<{ handle: string; viewed: number; added: number; checkout: number; bought: number }>;
+  reachable: { checkoutsRecorded: number; withNumber: number; recording: boolean };
+  note: string;
+}
+
+export interface WaCalendarCampaign {
+  id: string;
+  name: string;
+  status: string;
+  display: WaCampaignDisplay;
+  displayLabel: string;
+  occasion: string | null;
+  day: string;
+  scheduledAt: string | null;
+}
+
+export interface WaCalendar {
+  today: string;
+  from: string;
+  to: string;
+  timeZone: string;
+  country: string | null;
+  festivals: Array<UpcomingOccasion & { when: string; lunar: boolean; leadDays: number; template: { name: string; body: string }; campaigns: WaCalendarCampaign[] }>;
+  events: Array<{ id: string; name: string; date: string; yearly: boolean; note: string | null; campaigns: WaCalendarCampaign[] }>;
+  occasions: Array<{ id: string; name: string; date: string; yearly: boolean; note: string | null }>;
+  scheduled: WaCalendarCampaign[];
+  known: Array<{ key: string; label: string }>;
+}
+
+export interface WaSegment {
+  id: string;
+  name: string;
+  description: string | null;
+  audience: WaAudience;
+  summary: string;
+  size: number;
+  updatedAt: string;
+}
+
+export interface WaSegmentsResponse {
+  segments: WaSegment[];
+  presets: Array<{ key: string; name: string; description: string; audience: WaAudience; summary: string; size: number }>;
+}
+
+export interface WaHistoryRun {
+  id: string;
+  automationId: string;
+  automation: string;
+  trigger: WaTrigger;
+  triggerLabel: string;
+  subject: string | null;
+  outcome: "queued" | "skipped";
+  reason: string | null;
+  reasonLabel: string | null;
+  detail: string | null;
+  testMode: boolean;
+  messageId: string | null;
+  messageStatus: WaMessageStatus | null;
+  messageStatusLabel: string | null;
+  at: string;
+}
+
+export interface WaTimeline {
+  contact: {
+    id: string;
+    phone: string;
+    firstName: string | null;
+    country: string | null;
+    marketing: "opted_in" | "opted_out" | "unknown";
+    optedIn: boolean;
+    optedOut: boolean;
+    notOnWhatsappAt: string | null;
+    ordersCount: number;
+    totalSpent: number | null;
+    lastOrderAt: string | null;
+    lastInboundAt: string | null;
+    lastOutboundAt: string | null;
+    createdAt: string;
+    currency: string;
+  };
+  items: Array<{ at: string; kind: "message_out" | "message_in" | "consent" | "cart" | "cart_finished" | "order" | "link_click" | "not_sent"; title: string; detail: string | null; messageId?: string | null }>;
 }

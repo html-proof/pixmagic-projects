@@ -19,6 +19,7 @@ export * from "./shopifyMarketing.js";
 export * from "./alerts.js";
 export * from "./messaging.js";
 export * from "./whatsapp.js";
+export * from "./whatsappMarketing.js";
 export * from "./traffic.js";
 export * from "./auth.js";
 export * from "./device.js";

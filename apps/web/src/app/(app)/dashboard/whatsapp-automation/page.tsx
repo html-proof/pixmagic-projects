@@ -8,7 +8,14 @@ import { LoadError } from "@/components/LoadError";
 import { Badge } from "@/components/dashboard/Primitives";
 import { Alert } from "@/components/ui";
 import { useApi } from "@/lib/api";
+import { Analytics } from "@/components/whatsapp/Analytics";
 import { Automations } from "@/components/whatsapp/Automations";
+import { Carts } from "@/components/whatsapp/Carts";
+import { Festivals } from "@/components/whatsapp/Festivals";
+import { History } from "@/components/whatsapp/History";
+import { QuickStart } from "@/components/whatsapp/QuickStart";
+import { Segments } from "@/components/whatsapp/Segments";
+import { Visitors } from "@/components/whatsapp/Visitors";
 import { Campaigns } from "@/components/whatsapp/Campaigns";
 import { Customers } from "@/components/whatsapp/Customers";
 import { Messages } from "@/components/whatsapp/Messages";
@@ -25,15 +32,32 @@ import { WA_OFF } from "@/components/whatsapp/waErrors";
 
 const TABS = [
   ["overview", "Overview"],
-  ["setup", "Setup"],
-  ["messages", "Messages"],
+  ["start", "Get started"],
+  ["setup", "WhatsApp connection"],
   ["automations", "Automations"],
-  ["templates", "Templates"],
   ["campaigns", "Campaigns"],
+  ["festivals", "Festival marketing"],
+  ["carts", "Abandoned carts"],
+  ["templates", "Templates"],
   ["customers", "Customers"],
+  ["segments", "Segments"],
+  ["visitors", "Website visitors"],
+  ["analytics", "Analytics"],
+  ["history", "Automation history"],
+  ["messages", "Messages"],
   ["settings", "Settings"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
+const LABEL = Object.fromEntries(TABS) as Record<Tab, string>;
+
+// Grouped under headings in the side menu: getting going, reaching customers, who they are, and what came of it.
+const GROUPS: Array<[string, Tab[]]> = [
+  ["Start", ["overview", "start", "setup"]],
+  ["Reach customers", ["automations", "campaigns", "festivals", "carts", "templates"]],
+  ["Customers", ["customers", "segments", "visitors"]],
+  ["Results", ["analytics", "history", "messages"]],
+  ["", ["settings"]],
+];
 
 export default function WhatsappAutomationPage() {
   return (
@@ -45,11 +69,12 @@ export default function WhatsappAutomationPage() {
 
 function WhatsappAutomation() {
   const params = useSearchParams();
-  const { storesStatus, store, workspace } = useApp();
+  const { storesStatus, store, workspace, allowed } = useApp();
   const { base } = useWa();
   const overview = useApi<WaOverview>(base);
   const data = overview.data;
-  const tabs = TABS.filter(([key]) => key !== "customers" || data?.can.contacts);
+  const shown = (key: Tab) => (key !== "customers" || !!data?.can.contacts) && (key !== "visitors" || allowed("analytics.conversion"));
+  const tabs = TABS.filter(([key]) => shown(key));
   const asked = params.get("tab");
   // Without ?tab=, the page opens on the setup until its four steps are done, else the overview: chosen
   // once per store, so finishing a step (which reloads the overview) doesn't move the page away.
@@ -57,7 +82,10 @@ function WhatsappAutomation() {
   if (data && base && opened?.base !== base) setOpened({ base, tab: data.setup.current ? "setup" : "overview" });
   const fallback: Tab = opened?.base === base ? opened.tab : data?.setup.current ? "setup" : "overview";
   const tab: Tab = tabs.some(([key]) => key === asked) ? (asked as Tab) : fallback;
-  const items = tabs.map(([key, label]) => ({ href: waHref(key), label, active: key === tab }));
+  const items = GROUPS.flatMap(([heading, group]) => {
+    const links = group.filter((key) => shown(key)).map((key) => ({ href: waHref(key), label: LABEL[key], active: key === tab }));
+    return links.length ? [...(heading ? [{ heading }] : []), ...links] : [];
+  });
   const title = "WhatsApp Automation";
 
   let body;
@@ -120,6 +148,13 @@ function WhatsappAutomation() {
         {tab === "campaigns" && <Campaigns base={base} overview={data} />}
         {tab === "customers" && <Customers base={base} overview={data} />}
         {tab === "settings" && <Settings base={base} overview={data} reload={reload} />}
+        {tab === "start" && <QuickStart key={`${params.get("recipe")}-${params.get("occasion")}`} base={base} overview={data} recipe={params.get("recipe")} occasion={params.get("occasion")} />}
+        {tab === "festivals" && <Festivals base={base} overview={data} />}
+        {tab === "carts" && <Carts base={base} overview={data} />}
+        {tab === "segments" && <Segments base={base} overview={data} />}
+        {tab === "visitors" && <Visitors base={base} />}
+        {tab === "analytics" && <Analytics base={base} />}
+        {tab === "history" && <History base={base} overview={data} />}
       </>
     );
   }

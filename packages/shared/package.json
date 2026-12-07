@@ -39,6 +39,7 @@
     "./metaDiscovery": "./src/metaDiscovery.ts",
     "./orders": "./src/orders.ts",
     "./whatsapp": "./src/whatsapp.ts",
+    "./whatsappMarketing": "./src/whatsappMarketing.ts",
     "./traffic": "./src/traffic.ts",
     "./staff": "./src/staff/index.ts",
     "./team": "./src/team.ts",

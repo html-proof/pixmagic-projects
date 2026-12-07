@@ -8,10 +8,13 @@
  *  - webhook events that weren't applied are retried, then set aside;
  *  - retention: message texts after the store's retention, the records themselves after a year,
  *    automation runs after 90 days;
- *  - Cloud API connections: Meta's review of submitted templates.
+ *  - Cloud API connections: Meta's review of submitted templates;
+ *  - marketing: a campaign paused too long is cancelled; expired tracked links, carts and credited
+ *    orders past their keeping go; contacts made before the order key existed get it.
  */
 import { systemDb } from "@app/db";
-import { WA_DEFAULT_RETENTION_DAYS } from "@app/shared";
+import { WA_CAMPAIGN_PAUSE_MAX_DAYS, WA_DEFAULT_RETENTION_DAYS } from "@app/shared";
+import { customerKey } from "../persist.js";
 import { logger } from "../logger.js";
 import { raiseAlert, resolveAlerts } from "../notify.js";
 import { DOWN_GRACE_MS, waQueue, type WaDeps } from "./common.js";
@@ -26,6 +29,9 @@ const LEASE_MS = 14 * 60_000;
 /** What the privacy policy promises (apps/web/src/app/privacy/page.tsx): message records a year, automation runs 90 days. */
 const KEEP_RECORDS_MS = 365 * 86_400_000;
 const KEEP_RUNS_MS = 90 * 86_400_000;
+/** Carts as long as automation runs (they are the runs' checkouts); a tracked link a week past its expiry. */
+const KEEP_CARTS_MS = KEEP_RUNS_MS;
+const KEEP_EXPIRED_LINKS_MS = 7 * 86_400_000;
 
 export async function sweepWhatsapp(deps: Pick<WaDeps, "queues" | "fetchImpl" | "mailer" | "coord">): Promise<Record<string, number | boolean> | null> {
   if (!(await deps.coord.acquire("sweep:whatsapp", LEASE_MS))) return null;
@@ -99,7 +105,7 @@ export async function sweepWhatsapp(deps: Pick<WaDeps, "queues" | "fetchImpl" | 
     let n = 0;
     for (const c of down) {
       n += (await systemDb.wappMessage.updateMany({ where: { storeId: c.storeId, direction: "out", status: "queued" }, data: { status: "cancelled", reason: "not_connected", finalAt: new Date(), payloadEnc: null } })).count;
-      await systemDb.wappCampaign.updateMany({ where: { storeId: c.storeId, status: { in: ["scheduled", "sending"] } }, data: { status: "cancelled", cancelledAt: new Date(), cancelReason: "not_connected" } });
+      await systemDb.wappCampaign.updateMany({ where: { storeId: c.storeId, status: { in: ["scheduled", "sending", "paused"] } }, data: { status: "cancelled", cancelledAt: new Date(), cancelReason: "not_connected" } });
       await raiseAlert({ workspaceId: c.workspaceId, storeId: c.storeId, severity: "warning", code: WA_ALERTS.down, message: "WhatsApp has been disconnected for 2 days; waiting messages were cancelled." }, deps.mailer, deps.fetchImpl);
     }
     return n;
@@ -142,6 +148,28 @@ export async function sweepWhatsapp(deps: Pick<WaDeps, "queues" | "fetchImpl" | 
     await systemDb.wappWebhookEvent.deleteMany({ where: { OR: [{ status: { in: ["processed", "ignored"] }, receivedAt: { lt: new Date(now - 7 * 86_400_000) } }, { status: "dead", receivedAt: { lt: new Date(now - 30 * 86_400_000) } }] } });
     await systemDb.wappSettings.updateMany({ where: { testCodeExpiresAt: { lt: new Date(now) } }, data: { testCodeHash: null, testCodeExpiresAt: null } });
     return cleared + oldIds.length;
+  });
+
+  await step("campaignsPausedTooLong", async () => {
+    const stale = await systemDb.wappCampaign.findMany({ where: { status: "paused", pausedAt: { lt: new Date(now - WA_CAMPAIGN_PAUSE_MAX_DAYS * 86_400_000) } }, select: { id: true } });
+    for (const c of stale) {
+      await systemDb.wappCampaign.update({ where: { id: c.id }, data: { status: "cancelled", cancelledAt: new Date(), cancelReason: "paused_too_long" } });
+      await systemDb.wappMessage.updateMany({ where: { campaignId: c.id, status: "queued" }, data: { status: "cancelled", reason: "campaign_cancelled", finalAt: new Date(), payloadEnc: null } });
+    }
+    return stale.length;
+  });
+
+  await step("marketingRetention", async () => {
+    const links = await systemDb.wappLink.deleteMany({ where: { expiresAt: { lt: new Date(now - KEEP_EXPIRED_LINKS_MS) } } });
+    const carts = await systemDb.wappCart.deleteMany({ where: { lastActivityAt: { lt: new Date(now - KEEP_CARTS_MS) } } });
+    const credits = await systemDb.wappConversion.deleteMany({ where: { orderedAt: { lt: new Date(now - KEEP_RECORDS_MS) } } });
+    return links.count + carts.count + credits.count;
+  });
+
+  await step("contactKeys", async () => {
+    const rows = await systemDb.wappContact.findMany({ where: { customerKey: null, shopifyCustomerId: { not: null } }, select: { id: true, storeId: true, shopifyCustomerId: true }, take: 500 });
+    for (const r of rows) await systemDb.wappContact.update({ where: { id: r.id }, data: { customerKey: customerKey({ id: r.storeId }, r.shopifyCustomerId!) } });
+    return rows.length;
   });
 
   await step("cloudTokens", async () => {

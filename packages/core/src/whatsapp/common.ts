@@ -49,7 +49,7 @@ export const WA_MAX_QUEUE_DELAY_S = 900;
 // Encryption. The AAD binds each ciphertext to its store and purpose.
 // ---------------------------------------------------------------------------
 
-export type WaSecretKind = "phone" | "name" | "payload" | "preview" | "instance_token" | "webhook_key" | "linked_phone" | "test_phone" | "webhook";
+export type WaSecretKind = "phone" | "name" | "payload" | "preview" | "instance_token" | "webhook_key" | "linked_phone" | "test_phone" | "webhook" | "link";
 
 const aad = (scope: string, kind: WaSecretKind) => `wapp:${scope}:${kind}`;
 export const waEncrypt = (scope: string, kind: WaSecretKind, plaintext: string) => encrypt(plaintext, keyring(), aad(scope, kind));
@@ -114,6 +114,8 @@ export interface WaSettingsView {
   testCodeExpiresAt: Date | null;
   automationPausedAt: Date | null;
   automationPausedBy: string | null;
+  /** Cart and campaign links go through bizinsights' tracked address (links.ts). */
+  trackLinks: boolean;
 }
 
 export function waSettingsView(s: WappSettings | null, store: Pick<Store, "timezone">): WaSettingsView {
@@ -138,6 +140,7 @@ export function waSettingsView(s: WappSettings | null, store: Pick<Store, "timez
     testCodeExpiresAt: pending,
     automationPausedAt: s?.automationPausedAt ?? null,
     automationPausedBy: s?.automationPausedBy ?? null,
+    trackLinks: s?.trackLinks ?? false,
   };
 }
 

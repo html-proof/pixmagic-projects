@@ -7,6 +7,7 @@ import { systemDb, type Prisma, type WappContact } from "@app/db";
 import { maskPhone, normalizePhone, type NormalizedPhone, type WaConsentFacts, type WaConsentSource, type WaMarketingState, type WaSuppressionScope } from "@app/shared";
 import { logger } from "../logger.js";
 import { audit } from "../notify.js";
+import { customerKey } from "../persist.js";
 import { waDecrypt, waEncrypt, waPhoneHash, WhatsappError } from "./common.js";
 
 /** What an event knows about the customer behind a number. */
@@ -25,7 +26,7 @@ export async function upsertContact(store: { id: string; workspaceId: string }, 
   const known = await systemDb.wappContact.findUnique({ where: { storeId_phoneHash: { storeId: store.id, phoneHash } } });
   const details: Prisma.WappContactUpdateInput = {
     ...(firstName ? { firstNameEnc: waEncrypt(store.id, "name", firstName) } : {}),
-    ...(d.shopifyCustomerId ? { shopifyCustomerId: d.shopifyCustomerId } : {}),
+    ...(d.shopifyCustomerId ? { shopifyCustomerId: d.shopifyCustomerId, customerKey: customerKey(store, d.shopifyCustomerId) } : {}),
     ...(d.ordersCount != null && d.ordersCount >= (known?.ordersCount ?? 0) ? { ordersCount: d.ordersCount } : {}),
     ...(d.totalSpent != null && Number.isFinite(d.totalSpent) && d.totalSpent >= Number(known?.totalSpent ?? 0) ? { totalSpent: d.totalSpent } : {}),
     ...(d.lastOrderAt && (!known?.lastOrderAt || d.lastOrderAt > known.lastOrderAt) ? { lastOrderAt: d.lastOrderAt } : {}),
@@ -42,6 +43,7 @@ export async function upsertContact(store: { id: string; workspaceId: string }, 
         country: phone.country,
         firstNameEnc: firstName ? waEncrypt(store.id, "name", firstName) : null,
         shopifyCustomerId: d.shopifyCustomerId ?? null,
+        customerKey: d.shopifyCustomerId ? customerKey(store, d.shopifyCustomerId) : null,
         ordersCount: d.ordersCount ?? 0,
         totalSpent: d.totalSpent != null && Number.isFinite(d.totalSpent) ? d.totalSpent : 0,
         lastOrderAt: d.lastOrderAt ?? null,

@@ -18,9 +18,11 @@ import {
   normalizePhone,
   renderWaText,
   variablesIn,
+  storeLinkTarget,
   waAudienceSchema,
-  waCampaignSchema,
+  waCampaignInputSchema,
   waLaunchSchema,
+  WA_CAMPAIGN_PAUSE_MAX_DAYS,
   WaMissingValueError,
   waSetupProgress,
   WA_CAMPAIGN_MAX,
@@ -31,8 +33,9 @@ import { logger } from "../logger.js";
 import { audit } from "../notify.js";
 import { businessNameOf, liveConnection, settingsOf, storeById, WA_MAX_QUEUE_DELAY_S, waDecrypt, waQueue, WhatsappError, type WaDeps } from "./common.js";
 import { contactFirstName } from "./contacts.js";
-import { queueMessage } from "./messages.js";
+import { enqueueIfDue, queueMessage } from "./messages.js";
 import { templateUsable } from "./templates.js";
+import { createLink, settleLink, type PendingLink } from "./links.js";
 
 /** Recipients made per batch. */
 const BATCH = 100;
@@ -59,6 +62,20 @@ function audienceSql(storeId: string, a: WaAudience, opts: { after?: string | nu
   if (a.notOrderedForDays) where.push(Prisma.sql`(c.last_order_at IS NULL OR c.last_order_at < ${new Date(now - a.notOrderedForDays * 86_400_000)})`);
   if (a.minOrders) where.push(Prisma.sql`c.orders_count >= ${a.minOrders}`);
   if (a.minSpent != null) where.push(Prisma.sql`c.total_spent >= ${a.minSpent}`);
+  if (a.purchasedProduct) {
+    // The store's own orders (orders.customer_key: only with access to its customers), any line whose name contains it.
+    const like = `%${a.purchasedProduct.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+    where.push(Prisma.sql`c.customer_key IS NOT NULL AND EXISTS (SELECT 1 FROM orders o JOIN order_line_items li ON li.order_id = o.id
+      WHERE o.store_id = c.store_id AND o.customer_key = c.customer_key AND o.cancelled_at IS NULL AND li.title ILIKE ${like})`);
+  }
+  if (a.abandonedCheckoutWithinDays) {
+    where.push(Prisma.sql`EXISTS (SELECT 1 FROM wapp_carts k WHERE k.store_id = c.store_id AND k.contact_id = c.id AND k.status = 'open' AND k.last_activity_at >= ${new Date(now - a.abandonedCheckoutWithinDays * 86_400_000)})`);
+  }
+  if (a.engagedWithinDays) {
+    const since = new Date(now - a.engagedWithinDays * 86_400_000);
+    where.push(Prisma.sql`(c.last_inbound_at >= ${since} OR EXISTS (SELECT 1 FROM wapp_messages m WHERE m.store_id = c.store_id AND m.contact_id = c.id AND m.read_at >= ${since}))`);
+  }
+  if (a.notMessagedForDays) where.push(Prisma.sql`(c.last_outbound_at IS NULL OR c.last_outbound_at < ${new Date(now - a.notMessagedForDays * 86_400_000)})`);
   if (opts.firstName) where.push(Prisma.sql`c.first_name_enc IS NOT NULL`);
   if (opts.after) where.push(Prisma.sql`c.id > ${opts.after}`);
   const cond = Prisma.join(where, " AND ");
@@ -76,14 +93,36 @@ export async function estimateWaAudience(storeId: string, audience: unknown, tem
   return rows[0]?.n ?? 0;
 }
 
+/** What a campaign fills in for each customer: its name and the store's always; its code and link when it has them. */
+export function campaignTemplateProblems(body: string, c: { discountCode: string | null; linkUrl: string | null }): string[] {
+  const out: string[] = [];
+  const used = variablesIn(body);
+  const unsupported = used.filter((v) => !["customer_first_name", "store_name", "discount_code", "campaign_link"].includes(v));
+  if (unsupported.length) out.push(`Campaigns can fill only {{customer_first_name}}, {{store_name}}, {{discount_code}} and {{campaign_link}}; this template uses ${unsupported.map((v) => `{{${v}}}`).join(", ")}.`);
+  if (used.includes("discount_code") && !c.discountCode) out.push("The template uses {{discount_code}}: give the campaign a discount code.");
+  if (used.includes("campaign_link") && !c.linkUrl) out.push("The template uses {{campaign_link}}: give the campaign a link to a page of your store.");
+  return out;
+}
+
 export async function saveCampaign(input: { store: Store; userId: string; id?: string; data: unknown; ip?: string }): Promise<WappCampaign> {
-  const c = waCampaignSchema.parse(input.data);
+  const c = waCampaignInputSchema.parse(input.data);
   const template = await systemDb.wappTemplate.findFirst({ where: { id: c.templateId, storeId: input.store.id } });
   if (!template) throw new WhatsappError("Pick one of this store's templates.", 400, "template_not_found");
   if (template.category !== "marketing") throw new WhatsappError("Campaigns send marketing: pick a marketing template (it tells customers how to stop).", 400, "not_marketing");
-  const unsupported = variablesIn(template.body).filter((v) => v !== "customer_first_name" && v !== "store_name");
-  if (unsupported.length) throw new WhatsappError(`Campaigns can fill only {{customer_first_name}} and {{store_name}}; this template uses ${unsupported.map((v) => `{{${v}}}`).join(", ")}.`, 400, "unsupported_variables");
-  const data = { name: c.name, templateId: c.templateId, audience: c.audience as unknown as Prisma.InputJsonValue };
+  const linkUrl = c.link ? storeLinkTarget(input.store.shopDomain, c.link) : null;
+  if (c.link && !linkUrl) throw new WhatsappError("Use a link to a page of your store, such as /collections/sale or a link copied from your store.", 400, "invalid_link");
+  const problems = campaignTemplateProblems(template.body, { discountCode: c.discountCode, linkUrl });
+  if (problems.length) throw new WhatsappError(problems[0]!, 400, "unsupported_variables", { problems });
+  const data = {
+    name: c.name,
+    templateId: c.templateId,
+    audience: c.audience as unknown as Prisma.InputJsonValue,
+    objective: c.objective,
+    occasion: c.occasion,
+    discountCode: c.discountCode,
+    linkUrl,
+    cost: c.cost,
+  };
   let row: WappCampaign;
   if (input.id) {
     const existing = await systemDb.wappCampaign.findFirst({ where: { id: input.id, storeId: input.store.id } });
@@ -100,7 +139,7 @@ export async function saveCampaign(input: { store: Store; userId: string; id?: s
 export async function deleteCampaign(input: { store: Store; id: string; userId: string; ip?: string }) {
   const c = await systemDb.wappCampaign.findFirst({ where: { id: input.id, storeId: input.store.id } });
   if (!c) throw new WhatsappError("Not found", 404, "not_found");
-  if (c.status === "scheduled" || c.status === "sending") throw new WhatsappError("Cancel the campaign before deleting it.", 409, "campaign_running");
+  if (c.status === "scheduled" || c.status === "sending" || c.status === "paused") throw new WhatsappError("Cancel the campaign before deleting it.", 409, "campaign_running");
   await systemDb.wappCampaign.delete({ where: { id: c.id } });
   await audit({ workspaceId: input.store.workspaceId, actorUserId: input.userId, action: "whatsapp.campaign_deleted", targetType: "whatsapp_campaign", targetId: c.id, metadata: { name: c.name }, ip: input.ip });
 }
@@ -125,6 +164,7 @@ export async function launchCampaign(deps: Pick<WaDeps, "queues">, input: { stor
   const template = await systemDb.wappTemplate.findFirst({ where: { id: c.templateId, storeId: input.store.id } });
   if (!template || template.category !== "marketing") problems.push("Pick a marketing template.");
   else if (!templateUsable(template, conn).ok) problems.push(`The template can't be used: ${templateUsable(template, conn).reason}`);
+  else problems.push(...campaignTemplateProblems(template.body, c));
   if (problems.length) throw new WhatsappError("This campaign can't be launched yet.", 409, "campaign_blocked", { problems });
   const count = await estimateWaAudience(input.store.id, c.audience, template);
   if (count !== l.confirmRecipients) throw new WhatsappError(`The audience now has ${count} recipients, not ${l.confirmRecipients}. Check it and confirm again.`, 409, "count_changed", { count });
@@ -142,11 +182,54 @@ export async function launchCampaign(deps: Pick<WaDeps, "queues">, input: { stor
 export async function cancelCampaign(input: { store: Store; id: string; userId: string; ip?: string }): Promise<{ campaign: WappCampaign; cancelled: number }> {
   const c = await systemDb.wappCampaign.findFirst({ where: { id: input.id, storeId: input.store.id } });
   if (!c) throw new WhatsappError("Not found", 404, "not_found");
-  if (c.status !== "scheduled" && c.status !== "sending") throw new WhatsappError("Only a scheduled or sending campaign can be cancelled.", 409, "not_running");
+  if (c.status !== "scheduled" && c.status !== "sending" && c.status !== "paused") throw new WhatsappError("Only a scheduled, sending or paused campaign can be cancelled.", 409, "not_running");
   const row = await systemDb.wappCampaign.update({ where: { id: c.id }, data: { status: "cancelled", cancelledAt: new Date(), cancelReason: "merchant" } });
   const { count } = await systemDb.wappMessage.updateMany({ where: { campaignId: c.id, status: "queued" }, data: { status: "cancelled", reason: "campaign_cancelled", finalAt: new Date(), payloadEnc: null } });
   await audit({ workspaceId: input.store.workspaceId, actorUserId: input.userId, action: "whatsapp.campaign_cancelled", targetType: "whatsapp_campaign", targetId: c.id, metadata: { cancelled: count }, ip: input.ip });
   return { campaign: row, cancelled: count };
+}
+
+/**
+ * Pauses a scheduled or sending campaign: its waiting messages stay queued but wait (the sender holds
+ * them), and no more are made, until it is resumed. Not resumed within WA_CAMPAIGN_PAUSE_MAX_DAYS, the
+ * sweep cancels it: its offer would be stale.
+ */
+export async function pauseCampaign(input: { store: Store; id: string; userId: string; ip?: string }): Promise<{ campaign: WappCampaign; held: number }> {
+  const c = await systemDb.wappCampaign.findFirst({ where: { id: input.id, storeId: input.store.id } });
+  if (!c) throw new WhatsappError("Not found", 404, "not_found");
+  if (c.status !== "scheduled" && c.status !== "sending") throw new WhatsappError("Only a scheduled or sending campaign can be paused.", 409, "not_running");
+  const now = new Date();
+  const row = await systemDb.wappCampaign.update({ where: { id: c.id }, data: { status: "paused", pausedAt: now } });
+  // Held past the queue's reach: a delivery already queued finds them not due, and the sweep leaves them.
+  const { count } = await systemDb.wappMessage.updateMany({
+    where: { campaignId: c.id, status: "queued" },
+    data: { reason: "campaign_paused", sendAfter: new Date(now.getTime() + WA_CAMPAIGN_PAUSE_MAX_DAYS * 86_400_000), enqueuedAt: null },
+  });
+  await audit({ workspaceId: input.store.workspaceId, actorUserId: input.userId, action: "whatsapp.campaign_paused", targetType: "whatsapp_campaign", targetId: c.id, metadata: { held: count }, ip: input.ip });
+  return { campaign: row, held: count };
+}
+
+/** Resumes a paused campaign where it stopped: its waiting messages are timed again from now, paced as before. */
+export async function resumeCampaign(deps: Pick<WaDeps, "queues">, input: { store: Store; id: string; userId: string; ip?: string }): Promise<WappCampaign> {
+  const c = await systemDb.wappCampaign.findFirst({ where: { id: input.id, storeId: input.store.id } });
+  if (!c) throw new WhatsappError("Not found", 404, "not_found");
+  if (c.status !== "paused") throw new WhatsappError("This campaign isn't paused.", 409, "not_paused");
+  const conn = await liveConnection(input.store.id);
+  if (!conn || conn.status !== "connected") throw new WhatsappError("WhatsApp isn't connected. Connect it before resuming.", 409, "not_connected");
+  const now = Date.now();
+  const future = c.scheduledAt && c.scheduledAt.getTime() > now && !c.startedAt;
+  const row = await systemDb.wappCampaign.update({ where: { id: c.id }, data: { status: future ? "scheduled" : "sending", pausedAt: null } });
+  const step = conn.provider === "qr" ? QR_MIN_GAP_MS + QR_GAP_JITTER_MS / 2 : Math.ceil(1000 / CLOUD_SENDS_PER_SECOND);
+  const held = await systemDb.wappMessage.findMany({ where: { campaignId: c.id, status: "queued" }, orderBy: { createdAt: "asc" }, select: { id: true } });
+  let t = future ? c.scheduledAt!.getTime() : now;
+  for (const m of held) {
+    const r = await systemDb.wappMessage.update({ where: { id: m.id }, data: { reason: null, sendAfter: new Date(t), enqueuedAt: null }, select: { id: true, sendAfter: true, status: true } });
+    if (!future) await enqueueIfDue(deps, r);
+    t += step;
+  }
+  if (!c.materializedAt && !future) await waQueue(deps.queues).send({ kind: "wapp_campaign", campaignId: c.id }, { delaySeconds: 2 });
+  await audit({ workspaceId: input.store.workspaceId, actorUserId: input.userId, action: "whatsapp.campaign_resumed", targetType: "whatsapp_campaign", targetId: c.id, metadata: { waiting: held.length }, ip: input.ip });
+  return row;
 }
 
 /**
@@ -184,26 +267,43 @@ export async function dispatchCampaign(deps: Pick<WaDeps, "queues">, campaignId:
     if (c.recipients + made >= cap) break;
     const phone = normalizePhone(waDecrypt(contact.storeId, "phone", contact.phoneEnc), null);
     if (!phone) continue;
+    const values: Record<string, string | undefined> = {
+      store_name: businessNameOf(store, settings),
+      customer_first_name: contactFirstName(contact) ?? undefined,
+      discount_code: c.discountCode ?? undefined,
+      campaign_link: c.linkUrl ?? undefined,
+    };
     let text: string;
     try {
-      text = renderWaText(template.body, { store_name: businessNameOf(store, settings), customer_first_name: contactFirstName(contact) ?? undefined });
+      text = renderWaText(template.body, values);
     } catch (e) {
       if (e instanceof WaMissingValueError) continue;
       throw e;
     }
-    const { created } = await queueMessage(deps, {
+    // The campaign's link through the tracked address, one per customer, when the store counts clicks.
+    let link: PendingLink | null = null;
+    if (settings.trackLinks && c.linkUrl && variablesIn(template.body).includes("campaign_link")) {
+      const existing = await systemDb.wappMessage.findUnique({ where: { storeId_idempotencyKey: { storeId: store.id, idempotencyKey: `campaign:${c.id}:${contact.id}` } }, select: { id: true } });
+      link = existing ? null : await createLink(store, { kind: "campaign", target: c.linkUrl });
+      if (link) {
+        values.campaign_link = link.url;
+        text = renderWaText(template.body, values);
+      }
+    }
+    const { created, message } = await queueMessage(deps, {
       store,
       conn,
       source: "campaign",
       category: "marketing",
       phone,
       contactId: contact.id,
-      payload: { text, meta: conn.provider === "cloud_api" && template.metaName ? { name: template.metaName, language: template.metaLanguage ?? "en", params: variablesIn(template.body).map((v) => (v === "customer_first_name" ? (contactFirstName(contact) ?? "") : businessNameOf(store, settings))) } : null },
+      payload: { text, meta: conn.provider === "cloud_api" && template.metaName ? { name: template.metaName, language: template.metaLanguage ?? "en", params: variablesIn(template.body).map((v) => values[v] ?? "") } : null },
       templateId: template.id,
       idempotencyKey: `campaign:${c.id}:${contact.id}`,
       campaignId: c.id,
       sendAfter: new Date(t),
     });
+    await settleLink(link, created ? message.id : null);
     if (created) {
       made++;
       t += step;

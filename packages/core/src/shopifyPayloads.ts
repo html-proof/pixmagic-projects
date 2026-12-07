@@ -254,6 +254,8 @@ export const automationOrderSchema = obj({
   financial_status: str,
   fulfillment_status: str,
   checkout_token: str,
+  /** A test order (Shopify's bogus gateway): never credited to WhatsApp. */
+  test: z.boolean().nullish(),
   processed_at: timestamp.nullish(),
   cancelled_at: timestamp.nullish(),
   /** A comma-separated string; a list is read the same way. */

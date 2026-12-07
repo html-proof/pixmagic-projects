@@ -25,6 +25,8 @@ const PATHS: Array<[RegExp, PathScope]> = [
   [/^\/shopify\//, { reason: "shopify_install" }],
   // Providers and the links customers follow: the workspace comes from what they carry.
   [/^\/(webhooks|pixel)(\/|$)/, { reason: "webhooks" }],
+  // A tracked link in a WhatsApp message (routes/whatsappMarketing.ts): the store comes from the link.
+  [/^\/l\//, { reason: "webhooks" }],
   [/^\/(meta\/data-deletion|staff\/exports)\//, { reason: "webhooks" }],
   // Returns from signing in to a provider.
   [/^\/ads\/[^/]+\/(callback|oauth-callback)$/, { reason: "integrations_oauth" }],

@@ -27,6 +27,7 @@ import {
   startOfLocalDay,
   statusAfterReport,
   waConsentProblem,
+  WA_CAMPAIGN_PAUSE_MAX_DAYS,
   WA_MAX_SEND_ATTEMPTS,
   WA_RETRY_DELAYS_S,
   type NormalizedPhone,
@@ -207,6 +208,8 @@ export async function sendQueuedMessage(deps: Pick<WaDeps, "queues" | "fetchImpl
   }
   if (m.source === "campaign" && m.campaignId) {
     const c = await systemDb.wappCampaign.findUnique({ where: { id: m.campaignId }, select: { status: true } });
+    // Paused: it waits for the store to resume (resumeCampaign times it again), out of the queue's reach meanwhile.
+    if (c?.status === "paused") return hold(deps, m.id, new Date(now.getTime() + WA_CAMPAIGN_PAUSE_MAX_DAYS * 86_400_000), "campaign_paused");
     if (!c || c.status !== "sending") return end("cancelled", "campaign_cancelled");
   }
   if ((m.source === "automation" || m.source === "campaign" || m.source === "zapier" || m.source === "team_alert") && settings.automationPausedAt) {

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Building2, Clock, Gauge, Info, Phone, PlugZap, UserRound } from "lucide-react";
 import { PROVIDER_INFO, WA_CAMPAIGN_MAX } from "@app/shared/whatsapp";
 import { ConfirmDialog } from "@/components/AppUi";
-import { ChannelPanel, Fact, FactList } from "./MarketingKit";
+import { WA_CAPABILITIES } from "@app/shared/whatsappMarketing";
+import { ChannelPanel, Fact, FactList, ROW, TableCard, TableHead, TD, Th } from "./MarketingKit";
 import { Badge } from "@/components/dashboard/Primitives";
 import { Card } from "@/components/PageKit";
 import { Alert } from "@/components/ui";
@@ -144,6 +145,25 @@ export function Settings({ base, overview, reload }: { base: string; overview: W
       <Card id="wa-settings" title="Messaging settings">
         <SettingsForm base={base} overview={overview} onSaved={reload} />
       </Card>
+
+      <TableCard id="wa-capabilities" title="Linked phone or Cloud API: what each can do" aside="A linked phone doesn't have the Cloud API's template reviews or official delivery guarantees.">
+        <table className="w-full min-w-[40rem] text-sm">
+          <TableHead>
+            <Th>Feature</Th>
+            <Th>Linked phone (QR)</Th>
+            <Th>Cloud API</Th>
+          </TableHead>
+          <tbody>
+            {WA_CAPABILITIES.map((c) => (
+              <tr key={c.feature} className={ROW}>
+                <td className={`${TD} font-medium`}>{c.feature}</td>
+                <td className={`${TD} ${conn?.provider === "qr" ? "" : "text-muted"}`}>{c.qr}</td>
+                <td className={`${TD} ${conn?.provider === "cloud_api" ? "" : "text-muted"}`}>{c.cloud_api}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableCard>
 
       <Card id="wa-about" title="About this service">
         <p className="flex gap-2 text-sm text-muted">

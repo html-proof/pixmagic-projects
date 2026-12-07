@@ -36,6 +36,7 @@ import { adsGoogleDemoRoutes } from "./routes/adsGoogleDemo.js";
 import { integrationsRoutes } from "./routes/integrations.js";
 import { metaWebhookRoutes } from "./routes/metaWebhooks.js";
 import { whatsappRoutes } from "./routes/whatsapp.js";
+import { whatsappMarketingRoutes } from "./routes/whatsappMarketing.js";
 import { whatsappWebhookRoutes } from "./routes/whatsappWebhook.js";
 import { staffRoutes } from "./routes/staff.js";
 import { staffAttendanceRoutes } from "./routes/staffAttendance.js";
@@ -255,6 +256,7 @@ export function buildApp(deps: Deps): App {
   // Meta's deauthorize and data deletion callbacks: /webhooks/*, so CSRF- and global-limit-exempt above.
   metaWebhookRoutes(app, deps);
   whatsappRoutes(app, deps);
+  whatsappMarketingRoutes(app, deps);
   whatsappWebhookRoutes(app, deps);
   staffRoutes(app, deps);
   staffAttendanceRoutes(app, deps);

@@ -91,9 +91,8 @@ test("an owner links a phone, configures, verifies their number and sees WhatsAp
   await expect(page.getByText("Connected").first()).toBeVisible();
 });
 
-test("the linked phone's own number is verified without a code, and the page says where its tests land", async ({ page }) => {
-  await ownerWithStore(page);
-  const linked = `614${String(Date.now()).slice(-8)}`;
+/** Steps 1-3: a phone linked by its QR code, and the settings saved (marketing messages on, if asked). */
+async function linkPhone(page: Page, linked: string, opts: { marketing?: boolean } = {}) {
   await page.goto("/dashboard/whatsapp-automation");
   await page.getByRole("radio", { name: /Link a WhatsApp phone with a QR code/ }).check();
   await page.getByRole("checkbox", { name: /the way WhatsApp Web does/ }).check();
@@ -103,7 +102,14 @@ test("the linked phone's own number is verified without a code, and the page say
   await control("scan", { phone: linked });
   await expect(page.getByRole("heading", { name: "3. Configure" })).toBeVisible({ timeout: 15_000 });
   await page.getByRole("radio", { name: /Customers told at checkout/ }).check();
+  if (opts.marketing) await page.getByRole("checkbox", { name: /Send marketing messages/ }).check();
   await page.getByRole("button", { name: "Save and continue" }).click();
+}
+
+test("the linked phone's own number is verified without a code, and the page says where its tests land", async ({ page }) => {
+  await ownerWithStore(page);
+  const linked = `614${String(Date.now()).slice(-8)}`;
+  await linkPhone(page, linked);
 
   await page.getByLabel("Your WhatsApp number").fill(`+${linked}`);
   await page.getByRole("button", { name: "Send code" }).click();
@@ -129,6 +135,57 @@ test("the linked phone's own number is verified without a code, and the page say
   await page.getByRole("dialog", { name: "Delete this message from the history?" }).getByRole("button", { name: "Delete message" }).click();
   await expect(page.getByText("Message deleted from the history.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "No messages" })).toBeVisible();
+});
+
+test("the guided setup switches cart reminders on in test mode, and the marketing pages show only real figures", async ({ page }) => {
+  await ownerWithStore(page);
+  const linked = `614${String(Date.now()).slice(-8)}`;
+  await linkPhone(page, linked, { marketing: true });
+  await page.getByLabel("Your WhatsApp number").fill(`+${linked}`);
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page.getByText(/^Verified: \+61/)).toBeVisible();
+  await page.getByRole("button", { name: "Send test to my number" }).click();
+  await expect.poll(async () => (await sendsTo(linked)).length, { timeout: 30_000 }).toBe(1);
+  await control("report", { id: (await sendsTo(linked))[0]!.id, status: "SERVER_ACK" });
+  await expect(page.getByRole("heading", { name: "WhatsApp Automation is set up" })).toBeVisible({ timeout: 20_000 });
+
+  // The five steps: connected already, so it opens on the choice; two reminders, an hour and a day after.
+  await page.goto("/dashboard/whatsapp-automation?tab=start");
+  await expect(page.getByRole("heading", { name: "2. Choose what to set up" })).toBeVisible();
+  await page.getByRole("button", { name: /Recover abandoned carts/ }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("heading", { name: "3. Customize the message" })).toBeVisible();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("heading", { name: "4. Audience and timing" })).toBeVisible();
+  await page.getByRole("button", { name: "Next" }).click();
+  const flows = page.getByTestId("wa-qs-flow");
+  await expect(flows).toHaveCount(2);
+  await expect(flows.first()).toContainText(/Wait\s*1 hour/);
+  await expect(flows.nth(1)).toContainText(/Wait\s*1 day/);
+  await page.getByRole("button", { name: "Create and switch on (test mode)" }).click();
+  await expect(page.getByRole("heading", { name: "All set" })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("link", { name: "Open Automations" }).click();
+  const autos = page.getByTestId("wa-automations");
+  await expect(autos.getByTestId("wa-automation-flow")).toHaveCount(2);
+  await expect(autos).toContainText("Cart reminder (last call)");
+  await expect(autos.getByTestId("wa-automation-flow").filter({ hasText: "1 day" })).toContainText(/Send\s*“Cart reminder \(last call\)”/);
+  await expect(autos.getByText("Test mode")).toHaveCount(2);
+
+  // A store with no checkouts or sales yet: zeros and plain words, nothing made up.
+  await page.goto("/dashboard/whatsapp-automation?tab=carts");
+  await expect(page.getByTestId("wa-carts-left")).toContainText("0");
+  await expect(page.getByText("No checkouts in this period.")).toBeVisible();
+  await page.goto("/dashboard/whatsapp-automation?tab=festivals");
+  await expect(page.getByTestId("wa-occasion").filter({ hasText: "Christmas" }).first()).toBeVisible();
+  await page.goto("/dashboard/whatsapp-automation?tab=segments");
+  await expect(page.getByRole("heading", { name: "Ready-made segments" })).toBeVisible();
+  await page.goto("/dashboard/whatsapp-automation?tab=visitors");
+  await expect(page.getByTestId("wa-visitors")).toContainText("can't be messaged");
+  await page.goto("/dashboard/whatsapp-automation?tab=analytics");
+  await expect(page.getByTestId("wa-an-sent")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Orders credited to WhatsApp" })).toBeVisible();
+  await page.goto("/dashboard/whatsapp-automation?tab=history");
+  await expect(page.getByText("Nothing has triggered an automation yet.")).toBeVisible();
 });
 
 test("with bizinsights' WhatsApp service switched off, the page says so instead of calling it an outage", async ({ page }) => {

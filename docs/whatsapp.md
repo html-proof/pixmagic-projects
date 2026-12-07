@@ -147,7 +147,7 @@ provider), so the running task moves at once.
 | Part | Code |
 | --- | --- |
 | Pure rules: providers and their disclosures, statuses, consent, templates and variables, triggers and conditions, audiences, limits, the setup's steps | `packages/shared/src/whatsapp.ts` (`@app/shared/whatsapp`) |
-| Tables (12, all with RLS on `workspace_id`) | `packages/db/prisma/schema.prisma` (`Wapp*`, `wapp_*`); migration `20261026120000_whatsapp_evolution` |
+| Tables (17, all with RLS on `workspace_id`) | `packages/db/prisma/schema.prisma` (`Wapp*`, `wapp_*`); migrations `20261026120000_whatsapp_evolution`, `20261207120000_whatsapp_marketing` |
 | Evolution API client (timeouts, retries for reads only, typed errors, Zod-checked answers) | `packages/core/src/whatsapp/evolution.ts` |
 | Connecting, pairing, connection events, reconnect, disconnect, the reconcile | `whatsapp/connection.ts`; the Cloud API: `whatsapp/cloud.ts` |
 | Contacts, consent, the do-not-message list | `whatsapp/contacts.ts` |
@@ -163,16 +163,23 @@ provider), so the running task moves at once.
 | Jobs | `apps/worker/src/handlers/integrations.ts` (`runWhatsappJob`), `apps/worker/src/index.ts` (queue, sweep) |
 | Evolution's database (role, database, nightly prune) | `apps/aws/src/evolutionDb.ts`, the cron's `evolution-db` action |
 | Infrastructure | `infra/cdk/lib/whatsapp-stack.ts` (stack `InsightsWhatsapp-<env>`), secrets in `data-stack.ts`, queue/env/alarms in `app-stack.ts` |
+| Marketing rules: festivals and their dates, campaign objectives and statuses, store links, purchase credit, segments' presets, the builder's waits and checks, the quick start's recipes, what each connection can do | `packages/shared/src/whatsappMarketing.ts` (`@app/shared/whatsappMarketing`) |
+| Tracked links; carts and credit for purchases; segments, the calendar, carts list, visitors, history, timeline, analytics | `whatsapp/links.ts`; `whatsapp/attribution.ts`; `whatsapp/marketing.ts` |
+| Marketing API (results, calendar, segments) and the public link address `GET /l/:token` | `apps/api/src/routes/whatsappMarketing.ts` |
 | Dashboard | `apps/web/src/app/(app)/dashboard/whatsapp-automation/page.tsx`, `apps/web/src/components/whatsapp/*` |
 | Local service | `docker-compose.yml`, profile `whatsapp` (`docker compose --profile whatsapp up -d evolution`) |
 
 ## The page
 
-One page, its tabs in `?tab=`. Until the setup is done it opens on **Setup**; afterwards on
-**Overview**. Every state on it comes from the API, which asks the provider: nothing says
+One page, its tabs in `?tab=`, grouped in the side menu under Start (Overview, Get started,
+WhatsApp connection), Reach customers (Automations, Campaigns, Festival marketing, Abandoned carts,
+Templates), Customers (Customers, Segments, Website visitors), Results (Analytics, Automation
+history, Messages) and Settings. Until the setup is done it opens on **WhatsApp connection**
+(`?tab=setup`, called "Setup" before 2026-12-07); afterwards on **Overview**. The marketing tabs are
+described under [Marketing](#marketing). Every state on it comes from the API, which asks the provider: nothing says
 "connected", "sent" or "delivered" before WhatsApp did, and no figure is made up.
 
-- **Setup**, four steps, each marked done from stored facts:
+- **WhatsApp connection** (`?tab=setup`), four steps, each marked done from stored facts:
   1. **Connect**: the two ways, side by side, with what each gives and its limits; the QR way needs
      the "I understand" box ticked.
   2. **Authorize**: the QR code Evolution got from WhatsApp (a PNG data URL, polled every 3 seconds
@@ -211,6 +218,169 @@ One page, its tabs in `?tab=`. Until the setup is done it opens on **Setup**; af
   opt-out given another way, the do-not-message list.
 - **Settings**: Step 3's settings, Pause all automation / Resume, Reconnect, Disconnect, and
   Evolution API's licence notice.
+
+## Marketing
+
+Added 2026-12-07, on top of everything above (nothing of it was rebuilt or turned off): guided
+setup, abandoned carts, festival campaigns, segments, website visitors, analytics with credit for
+purchases, automation history and a customer timeline. A merchant's guide is
+[whatsapp-marketing-guide.md](whatsapp-marketing-guide.md).
+
+### What was there, and what was missing (the audit of 2026-12-07)
+
+Already working and kept as it was: both ways to connect (QR through Evolution, Meta's Cloud API),
+the four-step setup, encrypted secrets and contacts (`waEncrypt`, per-store keys, hashed numbers),
+the per-connection webhook JWT, consent and its history, STOP/START, the do-not-message list,
+automations from Shopify's events (once per subject, test mode first, stale events skipped, every
+skip with its reason), templates with Meta's review on the Cloud API, campaigns with the exact count
+confirmed, the message history, retention, `customers/redact`, the data request, tenant isolation
+(RLS + workspace checks), roles (`marketing.campaigns`, `stores:manage`, `customers.contact`),
+rate limits and audit records.
+
+| Gap | Severity | Now |
+| --- | --- | --- |
+| No way to tell whether WhatsApp earned anything: no purchase was ever connected to a message | High | Credit for purchases (below), on Analytics, each campaign and each automation |
+| Abandoned checkouts weren't listed; nothing said which were recovered or what they were worth | High | Abandoned carts tab, recovered revenue |
+| A campaign couldn't be paused, had no objective, discount code, link or cost; a draft waiting for Meta's review read as a plain draft | High | Pause and resume; objective, occasion, code, link, cost; "Waiting for Meta's approval" and "Failed" as shown statuses |
+| No festival or seasonal planning | Medium | Festival marketing tab: calendar, starter messages, the store's own events |
+| No saved audiences; audiences couldn't use what was bought, a left checkout or engagement | Medium | Segments, and four more audience rules |
+| Runs were only visible per automation; no customer view across messages, consent, carts and orders | Medium | Automation history; the customer timeline |
+| Setting up took knowing triggers and templates | Medium | Get started: five steps and seven recipes |
+| Templates had no purpose; the page didn't say what a linked phone can't do | Low | Template purposes and a filter; Settings shows each connection's abilities |
+| Waits were typed as numbers | Low | One-tap waits (right away, 30 minutes, 1, 6, 24 hours) and the When → Wait → Check → Send line |
+| Shopify's anonymous storefront visitors weren't shown beside WhatsApp | Low | Website visitors tab (anonymous counts only, see below) |
+
+Not built (named on the page where it matters, never shown as working): product images in
+messages, tagging customers in Shopify, WhatsApp's interactive buttons and lists, triggers for a
+delivered or returned order (Shopify's fulfillment-event and returns webhooks aren't subscribed
+yet), a separate KMS key per store
+(the keys stay `TOKEN_ENCRYPTION_KEYS`, as the encryption audit of 2026-12-06 decided), and sending
+to anonymous visitors (impossible by design).
+
+### Get started (`?tab=start`)
+
+Five steps: **Connect WhatsApp** (done when connected; links to the connection's steps), **Choose**
+one of seven recipes (`WA_RECIPES`: recover abandoned carts, welcome new customers, order updates,
+Christmas, New Year, a new product, win back past customers; a festival from the calendar adds its
+own), **Customize the message** (the starters, checked as they're typed, with a preview),
+**Audience and timing** (waits per stage; a campaign's segment) and **Review and activate**, which
+shows each stage as When → Wait → Check → Send. It then creates the templates (submitted to Meta on
+the Cloud API) and either the automations, **switched on in test mode** (if the setup isn't finished
+it says each one was saved but not switched on, and why), or the campaign **as a draft**: nothing is
+sent to a customer from this tab.
+
+### Abandoned carts (`?tab=carts`)
+
+`wapp_carts` holds the checkouts a cart reminder knows about, recorded only while a
+"checkout is left unfinished" automation is on (`cartsRecorded`), and only checkouts with a phone
+number: an anonymous checkout is never kept. One row per checkout (`checkouts/create` and
+`/update`, newest change wins, a finished cart stays finished). A cart is:
+
+- **recovered** when its order (or `completed_at`) came after a cart reminder **reached WhatsApp**
+  (`accepted` or later, not in test mode);
+- **completed** when it was finished before any reminder went (not counted as recovered);
+- **open** otherwise.
+
+Several stages are several automations on the same trigger (the recipe makes two: an hour, then a
+day); each runs once per checkout, and finishing the checkout or opting out cancels what still
+waits. The tab shows carts left, recovered, recovered revenue (orders credited with
+`recovered_cart`), link clicks, and each cart's reminders with their status.
+
+### Tracked links and credit for purchases
+
+With **Count clicks on links in messages** on (Settings, `track_links`, off by default), a cart
+reminder's `{{checkout_url}}` and a campaign's `{{campaign_link}}` go out as
+`API_URL/l/<token>`, one per message (`links.ts`). The token is 128 random bits, stored only as a
+SHA-256 hash; the target is encrypted per store; the link works 30 days, then shows "This link has
+expired" (410). Opening it forwards (302, `no-store`, `no-referrer`) to the checkout (Shopify's own
+https link) or a page of the store **on its myshopify.com address** (`storeLinkTarget`: a link to any
+other host keeps only its path), so it can never send a customer elsewhere. Only a person's GET counts
+a click: WhatsApp's own preview, other apps' previews, crawlers and HTTP libraries are forwarded
+without counting (`isLinkPreviewAgent`). The address is public (rate-limited per IP, `waLinkIp`).
+Test-mode messages never get a tracked link.
+
+`orders/create` credits an order to a WhatsApp marketing message, at most once per order
+(`wapp_conversions`, unique on the order), choosing the strongest:
+
+1. **Directly from a campaign** (`discount_code`): the order used the code of a campaign the
+   customer was sent (any case);
+2. **Through a tracked link** (`tracked_link`): the customer opened the message's link before
+   ordering;
+3. **After a message (not attributed)** (`after_message`): the customer ordered within 7 days of a
+   marketing message that reached WhatsApp, with neither.
+
+Only 1 and 2 are counted as WhatsApp's revenue ("confident"); 3 is always shown apart and labelled as
+possibly unrelated. An order is matched to a customer by the hash of its numbers or its Shopify
+customer id; `orders/cancelled` takes it out of the figures (the row stays, marked). Return on spend
+is confident revenue divided by the cost the merchant typed for a campaign (Meta's charges aren't
+reported to bizinsights).
+
+### Campaigns
+
+New fields: objective, occasion (a festival or the store's own event), discount code (needed when
+the template has `{{discount_code}}`; create it in Shopify, bizinsights doesn't), link (a page of the
+store) and cost. **Pause** (a scheduled or sending campaign) holds every message not yet sent
+(`campaign_paused`) and **Resume** times them again from now at the same pace, each still checked
+for consent, opt-out, limits and sending hours when it goes; a campaign paused 14 days is cancelled
+by the sweep (its offer would be stale). Shown statuses (`campaignDisplay`): Draft, Waiting for
+Meta's approval (a Cloud API draft whose template is in review), Scheduled, Sending, Paused,
+Completed, Failed (stopped because its template became unusable, or finished with nothing sent and
+something failed), Cancelled. Campaigns still go only to customers who agreed to marketing, from a
+linked phone at most 250 and paced.
+
+### Festival marketing (`?tab=festivals`)
+
+The next 12 months: New Year, Valentine's Day, Easter, Vishu, Mother's Day, Father's Day, Onam,
+Diwali, Black Friday, Cyber Monday and Christmas, each with its date, a starter message and the
+campaigns planned for it, plus the store's own events (`wapp_occasions`, once or every year).
+Dates are computed (`occasionDate`): Easter by the Gregorian computus; Mother's Day the 2nd Sunday of
+May (UK and Ireland: Mothering Sunday, three weeks before Easter); Father's Day the 3rd Sunday of
+June (Australia and New Zealand: the 1st Sunday of September), by the country the store's time zone
+says; Black Friday the day after the 4th Thursday of November. Lunar festivals are **marked
+approximate** and known only for checked years (Diwali 2026-2029, Onam 2026-2027, from Drik
+Panchang and public-holiday lists, checked 2026-12-07); in other years the calendar shows them
+without a date and the merchant sets it. Vishu is shown as 14 April, approximate (some years the
+15th). "Plan a campaign" opens Get started with that festival's recipe.
+
+### Segments (`?tab=segments`)
+
+Saved audiences (`wapp_segments`, at most 50 per store, unique names), each with its current size;
+six ready-made ones (new, returning, 3+ orders, nothing in 90 days, left a checkout this week,
+engaged on WhatsApp in 30 days). Audiences gained: bought a product (by name, from the store's
+orders through `wapp_contacts.customer_key`), left a checkout in the last N days, replied or read in
+the last N days, not messaged for N days. A segment never widens who can be messaged: every audience
+is still only customers who agreed to marketing and haven't opted out.
+
+### Website visitors (`?tab=visitors`)
+
+Needs "View conversion" (`analytics.conversion`, the Shopping Funnel's permission) as well. Counts
+from bizinsights' Shopify pixel: visits, returning browsers, how far visits got, checkouts left,
+products added and not bought. **Visitors are anonymous** (a random browser id, only when the shopper
+allowed analytics): bizinsights never learns who they are or their number, so nothing here can be
+messaged, and the tab says so. A shopper becomes reachable only by giving their number at checkout
+(then they are a cart) or writing to the store, and only with consent.
+
+### Analytics, history and the timeline
+
+**Analytics** (`?tab=analytics`, 7–365 days): messages that reached WhatsApp, delivered, read,
+failed, replies and opt-outs; a day-by-day chart; orders credited by kind; per campaign sent, read
+rate, revenue and return on spend; per automation runs, skips and revenue. **Automation history**
+(`?tab=history`): every run of every automation, filterable, with why it didn't send. The **customer
+timeline** (Customers' Timeline button, and from a cart; needs "View contact information"): messages
+both ways, consent changes, carts, orders and their credit, link clicks and messages not sent, newest
+first (at most 300).
+
+### Who may do what, and privacy
+
+Reading any of it needs "View campaigns"; the visitors also "View conversion"; a timeline or a
+cart's customer "View contact information". Saving segments and events, pausing and resuming: the
+store's owners and admins, signed in. Each new table carries `workspace_id` with RLS, every query
+names the store, and a store's ids answer 404 to another workspace. Segments, events, pause and
+resume are audited. A tracked link keeps no customer data; carts keep the number masked and the
+products and total; `customers/redact` deletes a customer's carts, links and credits, and the
+orders it names; the data request exports their carts and credited orders. Retention: tracked links
+a week past expiry, carts as long as automation runs (90 days), credits as long as message records
+(365 days).
 
 ## Connecting
 
@@ -377,7 +547,9 @@ store can't receive (the App Store app before Shopify approves protected custome
 ## Data and retention
 
 Tables (`wapp_*`): connections, settings, templates, contacts, consent events, suppressions,
-messages, message events, webhook events, automations, automation runs, campaigns. Message texts are
+messages, message events, webhook events, automations, automation runs, campaigns; and since
+2026-12-07 segments, occasions (the store's own calendar events), links, carts and conversions
+([Marketing](#marketing) says what each keeps and for how long). Message texts are
 kept for the store's retention (default 90 days, 7–365), then only the record; records 365 days and automation runs 90 days (what the privacy policy says);
 a webhook event's body until it is applied (the row 7 days, a set-aside one 30); attachments until
 sent. Evolution's own database
@@ -522,6 +694,12 @@ now"); people with a role (admins, developers, testers) can connect their own bu
    working where it was; no store had connected through it.
 4. Nothing of the previous design is copied over: its tokens (at Nango) and secrets are not reused.
    A store that had connected there would connect again; none had.
+5. Migration `20261207120000_whatsapp_marketing` (2026-12-07) is additive too: five new tables with
+   RLS, and new columns that are nullable or have a default (`wapp_templates.purpose`,
+   `wapp_settings.track_links` false, `wapp_contacts.customer_key`, and the campaigns' objective,
+   occasion, discount code, link, cost and `paused_at`). `deploy.sh` applies it before the release
+   starts; the previous release ignores the new columns and tables, so rolling back needs no
+   down-migration. No setting is needed on the server: tracked links use `API_URL`, which it has.
 
 ## The old tables
 
@@ -569,8 +747,17 @@ disconnecting. The worker test covers the queue (duplicate deliveries, retries, 
 the sweep (uncertain sends, the reconcile, the service down, 48 hours down, retention). The CDK test
 covers the stack (pinned image, private, secrets only by reference, the database's CA).
 
+Marketing: `packages/shared/test/whatsappMarketing.test.ts` (festival dates, Easter, store links,
+link previews, campaign statuses, credit order, waits, the recipes' starters) and
+`apps/api/test/whatsappMarketing.test.ts` (tracked links counted for people and not previews,
+expired and unknown links, credit by code then link then "after a message", a retried order credited
+once, a cancelled order leaving the figures, carts recorded only while a cart reminder runs and
+"recovered" only when a reminder reached the customer first, pause and resume, segments, the
+calendar, the timeline, tenant isolation and viewers).
+
 In a real browser, with `apps/web/e2e/evolution-stub.mjs` as Evolution:
-`apps/web/e2e/whatsapp.spec.ts` (the four steps end to end).
+`apps/web/e2e/whatsapp.spec.ts` (the four steps end to end; the guided setup switching cart
+reminders on in test mode; each marketing tab of a store with no sales yet).
 
 With a real phone: run Evolution locally (`docker compose --profile whatsapp up -d evolution`, or the
 deployed one), link a spare number, send to your own number only. Don't message real customers while

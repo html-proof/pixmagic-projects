@@ -13,6 +13,7 @@ import {
   type WaTemplateCategory,
   type WaValues,
 } from "@app/shared/whatsapp";
+import { WA_MARKETING_STARTERS, WA_OCCASIONS, WA_OCCASION_INFO, WA_STARTER_PURPOSE, WA_TEMPLATE_PURPOSES, WA_TEMPLATE_PURPOSE_LABEL, type WaTemplatePurpose } from "@app/shared/whatsappMarketing";
 import { ConfirmDialog, Dialog, Skeleton } from "@/components/AppUi";
 import { LoadError } from "@/components/LoadError";
 import { Chip, SoftBox } from "./MarketingKit";
@@ -39,9 +40,17 @@ interface Draft {
   category: WaTemplateCategory;
   body: string;
   active: boolean;
+  purpose: WaTemplatePurpose | null;
 }
 
-const blank: Draft = { name: "", category: "transactional", body: "", active: true };
+const blank: Draft = { name: "", category: "transactional", body: "", active: true, purpose: null };
+
+/** Every ready-made message: the general ones, the marketing ones and each festival's. */
+const STARTERS = [
+  ...WA_STARTER_TEMPLATES.map((s) => ({ ...s, purpose: WA_STARTER_PURPOSE[s.key] ?? null })),
+  ...WA_MARKETING_STARTERS.map((s) => ({ ...s, purpose: WA_STARTER_PURPOSE[s.key] ?? null })),
+  ...WA_OCCASIONS.map((k) => ({ key: k, name: WA_OCCASION_INFO[k].template.name, category: "marketing" as const, body: WA_OCCASION_INFO[k].template.body, purpose: "festival" as const })),
+];
 
 export function Templates({ base, overview, reload }: { base: string; overview: WaOverview; reload: () => void }) {
   const list = useApi<WaTemplatesResponse>(`${base}/templates`);
@@ -49,6 +58,7 @@ export function Templates({ base, overview, reload }: { base: string; overview: 
   const [choosing, setChoosing] = useState(false);
   const cloud = overview.connection?.provider === "cloud_api";
   const manage = overview.can.manage;
+  const [purpose, setPurpose] = useState("");
 
   const refresh = () => {
     void list.reload();
@@ -76,14 +86,33 @@ export function Templates({ base, overview, reload }: { base: string; overview: 
         }
       />
     );
-  else
+  else {
+    const used = WA_TEMPLATE_PURPOSES.filter((p) => list.data!.templates.some((t) => t.purpose === p));
+    const shown = list.data.templates.filter((t) => !purpose || (purpose === "none" ? !t.purpose : t.purpose === purpose));
     body = (
-      <ul className="grid gap-4 lg:grid-cols-2">
-        {list.data.templates.map((t) => (
-          <TemplateRow key={t.id} t={t} cloud={cloud} manage={manage} onEdit={() => setDraft({ id: t.id, name: t.name, category: t.category, body: t.body, active: t.active })} base={base} onChanged={refresh} />
-        ))}
-      </ul>
+      <>
+        {used.length > 0 && (
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-muted">Show</span>
+            <select className="input h-9 w-auto py-1" value={purpose} onChange={(e) => setPurpose(e.target.value)} aria-label="What templates are for">
+              <option value="">Every template</option>
+              {used.map((p) => (
+                <option key={p} value={p}>
+                  {WA_TEMPLATE_PURPOSE_LABEL[p]}
+                </option>
+              ))}
+              <option value="none">Purpose not set</option>
+            </select>
+          </label>
+        )}
+        <ul className="grid gap-4 lg:grid-cols-2">
+          {shown.map((t) => (
+            <TemplateRow key={t.id} t={t} cloud={cloud} manage={manage} onEdit={() => setDraft({ id: t.id, name: t.name, category: t.category, body: t.body, active: t.active, purpose: t.purpose })} base={base} onChanged={refresh} />
+          ))}
+        </ul>
+      </>
     );
+  }
 
   return (
     <div className="space-y-4">
@@ -142,6 +171,7 @@ function TemplateRow({ t, cloud, manage, onEdit, base, onChanged }: { t: WaTempl
           <h3 className="truncate font-semibold">{t.name}</h3>
           <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
             <Badge tone={t.category === "marketing" ? "warn" : "neutral"}>{WA_CATEGORY_INFO[t.category]?.label ?? t.category}</Badge>
+            {t.purposeLabel && <Chip>{t.purposeLabel}</Chip>}
             <Badge tone={t.active ? "good" : "neutral"}>{t.active ? "Active" : "Switched off"}</Badge>
             {cloud && <Badge tone={META_TONE[t.meta?.status ?? ""] ?? "neutral"}>Meta: {metaLabel(t.meta?.status ?? null)}</Badge>}
             <span>Updated {fmtAgo(t.updatedAt)}</span>
@@ -219,11 +249,14 @@ function StarterDialog({ onClose, onPick }: { onClose: () => void; onPick: (d: D
             <span className="block text-xs text-muted">Write your own from scratch.</span>
           </button>
         </li>
-        {WA_STARTER_TEMPLATES.map((s) => (
+        {STARTERS.map((s) => (
           <li key={s.key}>
-            <button type="button" className="w-full rounded bg-home-soft px-3 py-2 text-left text-sm transition outline-none hover:bg-home-soft-hover focus-visible:ring-2 focus-visible:ring-accent" onClick={() => onPick({ name: s.name, category: s.category, body: s.body, active: true })}>
+            <button type="button" className="w-full rounded bg-home-soft px-3 py-2 text-left text-sm transition outline-none hover:bg-home-soft-hover focus-visible:ring-2 focus-visible:ring-accent" onClick={() => onPick({ name: s.name, category: s.category, body: s.body, active: true, purpose: s.purpose })}>
               <span className="font-medium">{s.name}</span>
-              <span className="ml-2 text-xs text-muted">{WA_CATEGORY_INFO[s.category].label}</span>
+              <span className="ml-2 text-xs text-muted">
+                {WA_CATEGORY_INFO[s.category].label}
+                {s.purpose ? ` · ${WA_TEMPLATE_PURPOSE_LABEL[s.purpose]}` : ""}
+              </span>
               <span className="mt-0.5 block truncate text-xs text-muted">{s.body}</span>
             </button>
           </li>
@@ -259,7 +292,7 @@ function TemplateEditor({ base, draft, samples, cloud, onClose, onSaved }: { bas
 
   const save = () =>
     run("save", "save the template", async () => {
-      const payload = { name: d.name.trim(), category: d.category, body: d.body, active: d.active };
+      const payload = { name: d.name.trim(), category: d.category, body: d.body, active: d.active, purpose: d.purpose };
       if (d.id) await api(`${base}/templates/${d.id}`, { method: "PUT", body: payload });
       else await api(`${base}/templates`, { method: "POST", body: payload });
       onSaved();
@@ -282,6 +315,19 @@ function TemplateEditor({ base, draft, samples, cloud, onClose, onSaved }: { bas
           </label>
           <input id="wa-tpl-name" className="input" maxLength={80} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="Order confirmation" />
           <p className="mt-1 text-xs text-muted">Only your team sees it.</p>
+        </div>
+        <div className="sm:max-w-xs">
+          <label className="label" htmlFor="wa-tpl-purpose">
+            What it&apos;s for
+          </label>
+          <select id="wa-tpl-purpose" className="input" value={d.purpose ?? ""} onChange={(e) => setD({ ...d, purpose: (e.target.value || null) as WaTemplatePurpose | null })}>
+            <option value="">Not set</option>
+            {WA_TEMPLATE_PURPOSES.map((p) => (
+              <option key={p} value={p}>
+                {WA_TEMPLATE_PURPOSE_LABEL[p]}
+              </option>
+            ))}
+          </select>
         </div>
         <fieldset>
           <legend className="label">Kind of message</legend>
