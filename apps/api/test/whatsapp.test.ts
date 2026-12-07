@@ -825,6 +825,7 @@ describe("who may see and do what", () => {
       ["POST", "/campaigns", {}],
       ["POST", "/campaigns/estimate", { audience: {} }],
       ["POST", "/suppressions", { phone: CUSTOMER, scope: "all" }],
+      ["DELETE", `/messages/${msg.id}`, undefined],
     ] as const) {
       expect((await o.call(method, path, payload, v.headers)).statusCode, `${method} ${path}`).toBe(403);
     }
@@ -859,9 +860,65 @@ describe("who may see and do what", () => {
       ["POST", "/connection/reconnect", undefined],
       ["PUT", "/settings", SETTINGS],
       ["POST", "/templates", { name: "x", category: "transactional", body: "x" }],
+      ["DELETE", "/messages/anything", undefined],
     ] as const) {
       expect((await o.call(method, path, payload, link)).statusCode, `${method} ${path}`).toBe(403);
     }
+  });
+});
+
+describe("deleting a message from the history", () => {
+  it("removes bizinsights' copy for a manager, audits it, keeps counting it, and asks nothing of WhatsApp", async () => {
+    const o = await owner();
+    const name = await connect(o);
+    await configure(o);
+    const png = QR_PNG.split(",")[1]!;
+    const sent = ok(await o.call("POST", "/messages", { phone: CUSTOMER, reason: "order_update", text: "Your receipt", idempotencyKey: "del-00000001", customerAsked: true }), 201).message;
+    await drain();
+    await deliver(inbound(name, CUSTOMER, "Thanks!"));
+    await drain();
+    const before = ok(await o.call("GET", "/messages")).messages;
+    expect(before.map((m: { direction: string }) => m.direction).sort()).toEqual(["in", "out"]);
+    const received = before.find((m: { direction: string }) => m.direction === "in");
+    const sentToday = ok(await o.call("GET")).limits.sentToday;
+    const providerCalls = evo.calls.length;
+
+    // A queued message would still go: it can't be deleted until it has.
+    const waiting = ok(await o.call("POST", "/messages", { phone: CUSTOMER, reason: "order_update", text: "Later", idempotencyKey: "del-00000002", attachment: { name: "r.png", mime: "image/png", data: png } }), 201).message;
+    expect(ok(await o.call("DELETE", `/messages/${waiting.id}`), 409).error).toBe("still_sending");
+    await drain();
+    expect(await ctx.deps.payloads.get(`wapp-media/${waiting.id}`)).toBeNull();
+
+    // A sent message and a customer's message both go from the history, list and detail.
+    expect(ok(await o.call("DELETE", `/messages/${sent.id}`))).toEqual({ ok: true });
+    expect(ok(await o.call("DELETE", `/messages/${received.id}`))).toEqual({ ok: true });
+    const ids = ok(await o.call("GET", "/messages")).messages.map((m: { id: string }) => m.id);
+    expect(ids).toEqual([waiting.id]);
+    expect(ok(await o.call("GET")).recent.map((m: { id: string }) => m.id)).toEqual([waiting.id]);
+    expect(ok(await o.call("GET", `/messages/${sent.id}`), 404).error).toBe("not_found");
+    // Twice is not found, and audited once.
+    expect(ok(await o.call("DELETE", `/messages/${sent.id}`), 404).error).toBe("not_found");
+    expect((await o.call("POST", `/messages/${sent.id}/retry`)).statusCode).toBe(404);
+
+    // The row stays, without what it said, so the limits and figures still count it.
+    const row = await systemDb.wappMessage.findUniqueOrThrow({ where: { id: sent.id } });
+    expect(row).toMatchObject({ previewEnc: null, payloadEnc: null, deletedByUserId: o.user.id, status: "accepted" });
+    expect(row.deletedAt).toBeInstanceOf(Date);
+    expect(ok(await o.call("GET")).limits.sentToday).toBe(sentToday + 1);
+    const logged = await systemDb.auditLog.findMany({ where: { workspaceId: o.ws, action: "whatsapp.message_deleted" }, orderBy: { createdAt: "asc" } });
+    expect(logged.map((l) => [l.targetId, l.actorUserId])).toEqual([
+      [sent.id, o.user.id],
+      [received.id, o.user.id],
+    ]);
+    expect(JSON.stringify(logged)).not.toMatch(/Your receipt|Thanks|412345678/);
+    // Our copy only: nothing was deleted at the provider.
+    expect(evo.calls.slice(providerCalls).filter((c) => c.method === "DELETE" || /delete/i.test(c.path))).toEqual([]);
+
+    // Another store's message is not found from this one.
+    const b = await owner("b", "b@other.test");
+    expect((await ctx.app.inject({ method: "DELETE", url: `/workspaces/${b.ws}/stores/${b.store.id}/whatsapp/messages/${waiting.id}`, headers: b.headers })).statusCode).toBe(404);
+    expect((await ctx.app.inject({ method: "DELETE", url: `${o.base}/messages/${waiting.id}`, headers: b.headers })).statusCode).toBe(404);
+    expect(await systemDb.wappMessage.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({ deletedAt: null });
   });
 });
 

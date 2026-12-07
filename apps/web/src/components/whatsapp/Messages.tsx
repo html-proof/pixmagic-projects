@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Paperclip, Send } from "lucide-react";
+import { Paperclip, Send, Trash2 } from "lucide-react";
 import { ROW, TableCard, TableHead, TD, Th } from "./MarketingKit";
 import { FigureTile } from "@/components/PageKit";
 import { WA_ATTACHMENT_MAX_BYTES, WA_ATTACHMENT_TYPES, WA_SEND_REASONS, WA_SEND_REASON_INFO, WA_TEXT_MAX, type WaSendReason } from "@app/shared/whatsapp";
-import { Dialog, Skeleton } from "@/components/AppUi";
+import { ConfirmDialog, Dialog, Skeleton } from "@/components/AppUi";
 import { Drawer, plural, usePagedList } from "./ListUi";
 import { Alert, EmptyState } from "@/components/ui";
 import { LoadError } from "@/components/LoadError";
@@ -17,7 +17,11 @@ import { fmtAgo, fmtShare, MessageStatus, newIdempotencyKey, SOURCE_LABEL, useWa
 // Message history (searchable, filtered, paged), each message's delivery reports, Retry, and the
 // composer. Customers' texts show only to people who may see contact information. Laid out as the
 // Stitch design's Results screen (17): the filters in a row, what WhatsApp reported in the last 30
-// days as a few numbers (the overview's own counts), then the history as a table.
+// days as a few numbers (the overview's own counts), then the history as a table. Someone who may
+// manage WhatsApp can delete a message from the history: bizinsights' copy only (DeleteMessage).
+
+/** A message still waiting to go can't be deleted (it would still be sent): the API says so too. */
+const deletable = (m: Pick<WaMessage, "status">) => m.status !== "queued" && m.status !== "sending";
 
 const STATUS_FILTERS: Array<[string, string]> = [
   ["", "Any status"],
@@ -45,6 +49,8 @@ export function Messages({ base, overview }: { base: string; overview: WaOvervie
   const automationId = params.get("automation") ?? "";
   const [open, setOpen] = useState<string | null>(null);
   const [compose, setCompose] = useState(params.get("compose") === "1");
+  const [deleting, setDeleting] = useState<WaMessage | null>(null);
+  const canDelete = overview.can.manage;
   const path = useMemo(() => {
     const q = new URLSearchParams();
     if (status) q.set("status", status);
@@ -144,6 +150,11 @@ export function Messages({ base, overview }: { base: string; overview: WaOvervie
               <Th>Source</Th>
               <Th>Message</Th>
               <Th>Status</Th>
+              {canDelete && (
+                <th scope="col" className="w-12">
+                  <span className="sr-only">Delete</span>
+                </th>
+              )}
             </TableHead>
             <tbody>
               {list.rows.map((m) => (
@@ -162,6 +173,25 @@ export function Messages({ base, overview }: { base: string; overview: WaOvervie
                   <td className={`${TD} whitespace-nowrap`}>
                     <MessageStatus m={m} />
                   </td>
+                  {canDelete && (
+                    <td className={`${TD} w-12 text-right`}>
+                      {deletable(m) && (
+                        <button
+                          type="button"
+                          className="rounded p-1.5 text-muted transition hover:bg-home-soft hover:text-danger focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                          aria-label={`Delete the message of ${fmtAgo(m.createdAt)}`}
+                          title="Delete from the history"
+                          data-testid="wa-message-delete"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleting(m);
+                          }}
+                        >
+                          <Trash2 size={16} aria-hidden />
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -176,7 +206,26 @@ export function Messages({ base, overview }: { base: string; overview: WaOvervie
         </TableCard>
       )}
 
-      {open && <MessageDrawer base={base} id={open} overview={overview} onClose={() => setOpen(null)} onChanged={() => void list.reload()} />}
+      {open && <MessageDrawer base={base} id={open} overview={overview} onClose={() => setOpen(null)} onChanged={() => void list.reload()} onDelete={
+            canDelete
+              ? (m) => {
+                  // The drawer closes first: one dialog at a time, and focus goes back to the page.
+                  setOpen(null);
+                  setDeleting(m);
+                }
+              : undefined
+          } />}
+      {deleting && (
+        <DeleteMessage
+          base={base}
+          m={deleting}
+          onCancel={() => setDeleting(null)}
+          onDeleted={() => {
+            setDeleting(null);
+            void list.reload();
+          }}
+        />
+      )}
       {compose && (
         <Composer
           base={base}
@@ -209,7 +258,38 @@ function Select({ id, label, value, onChange, options }: { id: string; label: st
   );
 }
 
-function MessageDrawer({ base, id, overview, onClose, onChanged }: { base: string; id: string; overview: WaOverview; onClose: () => void; onChanged: () => void }) {
+/**
+ * "Delete this message?": bizinsights' own record only. WhatsApp keeps it in the customer's chat
+ * (the Cloud API can't take a message back, and a linked phone only for a short while after
+ * sending), so the dialog says so rather than promising more.
+ */
+function DeleteMessage({ base, m, onCancel, onDeleted }: { base: string; m: WaMessage; onCancel: () => void; onDeleted: () => void }) {
+  const { busy, run } = useWaAction();
+  return (
+    <ConfirmDialog
+      open
+      title="Delete this message from the history?"
+      confirmLabel="Delete message"
+      danger
+      busy={busy === "delete"}
+      onCancel={onCancel}
+      onConfirm={() =>
+        void run("delete", "delete the message", async () => {
+          await api(`${base}/messages/${m.id}`, { method: "DELETE" });
+          onDeleted();
+          return "Message deleted from the history.";
+        })
+      }
+    >
+      <p>
+        {m.direction === "in" ? "The message from" : "The message to"} {m.phone ?? "this customer"} of {new Date(m.createdAt).toLocaleString()} goes from bizinsights&apos; message history, with its text and any attachment. This can&apos;t be undone.
+      </p>
+      <p>It stays in the customer&apos;s WhatsApp chat and on the store&apos;s phone: WhatsApp doesn&apos;t let bizinsights take it back. The figures and daily limits still count it.</p>
+    </ConfirmDialog>
+  );
+}
+
+function MessageDrawer({ base, id, overview, onClose, onChanged, onDelete }: { base: string; id: string; overview: WaOverview; onClose: () => void; onChanged: () => void; onDelete?: (m: WaMessage) => void }) {
   const r = useApi<{ message: WaMessage; events: WaMessageEvent[] }>(`${base}/messages/${id}`);
   const { busy, run } = useWaAction();
   const m = r.data?.message;
@@ -283,6 +363,11 @@ function MessageDrawer({ base, id, overview, onClose, onChanged }: { base: strin
               }
             >
               {busy === "retry" ? "Queuing…" : "Send again"}
+            </button>
+          )}
+          {onDelete && deletable(m) && (
+            <button type="button" className="btn-secondary text-danger" onClick={() => onDelete(m)}>
+              <Trash2 size={16} aria-hidden /> Delete from the history
             </button>
           )}
         </>

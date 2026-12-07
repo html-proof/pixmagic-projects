@@ -36,6 +36,7 @@ import {
 } from "@app/shared";
 import { providerDetail } from "../errors.js";
 import { logger } from "../logger.js";
+import { audit } from "../notify.js";
 import { consentFacts, onDoNotMessageList } from "./contacts.js";
 import { dailyLimitOf, DOWN_GRACE_MS, settingsOf, storeById, WA_MAX_QUEUE_DELAY_S, waDecrypt, waEncrypt, waPhoneHash, waQueue, WhatsappError, type WaDeps, type WaSettingsView } from "./common.js";
 import { checkConnection, clientFor, instanceToken } from "./connection.js";
@@ -337,7 +338,7 @@ export async function applyMessageStatus(conn: Pick<WappConnection, "id" | "stor
 
 /** Sends a failed message again (the merchant's "Retry"), when nothing about it has changed. */
 export async function retryMessage(deps: Pick<WaDeps, "queues">, store: Pick<Store, "id">, id: string, actor: { userId: string }): Promise<WappMessage> {
-  const m = await systemDb.wappMessage.findFirst({ where: { id, storeId: store.id } });
+  const m = await systemDb.wappMessage.findFirst({ where: { id, storeId: store.id, deletedAt: null } });
   if (!m || m.direction !== "out") throw new WhatsappError("Not found", 404, "not_found");
   if (m.status !== "failed" || !m.phoneEnc) throw new WhatsappError("Only a failed message can be sent again.", 409, "not_failed");
   // Its code isn't kept (the history shows a placeholder): a new code is the way.
@@ -358,4 +359,37 @@ export async function retryMessage(deps: Pick<WaDeps, "queues">, store: Pick<Sto
   });
   await enqueueIfDue(deps, updated);
   return updated;
+}
+
+/**
+ * Deletes a message from the store's history (docs/whatsapp.md, "Deleting a message"): bizinsights'
+ * own copy only. Its text, what a send needed and its attachment go at once and the history stops
+ * listing it; the row itself stays (without them), so the daily limits, the 30-day figures, a
+ * campaign's report and the de-duplication of sends still count it, until the sweep removes old
+ * records. Nothing is asked of WhatsApp: the customer's chat keeps the message (the Cloud API can't
+ * take one back, and a linked phone only for a short while after sending).
+ *
+ * A message still waiting to go (queued or sending) can't be deleted: it would still be sent.
+ */
+export async function deleteMessage(deps: Pick<WaDeps, "payloads">, store: Pick<Store, "id" | "workspaceId">, id: string, actor: { userId: string; ip?: string }): Promise<void> {
+  const m = await systemDb.wappMessage.findFirst({ where: { id, storeId: store.id, deletedAt: null } });
+  if (!m) throw new WhatsappError("Not found", 404, "not_found");
+  if (m.status === "queued" || m.status === "sending") throw new WhatsappError("This message is still waiting to be sent. Delete it once it has gone.", 409, "still_sending");
+  // Only a row still undeleted: two presses (or two people) delete it once, and audit it once.
+  const { count } = await systemDb.wappMessage.updateMany({
+    where: { id: m.id, deletedAt: null, status: { notIn: ["queued", "sending"] } },
+    data: { deletedAt: new Date(), deletedByUserId: actor.userId, previewEnc: null, payloadEnc: null },
+  });
+  if (!count) throw new WhatsappError("Not found", 404, "not_found");
+  if (m.type !== "text") await dropAttachment(m, deps);
+  await audit({
+    workspaceId: store.workspaceId,
+    actorUserId: actor.userId,
+    action: "whatsapp.message_deleted",
+    targetType: "whatsapp_message",
+    targetId: m.id,
+    // What it was, never what it said or to whom.
+    metadata: { direction: m.direction, source: m.source, status: m.status, createdAt: m.createdAt.toISOString() },
+    ip: actor.ip,
+  });
 }

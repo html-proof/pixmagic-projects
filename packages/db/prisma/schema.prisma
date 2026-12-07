@@ -2126,6 +2126,9 @@ model WappMessage {
   failedAt          DateTime? @map("failed_at")
   finalAt           DateTime? @map("final_at")
   createdByUserId   String?   @map("created_by_user_id")
+  /// Deleted from the store's history (text and attachment cleared); still counted by the limits and figures.
+  deletedAt         DateTime? @map("deleted_at")
+  deletedByUserId   String?   @map("deleted_by_user_id")
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
 

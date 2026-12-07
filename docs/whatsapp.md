@@ -310,7 +310,7 @@ token (constant-time).
 | See the page and its data | **View campaigns** (`marketing.campaigns`) |
 | See how the connection stands (Settings → Integrations) | **View integration connection status** too: the overview answers that person with the connection alone |
 | See customers' numbers, names, what was said; the Customers tab | **View contact information** as well |
-| Change what customers receive: settings, test number, templates, automations, campaigns, sends, retries, consent records, the do-not-message list | The store's **owners and admins** (`stores:manage`), signed in themselves |
+| Change what customers receive: settings, test number, templates, automations, campaigns, sends, retries, consent records, the do-not-message list; delete a message from the history | The store's **owners and admins** (`stores:manage`), signed in themselves |
 | Connect, reconnect, disconnect | **Manage integrations**, signed in themselves |
 
 A shared dashboard link never administers WhatsApp, whatever it was given (only "Check again"
@@ -387,6 +387,24 @@ exports it; `shop/redact` and erasing a store delete everything, the instance fi
 `TOKEN_ENCRYPTION_KEYS` re-encrypts every `wapp_*` secret; the retired tables are only erased by
 hash, never decrypted, so they aren't re-encrypted (a rollback past this release after a key
 rotation would find their old ciphertext unreadable).
+
+### Deleting a message
+
+The history's bin (and "Delete from the history" in a message's drawer) deletes **bizinsights' own
+copy** of a message, after a confirmation that says so: `DELETE …/whatsapp/messages/:id`
+(`deleteMessage` in core `whatsapp/messages.ts`), for the store's owners and admins
+(`stores:manage`) signed in themselves, audited as `whatsapp.message_deleted` (what it was:
+direction, source, status, when; never its text or number). The text, the send's payload and any
+attachment go at once and the history, the overview's recent messages, the drawer and Retry no
+longer find it. The row stays (`deleted_at`, `deleted_by_user_id`) until the sweep's 365 days, so
+the daily limits, the 30-day figures, a campaign's report and the de-duplication of sends still
+count it. A message still queued or sending can't be deleted (it would still go).
+
+It is never "delete for everyone": the customer's chat and the store's phone keep it. Meta's Cloud
+API has no call to take back a sent message. Evolution has one for linked phones
+(`DELETE /chat/deleteMessageForEveryone/{instance}`), but WhatsApp allows it only for the sender's own
+messages and only for about two days after they went, and it leaves "This message was deleted" in
+the customer's chat; it isn't offered, so the button means the same on both connections.
 
 ## Scaling
 

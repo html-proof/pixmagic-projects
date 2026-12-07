@@ -115,6 +115,20 @@ test("the linked phone's own number is verified without a code, and the page say
   await expect.poll(async () => (await sendsTo(linked)).length, { timeout: 30_000 }).toBe(1);
   await control("report", { id: (await sendsTo(linked))[0]!.id, status: "SERVER_ACK" });
   await expect(page.getByRole("heading", { name: "WhatsApp Automation is set up" })).toBeVisible({ timeout: 20_000 });
+
+  // The test message can be deleted from the history, after a confirmation that says what stays.
+  await page.goto("/dashboard/whatsapp-automation?tab=messages");
+  const history = page.getByTestId("wa-history");
+  await expect(history.getByRole("row")).toHaveCount(2); // the header and the test
+  await history.getByTestId("wa-message-delete").click();
+  const confirm = page.getByRole("dialog", { name: "Delete this message from the history?" });
+  await expect(confirm).toContainText("It stays in the customer's WhatsApp chat");
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(history.getByRole("row")).toHaveCount(2);
+  await history.getByTestId("wa-message-delete").click();
+  await page.getByRole("dialog", { name: "Delete this message from the history?" }).getByRole("button", { name: "Delete message" }).click();
+  await expect(page.getByText("Message deleted from the history.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No messages" })).toBeVisible();
 });
 
 test("with bizinsights' WhatsApp service switched off, the page says so instead of calling it an outage", async ({ page }) => {

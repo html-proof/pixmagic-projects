@@ -14,6 +14,7 @@ import {
   connectionOf,
   createWaTemplate,
   deleteAutomation,
+  deleteMessage,
   deleteCampaign,
   deleteWaTemplate,
   disconnectWhatsapp,
@@ -77,8 +78,9 @@ import { limit, LIMITS } from "../rateLimit.js";
  *  - read anything here: "View campaigns" (marketing.campaigns); how the connection stands (the
  *    overview, cut down to it, for Settings → Integrations): "View integration connection status" too;
  *  - customers' numbers, names and what was said: "View contact information" as well;
- *  - change what customers receive (settings, templates, automations, campaigns, sends): the
- *    store's owners and admins (stores:manage), signed in themselves; a shared link never can;
+ *  - change what customers receive (settings, templates, automations, campaigns, sends) or delete a
+ *    message from the history: the store's owners and admins (stores:manage), signed in themselves;
+ *    a shared link never can;
  *  - connect and disconnect the number: "Manage integrations", signed in themselves.
  * Instance keys, webhook keys, QR codes (except to the person pairing), tokens and full numbers are
  * never in an answer.
@@ -357,7 +359,7 @@ export function whatsappRoutes(app: App, deps: Deps) {
     const store = await waStore(ws, storeId);
     const f = messageFilters.parse(c.req.query());
     if (f.phone) requireContacts(a);
-    const where: Prisma.WappMessageWhereInput = { storeId: store.id, workspaceId: ws };
+    const where: Prisma.WappMessageWhereInput = { storeId: store.id, workspaceId: ws, deletedAt: null };
     if (f.status) where.status = { in: BUCKET_STATUSES[f.status] ?? [f.status] };
     if (f.direction) where.direction = f.direction;
     if (f.source) where.source = f.source;
@@ -387,7 +389,7 @@ export function whatsappRoutes(app: App, deps: Deps) {
     const { ws, storeId, id } = c.req.param();
     const a = await requireView(c, deps, ws);
     const store = await waStore(ws, storeId);
-    const m = await withTenant(ws, (tx) => tx.wappMessage.findFirst({ where: { id: idParam.parse(id), storeId: store.id, workspaceId: ws } }));
+    const m = await withTenant(ws, (tx) => tx.wappMessage.findFirst({ where: { id: idParam.parse(id), storeId: store.id, workspaceId: ws, deletedAt: null } }));
     if (!m) throw new HttpError(404, "Not found", "not_found");
     const events = await withTenant(ws, (tx) => tx.wappMessageEvent.findMany({ where: { messageId: m.id, workspaceId: ws }, orderBy: { occurredAt: "asc" } }));
     return c.json({ message: waMessageView(m, { contacts: seesContacts(a) }), events: events.map((e) => ({ status: e.status, providerStatus: e.providerStatus, at: e.occurredAt })) });
@@ -409,6 +411,15 @@ export function whatsappRoutes(app: App, deps: Deps) {
     await limit(deps.coord, `rl:wa-send:${store.id}`, LIMITS.waSend);
     const m = await retryMessage(deps, store, idParam.parse(id), { userId: a.user.id });
     return c.json({ message: waMessageView(m, { contacts: seesContacts(a) }) });
+  });
+
+  /** Deletes a message from the store's history: bizinsights' copy only, never the customer's (deleteMessage). */
+  app.delete(`${base}/messages/:id`, async (c) => {
+    const { ws, storeId, id } = c.req.param();
+    const a = await requireManage(c, deps, ws);
+    const store = await waStore(ws, storeId);
+    await deleteMessage(deps, store, idParam.parse(id), { userId: a.user.id, ip: clientIp(c) });
+    return c.json({ ok: true });
   });
 
   // ---------------------------------------------------------------------------
