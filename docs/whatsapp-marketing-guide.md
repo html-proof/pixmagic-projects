@@ -3,6 +3,22 @@
 Everything below is on the **WhatsApp** page (sidebar → Marketing → WhatsApp). The engineering
 details are in [whatsapp.md](whatsapp.md#marketing).
 
+The page's menu has six entries; the pages that belong together are tabs at the top of each one:
+
+| Menu | Its tabs |
+| --- | --- |
+| Overview | (one page: four numbers, what needs your attention, the latest messages) |
+| Automations | Automations, Abandoned carts |
+| Campaigns | Campaigns, Festival marketing |
+| Customers | Customers, Segments, Website visitors |
+| Messages | Messages, Analytics, Automation history |
+| Settings | Settings, WhatsApp connection, Templates |
+
+The **Overview** lists only what needs you (a connection that dropped, an automation that can't send,
+failed or held messages, the daily limit nearly used up, automations still in test mode), or says
+nothing does. The connection's details and the 7- and 30-day counts are under **More detail** at the
+bottom.
+
 ## Before you start
 
 1. **Connect WhatsApp** (WhatsApp connection). Either scan a QR code with your phone, like

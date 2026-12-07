@@ -171,10 +171,14 @@ provider), so the running task moves at once.
 
 ## The page
 
-One page, its tabs in `?tab=`, grouped in the side menu under Start (Overview, Get started,
-WhatsApp connection), Reach customers (Automations, Campaigns, Festival marketing, Abandoned carts,
-Templates), Customers (Customers, Segments, Website visitors), Results (Analytics, Automation
-history, Messages) and Settings. Until the setup is done it opens on **WhatsApp connection**
+One page, its tabs in `?tab=`. The side menu has six entries (the owner, 2026-12-07: "make it more
+easy", fewer choices; before that it listed all fifteen tabs under four headings). Each entry opens
+its first tab, and its other tabs are a row along the top of the page (`wa-subtabs`): **Overview**
+(Get started lights it too, reached from the overview's "New here?" card and the carts and festival
+pages), **Automations** (Automations, Abandoned carts), **Campaigns** (Campaigns, Festival
+marketing), **Customers** (Customers, Segments, Website visitors), **Messages** (Messages, Analytics,
+Automation history) and **Settings** (Settings, WhatsApp connection, Templates). The list is `MENU`
+in the page. Every `?tab=` link still opens its tab. Until the setup is done it opens on **WhatsApp connection**
 (`?tab=setup`, called "Setup" before 2026-12-07); afterwards on **Overview**. The marketing tabs are
 described under [Marketing](#marketing). Every state on it comes from the API, which asks the provider: nothing says
 "connected", "sent" or "delivered" before WhatsApp did, and no figure is made up.
@@ -199,9 +203,14 @@ described under [Marketing](#marketing). Every state on it comes from the API, w
      delivered, so the merchant never saw it). The number is the store's by WhatsApp's own word, and
      a test to it reaches no one else. The page then says its tests are in that chat
      (`settings.testIsLinkedNumber`). Cloud API numbers still get a code.
-- **Overview**: connection health as last reported (Check again), the automation state, sent today
-  against the limit, what waits and why, 7- and 30-day counts from each message's own record, the
-  latest messages.
+- **Overview**, only what matters (2026-12-07): the red row when the linked phone dropped; four
+  numbers (automations' state, sent in 30 days with deliveries and replies, recovered carts,
+  confident revenue); **What needs your attention**, drawn as the Home's card (`waAttention` in
+  `Overview.tsx`, worst first, at most five: setup not finished, a switched-on automation that can't
+  send, failures in 7 days, held messages, the daily limit used up or past 80%, automations in test
+  mode), or "Nothing needs you right now"; the five latest messages. Folded under **More detail**
+  (`more-detail-whatsapp-overview`): connection health as last reported (Check again, sent today
+  against the limit) and the 7- and 30-day counts from each message's own record.
 - **Messages**: every message, filtered by status, direction, source, automation, campaign, dates
   and (with contact access) a customer's number; each one's status history; **Retry** for a failed
   one; **Send a message** (reason, consent attestation, text or template, optional image or PDF).
