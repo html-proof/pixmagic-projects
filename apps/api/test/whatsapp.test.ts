@@ -922,6 +922,54 @@ describe("deleting a message from the history", () => {
   });
 });
 
+describe("the figures above the message history", () => {
+  it("count every message the filters pick, however old, except by status, and keep counting deleted ones", async () => {
+    const o = await owner();
+    const name = await connect(o);
+    await configure(o);
+    const report = (status: string) => {
+      const s = evo.sends.at(-1)!;
+      return deliver(evo.webhook(name, "messages.update", { keyId: s.id, remoteJid: `${s.body.number}@s.whatsapp.net`, fromMe: true, status }));
+    };
+    const old = ok(await o.call("POST", "/messages", { phone: CUSTOMER, reason: "order_update", text: "Your order shipped", idempotencyKey: "fig-00000001", customerAsked: true }), 201).message;
+    await drain();
+    await report("DELIVERY_ACK");
+    await report("READ");
+    await drain();
+    ok(await o.call("POST", "/messages", { phone: CUSTOMER, reason: "order_update", text: "It arrives today", idempotencyKey: "fig-00000002" }), 201);
+    await drain();
+    await report("DELIVERY_ACK");
+    await drain();
+    await deliver(inbound(name, CUSTOMER, "Thanks!"));
+    await drain();
+    // Sent 40 days ago: past the overview's 30 days, still in the history and its figures.
+    await systemDb.wappMessage.update({ where: { id: old.id }, data: { createdAt: new Date(Date.now() - 40 * 86_400_000) } });
+    const counts = async (q = "", headers?: typeof o.headers) => ok(await o.call("GET", `/message-counts${q}`, undefined, headers)).counts;
+
+    expect(ok(await o.call("GET")).stats.month).toMatchObject({ read: 0, delivered: 1 });
+    expect(await counts()).toEqual({ waiting: 0, sent: 0, delivered: 1, read: 1, failed: 0, notSent: 0, received: 1, deliveryRate: 1, readRate: 0.5 });
+    // The status filter doesn't narrow them (they are the breakdown by status); the others do.
+    expect(await counts("?status=read")).toEqual(await counts());
+    expect(await counts("?direction=in")).toMatchObject({ delivered: 0, read: 0, received: 1, deliveryRate: null });
+    expect(await counts(`?from=${new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10)}`)).toMatchObject({ delivered: 1, read: 0, received: 1 });
+    expect(await counts(`?phone=${encodeURIComponent(CUSTOMER)}`)).toMatchObject({ delivered: 1, read: 1, received: 1 });
+    expect(ok(await o.call("GET", "/message-counts?phone=123456"), 400).error).toBe("invalid_phone");
+
+    // Deleted from the history, as the confirmation says: the figures still count it.
+    ok(await o.call("DELETE", `/messages/${old.id}`));
+    expect(await counts()).toMatchObject({ delivered: 1, read: 1, received: 1 });
+
+    // A viewer sees them, but searches by number only with contact information; another business never.
+    const v = await signIn(ctx, "v", "v@shop.test");
+    await systemDb.membership.create({ data: { workspaceId: o.ws, userId: v.user.id, role: "custom", permissions: ["marketing.campaigns"] } });
+    expect(await counts("", v.headers)).toMatchObject({ delivered: 1, read: 1, received: 1 });
+    expect((await o.call("GET", `/message-counts?phone=${encodeURIComponent(CUSTOMER)}`, undefined, v.headers)).statusCode).toBe(403);
+    const b = await owner("b", "b@other.test");
+    expect((await o.call("GET", "/message-counts", undefined, b.headers)).statusCode).toBe(404);
+    expect(ok(await b.call("GET", "/message-counts")).counts).toMatchObject({ delivered: 0, read: 0, received: 0 });
+  });
+});
+
 describe("disconnecting", () => {
   it("logs the phone out, deletes the instance, cancels what waits, and keeps the history", async () => {
     const o = await owner();
