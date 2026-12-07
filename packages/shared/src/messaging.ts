@@ -138,6 +138,13 @@ export function countryOfWaId(waId: string): string | null {
   return hit?.iso ?? null;
 }
 
+/** "+61 412345678": the whole number, its country code apart, for members who may see contact details. */
+export function formatPhone(e164: string): string {
+  const digits = e164.replace(/\D/g, "");
+  const hit = BY_CODE.find((c) => digits.startsWith(c.code));
+  return hit ? `+${hit.code} ${digits.slice(hit.code.length)}` : `+${digits}`;
+}
+
 /** "+61 •••• •••• 678": enough for the merchant to tell numbers apart, nothing more. */
 export function maskPhone(e164: string): string {
   const digits = e164.replace(/\D/g, "");

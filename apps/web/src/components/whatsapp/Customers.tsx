@@ -2,25 +2,33 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import { Info } from "lucide-react";
-import { WA_ORDER_UPDATE_INFO } from "@app/shared/whatsapp";
+import { WA_NUMBER_STATE_LABEL, WA_NUMBER_STATES, WA_ORDER_UPDATE_INFO, type WaNumberState } from "@app/shared/whatsapp";
 import { ConfirmDialog, Dialog, Skeleton } from "@/components/AppUi";
 import { LoadError } from "@/components/LoadError";
 import { ROW, TableCard, TableHead, TD, Th } from "./MarketingKit";
 import { Badge, Empty, type Tone } from "@/components/dashboard/Primitives";
 import { Card } from "@/components/PageKit";
-import { api, useApi } from "@/lib/api";
+import { api, fmtNum, useApi } from "@/lib/api";
 import { COUNTRY_CHOICES, countryName, plural, usePagedList } from "./ListUi";
 import { TimelineDrawer } from "./Timeline";
-import type { WaContact, WaOverview, WaSuppression } from "./types";
+import type { WaContact, WaNumberCheck, WaNumbers, WaOverview, WaSuppression } from "./types";
 import { fmtAgo, useWaAction, waHref } from "./WaUi";
 
 // ---------------------------------------------------------------------------
-// Customers: who agreed to what (docs/whatsapp.md, "Consent"), recording consent given another way,
-// and the store's do-not-message list. Numbers are shown masked; a customer is found by their full
-// number (the API matches it by its keyed hash, nothing is decrypted to search). Laid out as the
-// Stitch design's Contacts screen (16): the rule in a line on top, the search, a table with
-// marketing and order updates in columns of their own, and the do-not-message list.
+// Customers: each one's name and whole number (this tab is only for "View contact information"),
+// whether the number is on WhatsApp as WhatsApp said (docs/whatsapp.md, "Numbers on WhatsApp"),
+// who agreed to what ("Consent"), recording consent given another way, and the store's
+// do-not-message list. It opens on the numbers confirmed on WhatsApp (the owner, 2026-12-07: "only
+// the WhatsApp number, verify it"); a linked phone can check the rest. A customer is found by their
+// full number (the API matches it by its keyed hash, nothing is decrypted to search).
 // ---------------------------------------------------------------------------
+
+const NUMBER_TONE: Record<WaNumberState, Tone> = { on_whatsapp: "good", unchecked: "neutral", not_on_whatsapp: "warn" };
+const NUMBER_EMPTY: Record<WaNumberState, string> = {
+  on_whatsapp: "No number is confirmed on WhatsApp yet. A number is confirmed when the customer writes to you, a message to them is delivered, or you check it with WhatsApp.",
+  unchecked: "Every number has been checked.",
+  not_on_whatsapp: "No number came back as not on WhatsApp.",
+};
 
 const MARKETING: Record<WaContact["marketing"], { tone: Tone; label: string }> = {
   opted_in: { tone: "good", label: "Agreed to marketing" },
@@ -36,8 +44,13 @@ export function Customers({ base, overview }: { base: string; overview: WaOvervi
   const [phone, setPhone] = useState("");
   const [search, setSearch] = useState("");
   const [consent, setConsent] = useState<"" | "opted_in" | "opted_out" | "unknown">("");
+  const [whatsapp, setWhatsapp] = useState<WaNumberState | "">("on_whatsapp");
   const [recording, setRecording] = useState(false);
+  // Bumped after a check, so the list reads the numbers' new answers.
+  const [version, setVersion] = useState(0);
   const manage = overview.can.manage;
+  const numbers = useApi<WaNumbers>(overview.can.contacts ? `${base}/contacts/numbers` : null);
+  const { busy, run } = useWaAction();
 
   if (!overview.can.contacts) {
     return (
@@ -50,15 +63,26 @@ export function Customers({ base, overview }: { base: string; overview: WaOvervi
   const params = new URLSearchParams();
   if (search) params.set("phone", search);
   if (consent) params.set("consent", consent);
+  if (whatsapp) params.set("whatsapp", whatsapp);
   const q = params.toString();
   const path = `${base}/contacts${q ? `?${q}` : ""}`;
+  const counts = numbers.data?.counts;
+  const check = numbers.data?.check;
+  const checkNumbers = () =>
+    run("check", "check the numbers", async () => {
+      const r = await api<WaNumberCheck>(`${base}/contacts/numbers/check`, { method: "POST", body: {} });
+      void numbers.reload();
+      setVersion((v) => v + 1);
+      if (r.checked === 0) return "Every number has been checked already.";
+      return `Checked ${plural(r.checked, "number")}: ${fmtNum(r.onWhatsapp)} on WhatsApp, ${fmtNum(r.notOnWhatsapp)} not.${r.left ? ` ${plural(r.left, "number")} still to check.` : ""}`;
+    });
 
   return (
     <div className="space-y-4">
       <section aria-labelledby="wa-consent-h" className="home-card animate-rise space-y-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="wa-consent-h" className="home-h2">
-            Customers and consent
+            Customers on WhatsApp
           </h2>
           {manage && (
             <button type="button" className="btn-primary" onClick={() => setRecording(true)}>
@@ -114,15 +138,53 @@ export function Customers({ base, overview }: { base: string; overview: WaOvervi
             </button>
           )}
         </form>
+        {/* Which numbers: on WhatsApp first, as WhatsApp said; the check for the rest. */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-1 rounded-xl border border-border bg-bg p-1" role="group" aria-label="Show numbers">
+            {([...WA_NUMBER_STATES, ""] as const).map((s) => (
+              <button
+                key={s || "all"}
+                type="button"
+                aria-pressed={whatsapp === s}
+                data-testid={`wa-number-filter-${s || "all"}`}
+                onClick={() => setWhatsapp(s)}
+                className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition ${whatsapp === s ? "bg-surface font-medium shadow-sm" : "text-muted hover:text-text"}`}
+              >
+                {s ? WA_NUMBER_STATE_LABEL[s] : "Everyone"}
+                {s && counts && <span className={`rounded-full px-1.5 text-xs tabular-nums ${whatsapp === s ? "bg-accent text-accent-ink" : "bg-border"}`}>{fmtNum(counts[s])}</span>}
+              </button>
+            ))}
+          </div>
+          {manage && check && counts && counts.unchecked > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+              {check.available ? (
+                <>
+                  <span>{check.allowance > 0 ? `Up to ${fmtNum(Math.min(check.batch, check.allowance))} at a time, ${fmtNum(check.allowance)} more today.` : "Today's checks are used up; more tomorrow."}</span>
+                  <button type="button" className="btn-secondary h-9" data-testid="wa-check-numbers" onClick={() => void checkNumbers()} disabled={busy === "check" || check.allowance === 0}>
+                    {busy === "check" ? "Checking…" : "Check numbers on WhatsApp"}
+                  </button>
+                </>
+              ) : (
+                <span data-testid="wa-check-unavailable">{check.unavailableReason}</span>
+              )}
+            </div>
+          )}
+        </div>
       </section>
-      <ContactList base={base} timeZone={overview.store.timezone} path={path} filtered={!!(search || consent)} />
+      <ContactList
+        key={version}
+        base={base}
+        timeZone={overview.store.timezone}
+        path={path}
+        empty={search || consent ? "No customer matches. Search with the full number, including its country code." : whatsapp ? NUMBER_EMPTY[whatsapp] : "No customers yet: a customer appears here once a message is sent to them or their consent is recorded."}
+      />
       <DoNotMessage base={base} manage={manage} />
       {recording && <RecordConsentDialog base={base} onClose={() => setRecording(false)} />}
     </div>
   );
 }
 
-function ContactList({ base, timeZone, path, filtered }: { base: string; timeZone: string; path: string; filtered: boolean }) {
+function ContactList({ base, timeZone, path, empty }: { base: string; timeZone: string; path: string; empty: string }) {
   const { rows, cursor, loading, error, loadMore, reload } = usePagedList<WaContact>(path, "contacts");
   const [timeline, setTimeline] = useState<string | null>(null);
   const timelineButton = (c: WaContact) => (
@@ -135,7 +197,7 @@ function ContactList({ base, timeZone, path, filtered }: { base: string; timeZon
   if (!rows.length)
     return (
       <div className="home-card animate-rise p-5 sm:p-6">
-        <Empty>{filtered ? "No customer matches. Search with the full number, including its country code." : "No customers yet: a customer appears here once a message is sent to them or their consent is recorded."}</Empty>
+        <Empty>{empty}</Empty>
       </div>
     );
   return (
@@ -145,13 +207,14 @@ function ContactList({ base, timeZone, path, filtered }: { base: string; timeZon
         {rows.map((c) => (
           <li key={c.id} className="space-y-2 px-5 py-3">
             <div className="min-w-0">
-              <p className="font-medium">
-                {c.phone}
-                {c.firstName && <span className="ml-2 font-normal text-muted">{c.firstName}</span>}
-              </p>
+              <p className="font-medium">{c.firstName ?? <span className="font-normal text-muted">No name</span>}</p>
+              <p className="font-medium tabular-nums">{c.phone}</p>
               <p className="text-xs text-muted">
                 {c.country ? countryName(c.country) : "Country unknown"} · {c.ordersCount} order{c.ordersCount === 1 ? "" : "s"} · last message from them {fmtAgo(c.lastInboundAt)} · last sent {fmtAgo(c.lastOutboundAt)}
               </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <NumberBadge c={c} />
             </div>
             <ConsentBadges c={c} />
             <div className="flex flex-wrap items-center gap-2">
@@ -161,13 +224,13 @@ function ContactList({ base, timeZone, path, filtered }: { base: string; timeZon
           </li>
         ))}
       </ul>
-      <table className="hidden w-full min-w-[46rem] text-sm sm:table" aria-label="Customers">
+      <table className="hidden w-full min-w-[50rem] text-sm sm:table" aria-label="Customers">
         <TableHead>
-          <Th>Customer</Th>
-          <Th>Country</Th>
+          <Th>Name</Th>
+          <Th>WhatsApp number</Th>
+          <Th>On WhatsApp</Th>
           <Th right>Orders</Th>
-          <Th>Marketing</Th>
-          <Th>Order updates</Th>
+          <Th>Consent</Th>
           <Th>Last messages</Th>
           <Th>
             <span className="sr-only">Timeline</span>
@@ -175,26 +238,22 @@ function ContactList({ base, timeZone, path, filtered }: { base: string; timeZon
         </TableHead>
         <tbody>
           {rows.map((c) => (
-            <tr key={c.id} className={ROW}>
+            <tr key={c.id} className={ROW} data-testid="wa-contact">
+              <td className={`${TD} font-medium whitespace-nowrap`}>{c.firstName ?? <span className="font-normal text-muted">No name</span>}</td>
               <td className={TD}>
-                <p className="font-medium whitespace-nowrap">{c.phone}</p>
-                {c.firstName && <p className="text-xs text-muted">{c.firstName}</p>}
+                <p className="font-medium whitespace-nowrap tabular-nums" data-testid="wa-contact-phone">
+                  {c.phone}
+                </p>
+                <p className="text-xs text-muted">{c.country ? countryName(c.country) : "Country unknown"}</p>
+              </td>
+              <td className={TD}>
+                <NumberBadge c={c} />
+              </td>
+              <td className={`${TD} text-right tabular-nums`}>{c.ordersCount}</td>
+              <td className={TD}>
+                <ConsentBadges c={c} />
                 <ConsentHistory c={c} />
               </td>
-              <td className={TD}>{c.country ? countryName(c.country) : "Country unknown"}</td>
-              <td className={`${TD} text-right tabular-nums`}>{c.ordersCount}</td>
-              {c.optedOut ? (
-                <td className={TD} colSpan={2}>
-                  <Badge tone="danger">Opted out of everything</Badge>
-                </td>
-              ) : (
-                <>
-                  <td className={TD}>
-                    <Badge tone={MARKETING[c.marketing].tone}>{MARKETING[c.marketing].label}</Badge>
-                  </td>
-                  <td className={TD}>{c.optedIn ? <Badge tone="good">Agreed to order updates</Badge> : <span className="text-muted" title="Order updates follow your choice in Settings">–</span>}</td>
-                </>
-              )}
               <td className={`${TD} text-xs text-muted`}>
                 <p>From them {fmtAgo(c.lastInboundAt)}</p>
                 <p>Sent {fmtAgo(c.lastOutboundAt)}</p>
@@ -213,6 +272,17 @@ function ContactList({ base, timeZone, path, filtered }: { base: string; timeZon
       )}
       {timeline && <TimelineDrawer base={base} contactId={timeline} timeZone={timeZone} onClose={() => setTimeline(null)} />}
     </TableCard>
+  );
+}
+
+/** Whether the number is on WhatsApp, and since when WhatsApp said so. */
+function NumberBadge({ c }: { c: WaContact }) {
+  const when = c.whatsapp === "on_whatsapp" ? c.onWhatsappAt : c.whatsapp === "not_on_whatsapp" ? c.notOnWhatsappAt : null;
+  return (
+    <span className="inline-flex flex-col gap-0.5" data-testid="wa-contact-whatsapp" data-state={c.whatsapp}>
+      <Badge tone={NUMBER_TONE[c.whatsapp]}>{c.whatsapp === "on_whatsapp" ? "Verified on WhatsApp" : WA_NUMBER_STATE_LABEL[c.whatsapp]}</Badge>
+      {when && <span className="text-xs text-muted">{fmtAgo(when)}</span>}
+    </span>
   );
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { WA_STARTER_TEMPLATES, waTemplateIssues } from "../src/whatsapp";
+import { formatPhone } from "../src/messaging";
+import { WA_STARTER_TEMPLATES, waNumberState, waTemplateIssues } from "../src/whatsapp";
 import {
   campaignDisplay,
   countryFromTimeZone,
@@ -210,5 +211,19 @@ describe("the store's country from its time zone", () => {
     expect(countryFromTimeZone("America/Sao_Paulo")).toBeNull();
     expect(countryFromTimeZone("Europe/Berlin")).toBeNull();
     expect(countryFromTimeZone(null)).toBeNull();
+  });
+});
+
+describe("numbers on WhatsApp", () => {
+  it("is on WhatsApp only once WhatsApp said so, and never guessed", () => {
+    expect(waNumberState({ onWhatsappAt: null, notOnWhatsappAt: null })).toBe("unchecked");
+    expect(waNumberState({ onWhatsappAt: "2026-12-07T00:00:00Z", notOnWhatsappAt: null })).toBe("on_whatsapp");
+    expect(waNumberState({ onWhatsappAt: null, notOnWhatsappAt: new Date() })).toBe("not_on_whatsapp");
+  });
+
+  it("shows a whole number with its country code apart", () => {
+    expect(formatPhone("+61412345678")).toBe("+61 412345678");
+    expect(formatPhone("+447700900123")).toBe("+44 7700900123");
+    expect(formatPhone("+15551234567")).toBe("+1 5551234567");
   });
 });

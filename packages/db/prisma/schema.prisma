@@ -2025,8 +2025,13 @@ model WappContact {
   consentUpdatedAt  DateTime? @map("consent_updated_at")
   lastInboundAt     DateTime? @map("last_inbound_at")
   lastOutboundAt    DateTime? @map("last_outbound_at")
-  /// The provider said the number isn't on WhatsApp (and when): not tried again for 30 days.
+  /// The provider said the number isn't on WhatsApp (and when): not tried again for 30 days. Cleared once WhatsApp confirms it.
   notOnWhatsappAt   DateTime? @map("not_on_whatsapp_at")
+  /// When WhatsApp last confirmed the number is on WhatsApp: the customer wrote, a message to them was delivered
+  /// or read, or a check through the linked phone said so. Cleared when WhatsApp says it isn't.
+  onWhatsappAt      DateTime? @map("on_whatsapp_at")
+  /// When bizinsights last asked WhatsApp about the number (the merchant's "Check numbers"); counts the day's checks.
+  whatsappCheckedAt DateTime? @map("whatsapp_checked_at")
   /// From Shopify's events (campaign audiences).
   ordersCount       Int       @default(0) @map("orders_count")
   totalSpent        Decimal   @default(0) @map("total_spent") @db.Decimal(18, 2)

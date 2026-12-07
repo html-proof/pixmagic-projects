@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { systemDb, type Store } from "@app/db";
-import { customerKey, dispatchCampaign, processWebhookEvent, sendQueuedMessage, whatsappOnShopifyEvent } from "@app/core";
+import { customerKey, dispatchCampaign, processWebhookEvent, sendQueuedMessage, waEncrypt, whatsappOnShopifyEvent } from "@app/core";
 import { EVOLUTION_ENV, evolutionFake, type EvolutionFake } from "../../../test-support/evolutionFake.js";
 import { clean, createStore, createWorkspace, setup, signIn, teardown, type TestCtx } from "./helpers.js";
 
@@ -393,6 +393,90 @@ describe("segments and the marketing calendar", () => {
     expect(ok(await o.call("GET", "/calendar?from=2027-01-01&days=120")).events[0].date).toBe("2027-03-12");
     ok(await o.call("DELETE", `/occasions/${ev.id}`));
     expect(ok(await o.call("GET", "/calendar?from=2027-01-01&days=120")).events).toEqual([]);
+  });
+});
+
+describe("numbers on WhatsApp", () => {
+  /** A customer's message to the store's number, as Evolution reports it. */
+  const inbound = (name: string, from: string, text: string) =>
+    evo.webhook(name, "messages.upsert", {
+      key: { remoteJid: `${from.replace(/^\+/, "")}@s.whatsapp.net`, fromMe: false, id: `IN${Math.random().toString(16).slice(2, 14).toUpperCase()}` },
+      pushName: "Pat",
+      message: { conversation: text },
+      messageType: "conversation",
+      messageTimestamp: Math.floor(Date.now() / 1000),
+    });
+  const states = async (o: Owner, filter: string) => (ok(await o.call("GET", `/contacts?whatsapp=${filter}`)).contacts as Array<{ phone: string }>).map((c) => c.phone).sort();
+
+  it("lists each customer's name and whole number, and calls a number on WhatsApp only once WhatsApp said so", async () => {
+    const o = await owner();
+    const name = await ready(o);
+    const pat = await customer(o, "+61412000001");
+    await customer(o, "+61412000002");
+    await customer(o, "+61412000003");
+    await systemDb.wappContact.update({ where: { id: pat.id }, data: { firstNameEnc: waEncrypt(o.store.id, "name", "Pat") } });
+
+    // The whole number (this list is only for "View contact information"), and nothing confirmed yet.
+    const all = ok(await o.call("GET", "/contacts")).contacts as Array<{ id: string; phone: string; firstName: string | null; whatsapp: string }>;
+    expect(all.map((c) => c.phone).sort()).toEqual(["+61 412000001", "+61 412000002", "+61 412000003"]);
+    expect(all.find((c) => c.id === pat.id)).toMatchObject({ firstName: "Pat", whatsapp: "unchecked" });
+    expect(await states(o, "on_whatsapp")).toEqual([]);
+
+    // Pat writes: on WhatsApp. A message delivered to Sam: on WhatsApp too.
+    await deliver(inbound(name, "+61412000001", "Is my order ready?"));
+    await drain();
+    ok(await o.call("POST", "/messages", { phone: "+61412000002", reason: "order_update", text: "Your order is ready.", idempotencyKey: "numbers-0001", customerAsked: true }), 201);
+    await drain();
+    const sent = evo.sends.at(-1)!;
+    expect(await states(o, "on_whatsapp")).toEqual(["+61 412000001"]); // accepted isn't delivered
+    await deliver(evo.webhook(sent.instance, "messages.update", { keyId: sent.id, remoteJid: `${sent.body.number}@s.whatsapp.net`, fromMe: true, status: "DELIVERY_ACK" }));
+    await drain();
+    expect(await states(o, "on_whatsapp")).toEqual(["+61 412000001", "+61 412000002"]);
+    expect(ok(await o.call("GET", "/contacts/numbers"))).toMatchObject({ counts: { on_whatsapp: 2, unchecked: 1, not_on_whatsapp: 0 }, check: { available: true, allowance: 250, batch: 50 } });
+
+    // The check asks WhatsApp only about the number nobody has heard about, through the linked phone.
+    evo.notOnWhatsapp.add("61412000003");
+    expect(ok(await o.call("POST", "/contacts/numbers/check", {}))).toEqual({ checked: 1, onWhatsapp: 0, notOnWhatsapp: 1, left: 0, allowance: 249 });
+    const asked = evo.calls.filter((c) => c.path === `/chat/whatsappNumbers/${name}`);
+    expect(asked).toHaveLength(1);
+    expect(await states(o, "not_on_whatsapp")).toEqual(["+61 412000003"]);
+    expect(await systemDb.auditLog.count({ where: { workspaceId: o.ws, action: "whatsapp.numbers_checked" } })).toBe(1);
+    // Nothing left to ask about: WhatsApp isn't asked again.
+    expect(ok(await o.call("POST", "/contacts/numbers/check", {}))).toMatchObject({ checked: 0, left: 0 });
+    expect(evo.calls.filter((c) => c.path === `/chat/whatsappNumbers/${name}`)).toHaveLength(1);
+
+    // A customer who later writes is on WhatsApp after all: the later answer wins.
+    await deliver(inbound(name, "+61412000003", "Hello"));
+    await drain();
+    expect(ok(await o.call("GET", "/contacts/numbers")).counts).toEqual({ on_whatsapp: 3, unchecked: 0, not_on_whatsapp: 0 });
+  });
+
+  it("checks no more than the day's allowance, and never through the Cloud API", async () => {
+    const o = await owner();
+    await ready(o);
+    await customer(o, "+61412000009");
+    await systemDb.wappContact.createMany({
+      data: Array.from({ length: 250 }, (_, i) => ({ workspaceId: o.ws, storeId: o.store.id, phoneHash: `h${i}`, phoneEnc: "x", phoneMasked: "x", whatsappCheckedAt: new Date(), onWhatsappAt: new Date() })),
+    });
+    expect(ok(await o.call("POST", "/contacts/numbers/check", {}), 429).error).toBe("check_limit");
+    expect(ok(await o.call("GET", "/contacts/numbers")).check).toMatchObject({ available: true, allowance: 0 });
+
+    await systemDb.wappConnection.update({ where: { storeId: o.store.id }, data: { provider: "cloud_api" } });
+    expect(ok(await o.call("POST", "/contacts/numbers/check", {}), 409).error).toBe("check_unavailable");
+    expect(ok(await o.call("GET", "/contacts/numbers")).check).toMatchObject({ available: false, unavailableReason: expect.stringMatching(/Cloud API can't check/) });
+  });
+
+  it("keeps the numbers to members who may see contact details, and the check to the store's managers", async () => {
+    const o = await owner();
+    await ready(o);
+    await customer(o, "+61412000001");
+    const v = await signIn(ctx, "v", "v@shop.test");
+    const member = await systemDb.membership.create({ data: { workspaceId: o.ws, userId: v.user.id, role: "custom", permissions: ["marketing.campaigns"] } });
+    expect((await o.call("GET", "/contacts/numbers", undefined, v.headers)).statusCode).toBe(403);
+    expect((await o.call("POST", "/contacts/numbers/check", {}, v.headers)).statusCode).toBe(403);
+    await systemDb.membership.update({ where: { id: member.id }, data: { permissions: ["marketing.campaigns", "customers.list", "customers.contact"] } });
+    expect(ok(await o.call("GET", "/contacts", undefined, v.headers)).contacts[0].phone).toBe("+61 412000001");
+    expect((await o.call("POST", "/contacts/numbers/check", {}, v.headers)).statusCode).toBe(403);
   });
 });
 

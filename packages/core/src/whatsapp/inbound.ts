@@ -15,7 +15,7 @@ import { systemDb, type WappConnection } from "@app/db";
 import { maskPhone, normalizePhone, waIsStart, waIsStop, type WaFacts } from "@app/shared";
 import { logger } from "../logger.js";
 import { businessNameOf, settingsOf, storeById, waEncrypt, waPhoneHash, type WaDeps } from "./common.js";
-import { contactByPhone, contactFirstName, optInByReply, optOutByReply } from "./contacts.js";
+import { contactByPhone, contactFirstName, markOnWhatsapp, optInByReply, optOutByReply } from "./contacts.js";
 import { jidNumber } from "./evolution.js";
 import { queueMessage } from "./messages.js";
 import { runAutomations } from "./automations.js";
@@ -108,6 +108,8 @@ export async function applyInbound(deps: Pick<WaDeps, "queues">, conn: WappConne
   }
   if (duplicate && !(stop && !contact.optedOut) && !(start && contact.optedOut)) return "duplicate";
   if (!contact.lastInboundAt || contact.lastInboundAt < msg.at) await systemDb.wappContact.update({ where: { id: contact.id }, data: { lastInboundAt: msg.at } });
+  // A customer who writes is on WhatsApp.
+  await markOnWhatsapp(contact.id, msg.at);
 
   const name = businessNameOf(store, settings);
   if (stop) {

@@ -122,6 +122,8 @@ export const LIMITS = {
   waPairing: { max: 240, windowSec: 600 },
   /** WhatsApp: "Check again" (asks Evolution API for the state), per store. */
   waRefresh: { max: 12, windowSec: 600 },
+  /** WhatsApp: "Check numbers" (asks WhatsApp, through the linked phone, about up to 50 numbers), per store; the day's cap is in core. */
+  waNumberCheck: { max: 6, windowSec: 600 },
   /** WhatsApp: templates saved, submitted for Meta's review or deleted, per store. */
   waTemplateCreate: { max: 60, windowSec: 3600 },
   /** WhatsApp: test messages and verification codes to the merchant's own phone, per store. */
