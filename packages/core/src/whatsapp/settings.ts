@@ -41,6 +41,7 @@ export async function saveWaSettings(input: { store: Store; userId: string; data
     dailyLimit: s.dailyLimit,
     perCustomerDailyLimit: s.perCustomerDailyLimit,
     retentionDays: s.retentionDays,
+    ...(s.trackLinks !== undefined ? { trackLinks: s.trackLinks } : {}),
     configuredAt: before?.configuredAt ?? now,
     updatedByUserId: input.userId,
   };
@@ -51,7 +52,7 @@ export async function saveWaSettings(input: { store: Store; userId: string; data
     action: "whatsapp.settings_saved",
     targetType: "store",
     targetId: input.store.id,
-    metadata: { orderUpdates: s.orderUpdates, marketingEnabled: s.marketingEnabled, shopifySmsConsent: s.shopifySmsConsent, dailyLimit: s.dailyLimit, retentionDays: s.retentionDays },
+    metadata: { orderUpdates: s.orderUpdates, marketingEnabled: s.marketingEnabled, shopifySmsConsent: s.shopifySmsConsent, dailyLimit: s.dailyLimit, retentionDays: s.retentionDays, ...(s.trackLinks !== undefined ? { trackLinks: s.trackLinks } : {}) },
     ip: input.ip,
   });
   return row;

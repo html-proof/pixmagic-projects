@@ -31,6 +31,9 @@ export async function redactWhatsappCustomer(store: Pick<Store, "id">, p: Custom
       const messages = await systemDb.wappMessage.findMany({ where: { storeId: store.id, OR: [{ contactId: { in: ids } }, { phoneHash: { in: hashes } }] }, select: { id: true } });
       const messageIds = messages.map((m) => m.id);
       await systemDb.$transaction([
+        systemDb.wappLink.deleteMany({ where: { storeId: store.id, messageId: { in: messageIds } } }),
+        systemDb.wappCart.deleteMany({ where: { storeId: store.id, contactId: { in: ids } } }),
+        systemDb.wappConversion.deleteMany({ where: { storeId: store.id, OR: [{ contactId: { in: ids } }, { messageId: { in: messageIds } }] } }),
         systemDb.wappMessageEvent.deleteMany({ where: { messageId: { in: messageIds } } }),
         systemDb.wappMessage.deleteMany({ where: { id: { in: messageIds } } }),
         systemDb.wappAutomationRun.deleteMany({ where: { storeId: store.id, contactId: { in: ids } } }),
@@ -44,6 +47,12 @@ export async function redactWhatsappCustomer(store: Pick<Store, "id">, p: Custom
   // Automation runs name orders, not people: the orders Shopify asked to redact lose theirs too.
   const orders = (p.orders_to_redact ?? []).map((id) => `order:${id}`);
   if (orders.length) erased += (await systemDb.wappAutomationRun.deleteMany({ where: { storeId: store.id, subjectKey: { in: orders } } })).count;
+  // The orders' credits and the carts they finished name them too.
+  const orderIds = (p.orders_to_redact ?? []).map((id) => String(id));
+  if (orderIds.length) {
+    erased += (await systemDb.wappConversion.deleteMany({ where: { storeId: store.id, orderShopifyId: { in: orderIds } } })).count;
+    erased += (await systemDb.wappCart.deleteMany({ where: { storeId: store.id, orderShopifyId: { in: orderIds } } })).count;
+  }
   return erased;
 }
 
@@ -61,12 +70,14 @@ export async function whatsappExportFor(tx: Tx, workspaceId: string, storeId: st
   const where = contactWhere(storeId, by);
   const contacts = where ? await tx.wappContact.findMany({ where: { ...where, workspaceId } }) : [];
   const ids = contacts.map((c) => c.id);
-  const [consent, messages] = ids.length
+  const [consent, messages, carts, credits] = ids.length
     ? await Promise.all([
         tx.wappConsentEvent.findMany({ where: { workspaceId, contactId: { in: ids } }, orderBy: { occurredAt: "asc" } }),
         tx.wappMessage.findMany({ where: { workspaceId, storeId, contactId: { in: ids } }, orderBy: { createdAt: "asc" }, take: 5000 }),
+        tx.wappCart.findMany({ where: { workspaceId, storeId, contactId: { in: ids } }, orderBy: { startedAt: "asc" } }),
+        tx.wappConversion.findMany({ where: { workspaceId, storeId, contactId: { in: ids } }, orderBy: { orderedAt: "asc" } }),
       ])
-    : [[], []];
+    : [[], [], [], []];
   return {
     contacts: contacts.map((c) => ({
       phone: reveal(() => waDecrypt(c.storeId, "phone", c.phoneEnc)),
@@ -89,6 +100,8 @@ export async function whatsappExportFor(tx: Tx, workspaceId: string, storeId: st
       deliveredAt: m.deliveredAt?.toISOString() ?? null,
       readAt: m.readAt?.toISOString() ?? null,
     })),
+    carts: carts.map((k) => ({ products: k.itemsLabel, total: k.total?.toString() ?? null, currency: k.currency, status: k.status, startedAt: k.startedAt.toISOString(), completedAt: k.completedAt?.toISOString() ?? null, linkOpenedAt: k.linkClickedAt?.toISOString() ?? null })),
+    ordersCreditedToWhatsapp: credits.map((c) => ({ order: c.orderName, amount: c.amount.toString(), currency: c.currency, attribution: c.attribution, orderedAt: c.orderedAt.toISOString() })),
   };
 }
 
@@ -148,6 +161,11 @@ export async function reencryptWhatsappData(): Promise<number> {
   for (const w of await systemDb.wappWebhookEvent.findMany({ where: { bodyEnc: { not: null } }, select: { id: true, storeId: true, bodyEnc: true } })) {
     const v = again(w.storeId, "webhook", w.bodyEnc);
     if (v) n += (await systemDb.wappWebhookEvent.updateMany({ where: { id: w.id, bodyEnc: w.bodyEnc }, data: { bodyEnc: v } })).count;
+  }
+  // Tracked links' targets (links.ts): few, and kept 30 days.
+  for (const l of await systemDb.wappLink.findMany({ select: { tokenHash: true, storeId: true, targetEnc: true } })) {
+    const v = again(l.storeId, "link", l.targetEnc);
+    if (v) n += (await systemDb.wappLink.updateMany({ where: { tokenHash: l.tokenHash, targetEnc: l.targetEnc }, data: { targetEnc: v } })).count;
   }
   return n;
 }

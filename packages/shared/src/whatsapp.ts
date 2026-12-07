@@ -262,6 +262,7 @@ export const WA_SKIP_REASONS = [
   "manual_cancel",
   "qr_linking_retired",
   "outside_window",
+  "campaign_paused",
 ] as const;
 export type WaSkipReason = (typeof WA_SKIP_REASONS)[number];
 
@@ -296,6 +297,7 @@ export const WA_SKIP_LABEL: Record<WaSkipReason, string> = {
   manual_cancel: "Cancelled by the store",
   qr_linking_retired: "Cancelled on 28 October, while QR-code linking was switched off (it wasn't sent)",
   outside_window: "The customer last wrote more than 24 hours ago: only a template Meta approved can be sent",
+  campaign_paused: "The campaign is paused: it waits until the store resumes it",
 };
 
 export const waSkipLabel = (reason: string | null | undefined): string | null =>
@@ -337,6 +339,8 @@ export const WA_VARIABLES = [
   "tracking_url",
   "carrier",
   "checkout_url",
+  "discount_code",
+  "campaign_link",
 ] as const;
 export type WaVariable = (typeof WA_VARIABLES)[number];
 
@@ -351,6 +355,8 @@ export const WA_VARIABLE_INFO: Record<WaVariable, { label: string; sample: strin
   tracking_url: { label: "Tracking link", sample: "https://track.example.com/LX123456789AU" },
   carrier: { label: "Carrier", sample: "Australia Post" },
   checkout_url: { label: "Checkout link", sample: "https://example.com/checkouts/abc" },
+  discount_code: { label: "Campaign's discount code", sample: "SAVE20" },
+  campaign_link: { label: "Campaign's link", sample: "https://example.com/collections/sale" },
 };
 
 export type WaValues = Partial<Record<WaVariable, string>>;
@@ -777,6 +783,14 @@ export const waAudienceSchema = z.object({
   notOrderedForDays: z.number().int().min(1).max(3650).nullable().default(null),
   minOrders: z.number().int().min(1).max(100_000).nullable().default(null),
   minSpent: z.number().min(0).max(1_000_000_000).nullable().default(null),
+  /** Bought a product whose name contains this (from the store's orders; needs access to its customers). */
+  purchasedProduct: z.string().trim().max(100).nullable().default(null).transform((v) => v || null),
+  /** Left a checkout in the last N days (one WhatsApp's cart reminders saw) and hasn't finished it. */
+  abandonedCheckoutWithinDays: z.number().int().min(1).max(365).nullable().default(null),
+  /** Replied to the store, or read one of its messages, in the last N days. */
+  engagedWithinDays: z.number().int().min(1).max(365).nullable().default(null),
+  /** Got no business message from the store in the last N days (rests customers between campaigns). */
+  notMessagedForDays: z.number().int().min(1).max(365).nullable().default(null),
 });
 export type WaAudience = z.output<typeof waAudienceSchema>;
 
@@ -789,6 +803,10 @@ export function describeWaAudience(a: WaAudience): string {
   if (a.notOrderedForDays) parts.push(`who haven't ordered for ${a.notOrderedForDays} days`);
   if (a.minOrders) parts.push(`with at least ${a.minOrders} orders`);
   if (a.minSpent != null) parts.push(`who spent at least ${a.minSpent}`);
+  if (a.purchasedProduct) parts.push(`who bought "${a.purchasedProduct}"`);
+  if (a.abandonedCheckoutWithinDays) parts.push(`who left a checkout in the last ${a.abandonedCheckoutWithinDays} days`);
+  if (a.engagedWithinDays) parts.push(`who replied or read a message in the last ${a.engagedWithinDays} days`);
+  if (a.notMessagedForDays) parts.push(`not messaged for ${a.notMessagedForDays} days`);
   return parts.join(", ");
 }
 
@@ -825,6 +843,8 @@ export const waSettingsSchema = z.object({
   perCustomerDailyLimit: z.number().int().min(1).max(WA_PER_CUSTOMER_DAILY.max),
   /** Days message texts are kept for the history (then only the record stays). */
   retentionDays: z.number().int().min(7).max(365),
+  /** Cart and campaign links go through bizinsights' tracked address, which counts clicks. Left out: unchanged. */
+  trackLinks: z.boolean().optional(),
 });
 
 export const WA_DEFAULT_RETENTION_DAYS = 90;

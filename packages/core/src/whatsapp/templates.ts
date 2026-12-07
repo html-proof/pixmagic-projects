@@ -6,7 +6,7 @@
  * there only once Meta's status is APPROVED.
  */
 import { systemDb, type Store, type WappConnection, type WappTemplate } from "@app/db";
-import { variablesIn, waHasErrors, waTemplateIssues, waTemplateSchema, type WaTemplateCategory, type WaTemplateInput } from "@app/shared";
+import { variablesIn, waHasErrors, waTemplateInputSchema, waTemplateIssues, type WaTemplateCategory, type WaTemplateFullInput } from "@app/shared";
 import { logger } from "../logger.js";
 import { audit } from "../notify.js";
 import { WhatsappError, type WaDeps } from "./common.js";
@@ -38,8 +38,8 @@ export async function templateUsage(storeId: string, ids: string[]) {
   return out;
 }
 
-function checked(data: unknown): WaTemplateInput {
-  const t = waTemplateSchema.parse(data);
+function checked(data: unknown): WaTemplateFullInput {
+  const t = waTemplateInputSchema.parse(data);
   const issues = waTemplateIssues(t);
   if (waHasErrors(issues)) throw new WhatsappError(issues.filter((i) => i.level === "error").map((i) => i.message).join(" "), 400, "template_invalid", { issues });
   return t;
@@ -50,7 +50,7 @@ export async function createWaTemplate(store: Pick<Store, "id" | "workspaceId">,
   if (await systemDb.wappTemplate.findUnique({ where: { storeId_name: { storeId: store.id, name: t.name } } })) {
     throw new WhatsappError(`There's already a template called "${t.name}". Pick another name.`, 409, "template_exists");
   }
-  const row = await systemDb.wappTemplate.create({ data: { workspaceId: store.workspaceId, storeId: store.id, name: t.name, category: t.category, body: t.body, active: t.active, createdByUserId: input.userId, updatedByUserId: input.userId } });
+  const row = await systemDb.wappTemplate.create({ data: { workspaceId: store.workspaceId, storeId: store.id, name: t.name, category: t.category, body: t.body, active: t.active, purpose: t.purpose ?? null, createdByUserId: input.userId, updatedByUserId: input.userId } });
   await audit({ workspaceId: store.workspaceId, actorUserId: input.userId, action: "whatsapp.template_created", targetType: "whatsapp_template", targetId: row.id, metadata: { name: t.name, category: t.category }, ip: input.ip });
   return row;
 }
@@ -78,6 +78,7 @@ export async function updateWaTemplate(store: Pick<Store, "id" | "workspaceId">,
       category: t.category,
       body: t.body,
       active: t.active,
+      ...(t.purpose !== undefined ? { purpose: t.purpose } : {}),
       updatedByUserId: input.userId,
       // Meta reviewed the old text, not this one.
       ...(changedText && existing.metaStatus ? { metaStatus: null, metaId: null, metaName: null, metaReason: null } : {}),

@@ -8,6 +8,11 @@ import { systemDb } from "@app/db";
 /** Every WhatsApp Automation record of the store (the wapp_* tables). The provider's instance goes first (connection.ts dropStoreInstance). */
 export function purgeWhatsappStoreOps(storeId: string) {
   return [
+    systemDb.wappLink.deleteMany({ where: { storeId } }),
+    systemDb.wappCart.deleteMany({ where: { storeId } }),
+    systemDb.wappConversion.deleteMany({ where: { storeId } }),
+    systemDb.wappSegment.deleteMany({ where: { storeId } }),
+    systemDb.wappOccasion.deleteMany({ where: { storeId } }),
     systemDb.wappMessageEvent.deleteMany({ where: { storeId } }),
     systemDb.wappMessage.deleteMany({ where: { storeId } }),
     systemDb.wappWebhookEvent.deleteMany({ where: { storeId } }),

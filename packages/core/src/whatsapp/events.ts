@@ -25,6 +25,7 @@ import { automationCheckoutSchema, automationOrderSchema, customerConsentSchema,
 import { firstNameOf, itemsOf, phoneOf, tagsOf, type Purchase } from "../shopifyCustomer.js";
 import { connectionListens, liveConnection, type WaDeps } from "./common.js";
 import { cancelSubject, runAutomations } from "./automations.js";
+import { attributeOrder, cancelConversion, cartsRecorded, completeCart, recordCart } from "./attribution.js";
 
 const ORDER_TRIGGER: Record<string, WaTrigger> = {
   "orders/create": "order_created",
@@ -139,6 +140,7 @@ async function onOrder(store: Store, topic: string, order: AutomationOrder, deps
 async function onCheckout(store: Store, checkout: AutomationCheckout, deps: Pick<WaDeps, "queues">) {
   if (checkout.completed_at) {
     await cancelSubject(store.id, `checkout:${checkout.token}`, "checkout_completed");
+    await completeCart(store.id, checkout.token, { at: date(checkout.completed_at) });
     return;
   }
   const phones = phonesOf(checkout);
@@ -157,6 +159,27 @@ async function onCheckout(store: Store, checkout: AutomationCheckout, deps: Pick
     occurredAt: date(checkout.updated_at ?? checkout.created_at),
     retime: true,
   });
+  // The Abandoned carts list: recorded only while a cart automation is on (after the run, so its contact exists).
+  if (await cartsRecorded(store.id)) await recordCart(store, checkout);
+}
+
+/**
+ * What an order says about WhatsApp's results, whatever the automations: the order finishes its
+ * checkout's cart and may be credited to a marketing message (orders/create); a cancelled order
+ * leaves the figures (orders/cancelled). Only for a store that has connected WhatsApp at some point;
+ * a failure here is logged and never holds the automations back.
+ */
+async function trackResults(store: Store, topic: string, payload: unknown, logIds: Record<string, unknown>): Promise<void> {
+  if (topic !== "orders/create" && topic !== "orders/cancelled") return;
+  if (!(await systemDb.wappConnection.findUnique({ where: { storeId: store.id }, select: { id: true } }))) return;
+  try {
+    const order = parseShopify(automationOrderSchema, payload, topic, logIds);
+    if (!order) return;
+    if (topic === "orders/create") await attributeOrder(store, order);
+    else await cancelConversion(store.id, String(order.id), date(order.cancelled_at, new Date()));
+  } catch (err) {
+    logger.error({ err, storeId: store.id, topic }, "whatsapp: recording an order's results failed");
+  }
 }
 
 /**
@@ -166,6 +189,7 @@ async function onCheckout(store: Store, checkout: AutomationCheckout, deps: Pick
  */
 export async function whatsappOnShopifyEvent(store: Store, topic: string, payload: unknown, deps: Pick<WaDeps, "queues">): Promise<void> {
   if (!WHATSAPP_TOPICS.has(topic) || store.status === "uninstalled") return;
+  await trackResults(store, topic, payload, { storeId: store.id, module: "whatsapp" });
   if (!connectionListens(await liveConnection(store.id))) return;
   const trigger: WaTrigger = ORDER_TRIGGER[topic] ?? (topic.startsWith("checkouts/") ? "checkout_abandoned" : "customer_created");
   // Cancellations of waiting messages need no automation of their own trigger.

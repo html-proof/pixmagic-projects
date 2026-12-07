@@ -163,6 +163,11 @@ export const LIMITS = {
    */
   waUnsignedIp: { max: 300, windowSec: 60 },
   /**
+   * Tracked links in WhatsApp messages (GET /l/:token), per IP: a customer opens one a few times; a
+   * mobile network puts many customers behind one address, so the limit only stops a script.
+   */
+  waLinkIp: { max: 120, windowSec: 60 },
+  /**
    * Password resets tried with one address's code, per address, whichever IPs they come from
    * (auth.ts, POST /auth/password/reset): codeVerifyIp alone lets guesses spread over many IPs,
    * leaving Cognito's own lockout as the only guard. As many as claimVerifyEmail allows.

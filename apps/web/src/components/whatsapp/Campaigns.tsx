@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { describeWaAudience, renderWaText, WA_CAMPAIGN_MAX, type WaAudience } from "@app/shared/whatsapp";
+import { WA_CAMPAIGN_OBJECTIVES, WA_CAMPAIGN_OBJECTIVE_LABEL, WA_OCCASIONS, WA_OCCASION_INFO, type WaCampaignObjective } from "@app/shared/whatsappMarketing";
 import { ConfirmDialog, Dialog, Skeleton } from "@/components/AppUi";
 import { ROW, SoftBox, StepCard, TableCard, TableHead, TD, Th } from "./MarketingKit";
 import { Badge } from "@/components/dashboard/Primitives";
@@ -10,8 +11,8 @@ import { LoadError } from "@/components/LoadError";
 import { Alert, EmptyState } from "@/components/ui";
 import { api, ApiError, fmtNum, useApi } from "@/lib/api";
 import { CountryPicker, fmtWhen, plural } from "./ListUi";
-import type { WaCampaign, WaOverview, WaTemplate, WaTemplatesResponse } from "./types";
-import { CAMPAIGN_STATUS, useWaAction, WaBubble, waError, waHref } from "./WaUi";
+import type { WaCampaign, WaOverview, WaSegmentsResponse, WaTemplate, WaTemplatesResponse } from "./types";
+import { CAMPAIGN_DISPLAY_TONE, useWaAction, WaBubble, waError, waHref } from "./WaUi";
 
 // ---------------------------------------------------------------------------
 // Campaigns (docs/whatsapp.md, "Campaigns"): a marketing template to the customers who agreed to
@@ -19,33 +20,55 @@ import { CAMPAIGN_STATUS, useWaAction, WaBubble, waError, waHref } from "./WaUi"
 // shows the exact number of recipients and asks the merchant to confirm it; opening this tab never
 // sends anything. Results are counted by the API from the campaign's messages. Laid out as the
 // Stitch design's Campaigns screen (15): the campaigns as a table first, then the editor in numbered
-// parts. WhatsApp reports read; it reports no orders that followed and no cost, so they aren't here.
+// parts. Orders that followed are on the Analytics tab, credited only by the campaign's discount code
+// or tracked link (or shown apart as "after a message"); the cost is the merchant's own figure.
 // ---------------------------------------------------------------------------
 
-interface AudienceDraft {
+export interface AudienceDraft {
   countries: string[];
   customerType: "any" | "new" | "returning";
   orderedWithinDays: string;
   notOrderedForDays: string;
   minOrders: string;
   minSpent: string;
+  purchasedProduct: string;
+  abandonedCheckoutWithinDays: string;
+  engagedWithinDays: string;
+  notMessagedForDays: string;
 }
 
-const blankAudience = (): AudienceDraft => ({ countries: [], customerType: "any", orderedWithinDays: "", notOrderedForDays: "", minOrders: "", minSpent: "" });
+export const blankAudience = (): AudienceDraft => ({
+  countries: [],
+  customerType: "any",
+  orderedWithinDays: "",
+  notOrderedForDays: "",
+  minOrders: "",
+  minSpent: "",
+  purchasedProduct: "",
+  abandonedCheckoutWithinDays: "",
+  engagedWithinDays: "",
+  notMessagedForDays: "",
+});
 
-const audienceDraftOf = (a: WaAudience): AudienceDraft => ({
+const str = (n: number | null | undefined) => (n != null ? String(n) : "");
+
+export const audienceDraftOf = (a: WaAudience): AudienceDraft => ({
   countries: a.countries ?? [],
   customerType: a.customerType ?? "any",
   orderedWithinDays: a.orderedWithinDays != null ? String(a.orderedWithinDays) : "",
   notOrderedForDays: a.notOrderedForDays != null ? String(a.notOrderedForDays) : "",
   minOrders: a.minOrders != null ? String(a.minOrders) : "",
   minSpent: a.minSpent != null ? String(a.minSpent) : "",
+  purchasedProduct: a.purchasedProduct ?? "",
+  abandonedCheckoutWithinDays: str(a.abandonedCheckoutWithinDays),
+  engagedWithinDays: str(a.engagedWithinDays),
+  notMessagedForDays: str(a.notMessagedForDays),
 });
 
 const num = (s: string) => (s.trim() === "" ? null : Number(s));
 
 /** The audience as the API takes it (waAudienceSchema). */
-function audienceOf(d: AudienceDraft): WaAudience {
+export function audienceOf(d: AudienceDraft): WaAudience {
   return {
     countries: d.countries,
     customerType: d.customerType,
@@ -53,11 +76,15 @@ function audienceOf(d: AudienceDraft): WaAudience {
     notOrderedForDays: num(d.notOrderedForDays),
     minOrders: num(d.minOrders),
     minSpent: num(d.minSpent),
+    purchasedProduct: d.purchasedProduct.trim() || null,
+    abandonedCheckoutWithinDays: num(d.abandonedCheckoutWithinDays),
+    engagedWithinDays: num(d.engagedWithinDays),
+    notMessagedForDays: num(d.notMessagedForDays),
   };
 }
 
 /** What's wrong with the audience's numbers, in words. */
-function audienceProblems(d: AudienceDraft): string[] {
+export function audienceProblems(d: AudienceDraft): string[] {
   const out: string[] = [];
   const whole = (s: string, label: string, max: number) => {
     if (s.trim() === "") return;
@@ -67,6 +94,9 @@ function audienceProblems(d: AudienceDraft): string[] {
   whole(d.orderedWithinDays, "Ordered in the last … days", 3650);
   whole(d.notOrderedForDays, "Haven't ordered for … days", 3650);
   whole(d.minOrders, "At least … orders", 100_000);
+  whole(d.abandonedCheckoutWithinDays, "Left a checkout in the last … days", 365);
+  whole(d.engagedWithinDays, "Replied or read in the last … days", 365);
+  whole(d.notMessagedForDays, "No message from you for … days", 365);
   if (d.minSpent.trim() !== "" && !(Number(d.minSpent) >= 0)) out.push("Spent at least: an amount of 0 or more.");
   return out;
 }
@@ -122,6 +152,38 @@ export function Campaigns({ base, overview }: { base: string; overview: WaOvervi
           </>
         )}
         {(c.status === "scheduled" || c.status === "sending") && (
+          <button
+            type="button"
+            className="btn-secondary h-8 px-3 text-xs"
+            disabled={busy === `pause-${c.id}`}
+            onClick={() =>
+              void run(`pause-${c.id}`, "pause the campaign", async () => {
+                const r = await api<{ held: number }>(`${base}/campaigns/${c.id}/pause`, { method: "POST" });
+                void list.reload();
+                return `Paused. ${plural(r.held, "waiting message")} held: resume within 14 days or it is cancelled.`;
+              })
+            }
+          >
+            Pause
+          </button>
+        )}
+        {c.status === "paused" && (
+          <button
+            type="button"
+            className="btn-primary h-8 px-3 text-xs"
+            disabled={busy === `resume-${c.id}`}
+            onClick={() =>
+              void run(`resume-${c.id}`, "resume the campaign", async () => {
+                await api(`${base}/campaigns/${c.id}/resume`, { method: "POST" });
+                void list.reload();
+                return "Resumed. Waiting messages go out again, paced and checked as before.";
+              })
+            }
+          >
+            Resume
+          </button>
+        )}
+        {(c.status === "scheduled" || c.status === "sending" || c.status === "paused") && (
           <button type="button" className="btn-danger h-8 px-3 text-xs" onClick={() => setCancelling(c)}>
             Cancel campaign
           </button>
@@ -145,6 +207,7 @@ export function Campaigns({ base, overview }: { base: string; overview: WaOvervi
       {c.startedAt && <span className="block">started {fmtWhen(c.startedAt, tz)}</span>}
       {c.completedAt && <span className="block">finished {fmtWhen(c.completedAt, tz)}</span>}
       {c.cancelledAt && <span className="block">cancelled {fmtWhen(c.cancelledAt, tz)}</span>}
+      {c.pausedAt && c.status === "paused" && <span className="block text-warn">paused {fmtWhen(c.pausedAt, tz)}</span>}
       {!c.scheduledAt && !c.startedAt && !c.completedAt && !c.cancelledAt && <span className="block text-muted">–</span>}
     </>
   );
@@ -179,7 +242,7 @@ export function Campaigns({ base, overview }: { base: string; overview: WaOvervi
           {/* Phones: each campaign as a stacked row. */}
           <ul className="divide-y divide-home-line border-t border-home-line sm:hidden" aria-label="Campaigns">
             {campaigns.map((c) => {
-              const st = CAMPAIGN_STATUS[c.status] ?? { tone: "neutral" as const, label: c.status };
+              const st = { tone: CAMPAIGN_DISPLAY_TONE[c.display] ?? ("neutral" as const), label: c.displayLabel };
               const tpl = templates.data!.templates.find((t) => t.id === c.templateId);
               return (
                 <li key={c.id} className="space-y-2 px-5 py-3 text-sm">
@@ -219,7 +282,7 @@ export function Campaigns({ base, overview }: { base: string; overview: WaOvervi
             </TableHead>
             <tbody>
               {campaigns.map((c) => {
-                const st = CAMPAIGN_STATUS[c.status] ?? { tone: "neutral" as const, label: c.status };
+                const st = { tone: CAMPAIGN_DISPLAY_TONE[c.display] ?? ("neutral" as const), label: c.displayLabel };
                 const tpl = templates.data!.templates.find((t) => t.id === c.templateId);
                 const r = c.report && c.report.total > 0 ? c.report : null;
                 const n = (v: number | undefined): ReactNode => (r && v !== undefined ? fmtNum(v) : <span className="text-muted">–</span>);
@@ -227,6 +290,11 @@ export function Campaigns({ base, overview }: { base: string; overview: WaOvervi
                   <tr key={c.id} className={ROW}>
                     <td className={`${TD} max-w-[16rem]`}>
                       <p className="font-medium">{c.name}</p>
+                      <p className="text-xs text-muted">
+                        {c.objectiveLabel}
+                        {c.occasion && c.occasion in WA_OCCASION_INFO ? ` · ${WA_OCCASION_INFO[c.occasion as keyof typeof WA_OCCASION_INFO].label}` : ""}
+                        {c.discountCode ? ` · code ${c.discountCode}` : ""}
+                      </p>
                       <p className="text-xs text-muted">{c.audienceLabel}</p>
                       <p className="text-xs text-muted">Template: {tpl?.name ?? "deleted"}</p>
                       {c.confirmedRecipients != null && (
@@ -365,6 +433,85 @@ function useEstimate(base: string, audience: WaAudience | null, templateId: stri
   return state && state.key === key ? state : null;
 }
 
+/** The audience's filters (always on top of "agreed to marketing"): the campaign editor's and a segment's. */
+export function AudienceFields({ a, set, problems }: { a: AudienceDraft; set: (patch: Partial<AudienceDraft>) => void; problems: string[] }) {
+  return (
+    <>
+      <CountryPicker label="Countries (none: every country)" value={a.countries} onChange={(countries) => set({ countries })} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="label" htmlFor="wa-camp-type">
+            Customers
+          </label>
+          <select id="wa-camp-type" className="input" value={a.customerType} onChange={(e) => set({ customerType: e.target.value as AudienceDraft["customerType"] })}>
+            <option value="any">Everyone</option>
+            <option value="new">With one order</option>
+            <option value="returning">With more than one order</option>
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="wa-camp-min-orders">
+            At least … orders
+          </label>
+          <input id="wa-camp-min-orders" className="input" inputMode="numeric" value={a.minOrders} onChange={(e) => set({ minOrders: e.target.value.replace(/[^\d]/g, "") })} />
+        </div>
+        <div>
+          <label className="label" htmlFor="wa-camp-within">
+            Ordered in the last … days
+          </label>
+          <input id="wa-camp-within" className="input" inputMode="numeric" value={a.orderedWithinDays} onChange={(e) => set({ orderedWithinDays: e.target.value.replace(/[^\d]/g, "") })} />
+        </div>
+        <div>
+          <label className="label" htmlFor="wa-camp-not-for">
+            Haven&apos;t ordered for … days
+          </label>
+          <input id="wa-camp-not-for" className="input" inputMode="numeric" value={a.notOrderedForDays} onChange={(e) => set({ notOrderedForDays: e.target.value.replace(/[^\d]/g, "") })} />
+        </div>
+        <div>
+          <label className="label" htmlFor="wa-camp-spent">
+            Spent at least
+          </label>
+          <input id="wa-camp-spent" className="input" inputMode="decimal" value={a.minSpent} onChange={(e) => set({ minSpent: e.target.value.replace(/[^\d.]/g, "") })} />
+        </div>
+        <div>
+          <label className="label" htmlFor="wa-camp-product">
+            Bought a product named
+          </label>
+          <input id="wa-camp-product" className="input" maxLength={100} value={a.purchasedProduct} onChange={(e) => set({ purchasedProduct: e.target.value })} placeholder="e.g. Linen shirt" />
+          <p className="mt-1 text-xs text-muted">Needs access to the store&apos;s customers (matched on its orders).</p>
+        </div>
+        <div>
+          <label className="label" htmlFor="wa-camp-abandoned">
+            Left a checkout in the last … days
+          </label>
+          <input id="wa-camp-abandoned" className="input" inputMode="numeric" value={a.abandonedCheckoutWithinDays} onChange={(e) => set({ abandonedCheckoutWithinDays: e.target.value.replace(/[^\d]/g, "") })} />
+        </div>
+        <div>
+          <label className="label" htmlFor="wa-camp-engaged">
+            Replied or read in the last … days
+          </label>
+          <input id="wa-camp-engaged" className="input" inputMode="numeric" value={a.engagedWithinDays} onChange={(e) => set({ engagedWithinDays: e.target.value.replace(/[^\d]/g, "") })} />
+        </div>
+        <div>
+          <label className="label" htmlFor="wa-camp-rested">
+            No message from you for … days
+          </label>
+          <input id="wa-camp-rested" className="input" inputMode="numeric" value={a.notMessagedForDays} onChange={(e) => set({ notMessagedForDays: e.target.value.replace(/[^\d]/g, "") })} />
+        </div>
+      </div>
+      {problems.length > 0 && (
+        <Alert kind="error">
+          <ul className="list-disc pl-5">
+            {problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </Alert>
+      )}
+    </>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // The editor (a draft)
 // ---------------------------------------------------------------------------
@@ -389,21 +536,40 @@ function Editor({
   const [name, setName] = useState(campaign?.name ?? "");
   const [templateId, setTemplateId] = useState(campaign?.templateId ?? "");
   const [a, setA] = useState<AudienceDraft>(campaign ? audienceDraftOf(campaign.audience) : blankAudience());
+  const [objective, setObjective] = useState<WaCampaignObjective>(campaign?.objective ?? "sales");
+  const [occasion, setOccasion] = useState(campaign?.occasion ?? "");
+  const [discountCode, setDiscountCode] = useState(campaign?.discountCode ?? "");
+  const [link, setLink] = useState(campaign?.linkUrl ?? "");
+  const [cost, setCost] = useState(campaign?.cost != null ? String(campaign.cost) : "");
+  const segments = useApi<WaSegmentsResponse>(`${base}/segments`);
   const [error, setError] = useState<string | null>(null);
   const { busy, run } = useWaAction();
   const problems = audienceProblems(a);
   const audience = problems.length ? null : audienceOf(a);
   const estimate = useEstimate(base, audience, templateId);
   const template = templates.find((t) => t.id === templateId) ?? null;
-  const unsupported = template ? template.variables.filter((v) => v !== "customer_first_name" && v !== "store_name") : [];
+  const unsupported = template ? template.variables.filter((v) => !["customer_first_name", "store_name", "discount_code", "campaign_link"].includes(v)) : [];
+  const needsCode = !!template?.variables.includes("discount_code") && !discountCode.trim();
+  const needsLink = !!template?.variables.includes("campaign_link") && !link.trim();
+  const badCode = !!discountCode.trim() && !/^[A-Za-z0-9_-]{1,40}$/.test(discountCode.trim());
+  const badCost = cost.trim() !== "" && !(Number(cost) >= 0);
   const set = (patch: Partial<AudienceDraft>) => setA((x) => ({ ...x, ...patch }));
-  const ready = !!name.trim() && !!templateId && !problems.length && !unsupported.length;
+  const ready = !!name.trim() && !!templateId && !problems.length && !unsupported.length && !needsCode && !needsLink && !badCode && !badCost;
 
   const save = (thenLaunch: boolean) =>
     run("save", "save the campaign", async () => {
       setError(null);
       try {
-        const body = { name: name.trim(), templateId, audience: audienceOf(a) };
+        const body = {
+          name: name.trim(),
+          templateId,
+          audience: audienceOf(a),
+          objective,
+          occasion: occasion || null,
+          discountCode: discountCode.trim() || null,
+          link: link.trim() || null,
+          cost: cost.trim() === "" ? null : Number(cost),
+        };
         const r = campaign
           ? await api<{ campaign: WaCampaign }>(`${base}/campaigns/${campaign.id}`, { method: "PUT", body })
           : await api<{ campaign: WaCampaign }>(`${base}/campaigns`, { method: "POST", body });
@@ -439,6 +605,34 @@ function Editor({
           </label>
           <input id="wa-camp-name" className="input" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Winter sale" />
         </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="wa-camp-objective">
+              Goal
+            </label>
+            <select id="wa-camp-objective" className="input" value={objective} onChange={(e) => setObjective(e.target.value as WaCampaignObjective)}>
+              {WA_CAMPAIGN_OBJECTIVES.map((o) => (
+                <option key={o} value={o}>
+                  {WA_CAMPAIGN_OBJECTIVE_LABEL[o]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="wa-camp-occasion">
+              Festival or season (for the calendar)
+            </label>
+            <select id="wa-camp-occasion" className="input" value={WA_OCCASIONS.includes(occasion as never) || !occasion ? occasion : "__own"} onChange={(e) => setOccasion(e.target.value === "__own" ? occasion : e.target.value)}>
+              <option value="">None</option>
+              {WA_OCCASIONS.map((o) => (
+                <option key={o} value={o}>
+                  {WA_OCCASION_INFO[o].label}
+                </option>
+              ))}
+              {occasion && !WA_OCCASIONS.includes(occasion as never) && <option value="__own">Your own event</option>}
+            </select>
+          </div>
+        </div>
       </StepCard>
 
       <StepCard id="wa-camp-step-message" n={2} title="Message" level={3}>
@@ -456,8 +650,8 @@ function Editor({
             ))}
           </select>
           <p className="mt-1 text-xs text-muted">
-            Only marketing templates: they tell customers how to stop (Reply STOP), and campaigns go only to customers who agreed to marketing. Campaigns can fill {"{{customer_first_name}}"} and{" "}
-            {"{{store_name}}"}.{" "}
+            Only marketing templates: they tell customers how to stop (Reply STOP), and campaigns go only to customers who agreed to marketing. Campaigns can fill {"{{customer_first_name}}"}, {"{{store_name}}"},{" "}
+            {"{{discount_code}}"} and {"{{campaign_link}}"}.{" "}
             <Link className="underline" href={waHref("templates")}>
               Write a template
             </Link>
@@ -472,6 +666,32 @@ function Editor({
               {unsupported.length > 0 && <Alert kind="error">This template uses {unsupported.map((v) => `{{${v}}}`).join(", ")}, which a campaign can&apos;t fill. Pick another.</Alert>}
             </div>
           )}
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="label" htmlFor="wa-camp-code">
+                Discount code {template?.variables.includes("discount_code") ? "" : "(optional)"}
+              </label>
+              <input id="wa-camp-code" className="input uppercase" maxLength={40} value={discountCode} onChange={(e) => setDiscountCode(e.target.value.replace(/\s/g, ""))} placeholder="e.g. XMAS20" />
+              <p className="mt-1 text-xs text-muted">Create the code in Shopify first. Orders that use it are credited to this campaign.</p>
+              {badCode && <p className="mt-1 text-xs text-danger">Letters, digits, - and _ only.</p>}
+              {needsCode && <p className="mt-1 text-xs text-warn">The template uses {"{{discount_code}}"}: give a code.</p>}
+            </div>
+            <div>
+              <label className="label" htmlFor="wa-camp-link">
+                Link {template?.variables.includes("campaign_link") ? "" : "(optional)"}
+              </label>
+              <input id="wa-camp-link" className="input" maxLength={500} value={link} onChange={(e) => setLink(e.target.value)} placeholder="/collections/sale" />
+              <p className="mt-1 text-xs text-muted">A page of your store: a path or a link copied from it. Other sites aren&apos;t allowed.</p>
+              {needsLink && <p className="mt-1 text-xs text-warn">The template uses {"{{campaign_link}}"}: give a link.</p>}
+            </div>
+            <div>
+              <label className="label" htmlFor="wa-camp-cost">
+                What it costs you (optional)
+              </label>
+              <input id="wa-camp-cost" className="input" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value.replace(/[^\d.]/g, ""))} />
+              <p className="mt-1 text-xs text-muted">Your own figure (Meta&apos;s charges aren&apos;t reported to bizinsights), for the return on the Analytics tab.</p>
+            </div>
+          </div>
         </div>
       </StepCard>
 
@@ -479,52 +699,36 @@ function Editor({
         <fieldset className="min-w-0 space-y-3">
           <legend className="label">Who it goes to</legend>
           <p className="text-xs text-muted">Always only customers who agreed to marketing messages; these narrow it further.</p>
-          <CountryPicker label="Countries (none: every country)" value={a.countries} onChange={(countries) => set({ countries })} />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label" htmlFor="wa-camp-type">
-                Customers
+          {segments.data && segments.data.segments.length + segments.data.presets.length > 0 && (
+            <div className="sm:max-w-md">
+              <label className="label" htmlFor="wa-camp-segment">
+                Start from a segment
               </label>
-              <select id="wa-camp-type" className="input" value={a.customerType} onChange={(e) => set({ customerType: e.target.value as AudienceDraft["customerType"] })}>
-                <option value="any">Everyone</option>
-                <option value="new">With one order</option>
-                <option value="returning">With more than one order</option>
+              <select
+                id="wa-camp-segment"
+                className="input"
+                value=""
+                onChange={(e) => {
+                  const all = [...segments.data!.segments.map((x) => ({ key: x.id, audience: x.audience })), ...segments.data!.presets];
+                  const pick = all.find((x) => x.key === e.target.value);
+                  if (pick) setA(audienceDraftOf(pick.audience));
+                }}
+              >
+                <option value="">Choose a segment…</option>
+                {segments.data.segments.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name} ({fmtNum(x.size)})
+                  </option>
+                ))}
+                {segments.data.presets.map((x) => (
+                  <option key={x.key} value={x.key}>
+                    {x.name} ({fmtNum(x.size)})
+                  </option>
+                ))}
               </select>
             </div>
-            <div>
-              <label className="label" htmlFor="wa-camp-min-orders">
-                At least … orders
-              </label>
-              <input id="wa-camp-min-orders" className="input" inputMode="numeric" value={a.minOrders} onChange={(e) => set({ minOrders: e.target.value.replace(/[^\d]/g, "") })} />
-            </div>
-            <div>
-              <label className="label" htmlFor="wa-camp-within">
-                Ordered in the last … days
-              </label>
-              <input id="wa-camp-within" className="input" inputMode="numeric" value={a.orderedWithinDays} onChange={(e) => set({ orderedWithinDays: e.target.value.replace(/[^\d]/g, "") })} />
-            </div>
-            <div>
-              <label className="label" htmlFor="wa-camp-not-for">
-                Haven&apos;t ordered for … days
-              </label>
-              <input id="wa-camp-not-for" className="input" inputMode="numeric" value={a.notOrderedForDays} onChange={(e) => set({ notOrderedForDays: e.target.value.replace(/[^\d]/g, "") })} />
-            </div>
-            <div>
-              <label className="label" htmlFor="wa-camp-spent">
-                Spent at least
-              </label>
-              <input id="wa-camp-spent" className="input" inputMode="decimal" value={a.minSpent} onChange={(e) => set({ minSpent: e.target.value.replace(/[^\d.]/g, "") })} />
-            </div>
-          </div>
-          {problems.length > 0 && (
-            <Alert kind="error">
-              <ul className="list-disc pl-5">
-                {problems.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-            </Alert>
           )}
+          <AudienceFields a={a} set={set} problems={problems} />
           <div className="rounded bg-home-soft px-4 py-3 text-sm" aria-live="polite">
             {!audience ? (
               <span className="text-muted">Fix the audience to see how many customers it reaches.</span>

@@ -31,6 +31,7 @@ export function SettingsForm({ base, overview, onSaved, submitLabel = "Save sett
     orderUpdates: s.orderUpdates,
     marketingEnabled: s.marketingEnabled,
     shopifySmsConsent: s.shopifySmsConsent,
+    trackLinks: s.trackLinks ?? false,
     start: s.sendWindow.start,
     end: s.sendWindow.end,
     timeZone: s.timeZoneSet ?? "",
@@ -53,6 +54,7 @@ export function SettingsForm({ base, overview, onSaved, submitLabel = "Save sett
           orderUpdates: form.orderUpdates,
           marketingEnabled: form.marketingEnabled,
           shopifySmsConsent: form.shopifySmsConsent,
+          trackLinks: form.trackLinks,
           sendWindow: { start: form.start, end: form.end },
           timeZone: form.timeZone.trim() || null,
           dailyLimit: daily,
@@ -110,6 +112,16 @@ export function SettingsForm({ base, overview, onSaved, submitLabel = "Save sett
             <span className="min-w-0">
               <span className="font-medium">Shopify&apos;s text-message consent covers WhatsApp</span>
               <span className="block text-muted">Tick only if the wording customers agree to in your checkout mentions WhatsApp. Then their Shopify marketing consent counts here too.</span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2 rounded bg-home-soft p-3 text-sm">
+            <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={form.trackLinks} onChange={(e) => set("trackLinks", e.target.checked)} />
+            <span className="min-w-0">
+              <span className="font-medium">Count clicks on links in messages</span>
+              <span className="block text-muted">
+                Cart reminders&apos; checkout links and campaign links go through bizinsights&apos; own address first, so an order after a click can be credited to the message. Only the click is
+                recorded (not who else saw the link); links expire after 30 days and only lead to your store.
+              </span>
             </span>
           </label>
         </div>

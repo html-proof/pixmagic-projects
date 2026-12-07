@@ -1962,6 +1962,8 @@ model WappSettings {
   /// "Pause all automation": since when (null: it runs), and who paused it.
   automationPausedAt    DateTime? @map("automation_paused_at")
   automationPausedBy    String?   @map("automation_paused_by")
+  /// Cart links ({{checkout_url}}) and campaign links go through bizinsights' tracked address, which counts clicks.
+  trackLinks            Boolean   @default(false) @map("track_links")
   updatedByUserId       String?   @map("updated_by_user_id")
   createdAt             DateTime  @default(now()) @map("created_at")
   updatedAt             DateTime  @updatedAt @map("updated_at")
@@ -1981,6 +1983,8 @@ model WappTemplate {
   /// The text with {{variables}} (WA_VARIABLES).
   body            String
   active          Boolean   @default(true)
+  /// What it is for (WA_TEMPLATE_PURPOSES in @app/shared/whatsappMarketing): the Templates tab groups by it. Null: not said.
+  purpose         String?
   /// cloud_api: the name and language it was submitted to Meta under, Meta's id, status and reason.
   metaName        String?   @map("meta_name")
   metaLanguage    String?   @map("meta_language")
@@ -2010,6 +2014,8 @@ model WappContact {
   country           String?
   firstNameEnc      String?   @map("first_name_enc")
   shopifyCustomerId String?   @map("shopify_customer_id")
+  /// The keyed hash the store's orders name this customer by (orders.customer_key), for segments by what they bought.
+  customerKey       String?   @map("customer_key")
   /// Replied STOP (or was opted out): nothing at all is sent.
   optedOut          Boolean   @default(false) @map("opted_out")
   /// Agreed to order updates themselves (START, recorded by the store).
@@ -2031,6 +2037,7 @@ model WappContact {
   @@unique([storeId, phoneHash])
   @@index([storeId, marketing, optedOut])
   @@index([storeId, shopifyCustomerId])
+  @@index([storeId, customerKey])
   @@index([workspaceId])
   @@map("wapp_contacts")
 }
@@ -2264,7 +2271,17 @@ model WappCampaign {
   name                String
   templateId          String    @map("template_id")
   audience            Json
-  /// draft | scheduled | sending | completed | cancelled
+  /// sales | festival | product_launch | reengage | announcement (WA_CAMPAIGN_OBJECTIVES)
+  objective           String    @default("sales")
+  /// A festival (WA_OCCASIONS) or the id of one of the store's own events (wapp_occasions), for the calendar.
+  occasion            String?
+  /// What {{discount_code}} says; an order that uses it is credited to the campaign.
+  discountCode        String?   @map("discount_code")
+  /// What {{campaign_link}} opens: a page of the store, on its myshopify.com address.
+  linkUrl             String?   @map("link_url")
+  /// What the campaign cost, as the merchant entered it (in the store's currency).
+  cost                Decimal?  @db.Decimal(18, 2)
+  /// draft | scheduled | sending | paused | completed | cancelled
   status              String    @default("draft")
   scheduledAt         DateTime? @map("scheduled_at")
   /// The count the merchant confirmed when launching, and how many messages were made.
@@ -2277,6 +2294,8 @@ model WappCampaign {
   completedAt         DateTime? @map("completed_at")
   cancelledAt         DateTime? @map("cancelled_at")
   cancelReason        String?   @map("cancel_reason")
+  /// Paused by the store: its waiting messages wait, and nothing more is made until it is resumed.
+  pausedAt            DateTime? @map("paused_at")
   createdByUserId     String?   @map("created_by_user_id")
   launchedByUserId    String?   @map("launched_by_user_id")
   createdAt           DateTime  @default(now()) @map("created_at")
@@ -2286,6 +2305,141 @@ model WappCampaign {
   @@index([status, scheduledAt])
   @@index([workspaceId])
   @@map("wapp_campaigns")
+}
+
+/// A saved customer segment: rules over the store's WhatsApp contacts (waAudienceSchema), counted
+/// again whenever it is used, so it follows new customers and orders by itself.
+model WappSegment {
+  id              String   @id @default(cuid())
+  workspaceId     String   @map("workspace_id")
+  storeId         String   @map("store_id")
+  name            String
+  description     String?
+  audience        Json
+  createdByUserId String?  @map("created_by_user_id")
+  updatedByUserId String?  @map("updated_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([storeId, name])
+  @@index([workspaceId])
+  @@map("wapp_segments")
+}
+
+/// The store's own events on the marketing calendar (festivals are built in: @app/shared/whatsappMarketing).
+model WappOccasion {
+  id              String   @id @default(cuid())
+  workspaceId     String   @map("workspace_id")
+  storeId         String   @map("store_id")
+  name            String
+  /// YYYY-MM-DD; with `yearly`, the same day every year.
+  date            String
+  yearly          Boolean  @default(false)
+  note            String?
+  createdByUserId String?  @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([storeId, date])
+  @@index([workspaceId])
+  @@map("wapp_occasions")
+}
+
+/// A tracked link in one message: bizinsights' address (API_URL/l/<token>) that counts a customer's
+/// click and forwards them. Only the token's SHA-256 is kept, and the target encrypted.
+model WappLink {
+  /// SHA-256 (hex) of the random token in the link.
+  tokenHash      String    @id @map("token_hash")
+  workspaceId    String    @map("workspace_id")
+  storeId        String    @map("store_id")
+  messageId      String?   @map("message_id")
+  /// checkout (a cart reminder's {{checkout_url}}) | campaign ({{campaign_link}})
+  kind           String
+  /// A cart reminder's checkout ("checkout:<token>", as wapp_carts names it).
+  subjectKey     String?   @map("subject_key")
+  /// Where it forwards, encrypted.
+  targetEnc      String    @map("target_enc")
+  /// Clicks by people (link previews and crawlers aren't counted).
+  clicks         Int       @default(0)
+  firstClickedAt DateTime? @map("first_clicked_at")
+  lastClickedAt  DateTime? @map("last_clicked_at")
+  expiresAt      DateTime  @map("expires_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@index([messageId])
+  @@index([storeId, createdAt])
+  @@index([workspaceId])
+  @@map("wapp_links")
+}
+
+/// A checkout that cart reminders know about (recorded only while a cart automation is on): its
+/// value, its products and what became of it. No address, email or full number.
+model WappCart {
+  id             String    @id @default(cuid())
+  workspaceId    String    @map("workspace_id")
+  storeId        String    @map("store_id")
+  /// "checkout:<token>", as the automation runs name it.
+  subjectKey     String    @map("subject_key")
+  contactId      String?   @map("contact_id")
+  phoneMasked    String?   @map("phone_masked")
+  /// The products, as a reminder names them ("Linen shirt ×2, Canvas tote").
+  itemsLabel     String?   @map("items_label")
+  itemCount      Int       @default(0) @map("item_count")
+  total          Decimal?  @db.Decimal(18, 2)
+  currency       String?
+  /// open | recovered (finished after a reminder went) | completed (finished before any did)
+  status         String    @default("open")
+  startedAt      DateTime  @map("started_at")
+  lastActivityAt DateTime  @map("last_activity_at")
+  /// When the customer first opened a reminder's tracked link.
+  linkClickedAt  DateTime? @map("link_clicked_at")
+  completedAt    DateTime? @map("completed_at")
+  orderShopifyId String?   @map("order_shopify_id")
+  orderName      String?   @map("order_name")
+  orderTotal     Decimal?  @map("order_total") @db.Decimal(18, 2)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@unique([storeId, subjectKey])
+  @@index([storeId, lastActivityAt])
+  @@index([contactId])
+  @@index([workspaceId])
+  @@map("wapp_carts")
+}
+
+/// An order credited to WhatsApp, one per order: how sure the credit is (WA_ATTRIBUTIONS) and the
+/// message it followed. Written when Shopify reports the order; a cancelled order keeps its row, marked.
+model WappConversion {
+  id             String    @id @default(cuid())
+  workspaceId    String    @map("workspace_id")
+  storeId        String    @map("store_id")
+  orderShopifyId String    @map("order_shopify_id")
+  orderName      String?   @map("order_name")
+  /// The order's total in the shop's currency.
+  amount         Decimal   @db.Decimal(18, 2)
+  currency       String
+  /// discount_code | tracked_link | after_message
+  attribution    String
+  contactId      String?   @map("contact_id")
+  messageId      String?   @map("message_id")
+  automationId   String?   @map("automation_id")
+  campaignId     String?   @map("campaign_id")
+  /// The order finished a checkout a cart reminder was sent about.
+  recoveredCart  Boolean   @default(false) @map("recovered_cart")
+  discountCode   String?   @map("discount_code")
+  orderedAt      DateTime  @map("ordered_at")
+  /// When the message it followed was accepted.
+  messagedAt     DateTime? @map("messaged_at")
+  cancelledAt    DateTime? @map("cancelled_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@unique([storeId, orderShopifyId])
+  @@index([storeId, orderedAt])
+  @@index([campaignId])
+  @@index([automationId])
+  @@index([contactId])
+  @@index([workspaceId])
+  @@map("wapp_conversions")
 }
 
 // ---------------------------------------------------------------------------------------------

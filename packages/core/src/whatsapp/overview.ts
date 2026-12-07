@@ -82,6 +82,7 @@ export function waSettingsJson(s: WaSettingsView) {
     testPassedAt: s.testPassedAt,
     testCodeExpiresAt: s.testCodeExpiresAt,
     automationPausedAt: s.automationPausedAt,
+    trackLinks: s.trackLinks,
   };
 }
 

@@ -41,6 +41,7 @@ import { businessNameOf, connectionListens, liveConnection, settingsOf, verified
 import { applyShopifyConsent, upsertContact, type ContactDetails } from "./contacts.js";
 import { consentBlock, queueMessage } from "./messages.js";
 import { templateUsable } from "./templates.js";
+import { createLink, settleLink, type PendingLink } from "./links.js";
 
 /** Events older than this start nothing (a replayed webhook, a backfill): customers aren't told old news. */
 export const STALE_EVENT_MS = 48 * 3600_000;
@@ -362,20 +363,31 @@ export async function runAutomations(deps: Pick<WaDeps, "queues">, s: Automation
       run = earlier;
     }
     const due = new Date(s.occurredAt.getTime() + a.delayMinutes * 60_000);
-    const { message } = await queueMessage(deps, {
+    // A cart reminder's checkout link goes through the tracked address when the store counts clicks (never in test mode).
+    let sendValues = values;
+    let link: PendingLink | null = null;
+    if (settings.trackLinks && !a.testMode && values.checkout_url && variablesIn(template.body).includes("checkout_url")) {
+      link = await createLink(s.store, { kind: "checkout", target: values.checkout_url, subjectKey: key });
+      if (link) {
+        sendValues = { ...values, checkout_url: link.url };
+        text = renderWaText(template.body, sendValues);
+      }
+    }
+    const { message, created } = await queueMessage(deps, {
       store: s.store,
       conn,
       source: "automation",
       category,
       phone: to,
       contactId: a.testMode ? null : contact.id,
-      payload: { text, meta: conn?.provider === "cloud_api" && template.metaName ? { name: template.metaName, language: template.metaLanguage ?? "en", params: variablesIn(template.body).map((v) => (values as Record<string, string>)[v] ?? "") } : null },
+      payload: { text, meta: conn?.provider === "cloud_api" && template.metaName ? { name: template.metaName, language: template.metaLanguage ?? "en", params: variablesIn(template.body).map((v) => (sendValues as Record<string, string>)[v] ?? "") } : null },
       templateId: template.id,
       idempotencyKey: `auto:${a.id}:${key}`,
       automationId: a.id,
       runId: run.id,
       sendAfter: due < new Date() ? new Date() : due,
     });
+    await settleLink(link, created ? message.id : null);
     await systemDb.wappAutomationRun.update({ where: { id: run.id }, data: { messageId: message.id } });
     await systemDb.wappAutomation.update({ where: { id: a.id }, data: { lastRunAt: new Date() } });
     result.queued++;

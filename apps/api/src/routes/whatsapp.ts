@@ -8,10 +8,13 @@ import {
   campaignReport,
   cancelCampaign,
   checkConnection,
+  pauseCampaign,
+  resumeCampaign,
   confirmTestVerification,
   connectCloudApi,
   connectCloudApiWithToken,
   connectionOf,
+  conversionTotals,
   createWaTemplate,
   deleteAutomation,
   deleteMessage,
@@ -56,9 +59,16 @@ import {
 import {
   addDays,
   allows,
+  campaignDisplay,
+  WA_CAMPAIGN_DISPLAY_LABEL,
+  WA_CAMPAIGN_OBJECTIVE_LABEL,
+  WA_TEMPLATE_PURPOSE_LABEL,
+  type WaCampaignObjective,
+  type WaTemplatePurpose,
   describeWaAudience,
   describeWaCondition,
   normalizePhone,
+  returnOnSpend,
   startOfLocalDay,
   variablesIn,
   waSampleValues,
@@ -86,16 +96,16 @@ import { limit, LIMITS } from "../rateLimit.js";
  * Instance keys, webhook keys, QR codes (except to the person pairing), tokens and full numbers are
  * never in an answer.
  */
-const base = "/workspaces/:ws/stores/:storeId/whatsapp";
-const idParam = z.string().min(1).max(40);
+export const base = "/workspaces/:ws/stores/:storeId/whatsapp";
+export const idParam = z.string().min(1).max(40);
 
-async function waStore(ws: string, storeId: string): Promise<Store> {
+export async function waStore(ws: string, storeId: string): Promise<Store> {
   const store = await withTenant(ws, (tx) => tx.store.findFirst({ where: { id: storeId, workspaceId: ws } }));
   if (!store || store.status === "uninstalled") throw new HttpError(404, "Not found", "not_found");
   return store;
 }
 
-const requireView = (c: Ctx, deps: Deps, ws: string) => requireWorkspace(c, deps, ws, "marketing.campaigns");
+export const requireView = (c: Ctx, deps: Deps, ws: string) => requireWorkspace(c, deps, ws, "marketing.campaigns");
 
 type SignedIn = WorkspaceAccess & { user: NonNullable<WorkspaceAccess["user"]> };
 
@@ -104,11 +114,11 @@ async function requireSignedIn(c: Ctx, deps: Deps, ws: string, need: "stores:man
   if (!a.user || a.link) throw new HttpError(403, "You don't have permission to do that", "forbidden");
   return a as SignedIn;
 }
-const requireManage = (c: Ctx, deps: Deps, ws: string) => requireSignedIn(c, deps, ws, "stores:manage");
+export const requireManage = (c: Ctx, deps: Deps, ws: string) => requireSignedIn(c, deps, ws, "stores:manage");
 const requireConnect = (c: Ctx, deps: Deps, ws: string) => requireSignedIn(c, deps, ws, "integrations.manage");
 
-const seesContacts = (a: WorkspaceAccess) => allows(a.access, "customers.contact");
-function requireContacts(a: WorkspaceAccess) {
+export const seesContacts = (a: WorkspaceAccess) => allows(a.access, "customers.contact");
+export function requireContacts(a: WorkspaceAccess) {
   if (!seesContacts(a)) throw new HttpError(403, "You don't have permission to see customers' contact details", "forbidden");
 }
 
@@ -127,6 +137,8 @@ function templateView(t: WappTemplate, conn: Awaited<ReturnType<typeof connectio
     body: t.body,
     active: t.active,
     variables: variablesIn(t.body),
+    purpose: t.purpose as WaTemplatePurpose | null,
+    purposeLabel: t.purpose ? (WA_TEMPLATE_PURPOSE_LABEL[t.purpose as WaTemplatePurpose] ?? null) : null,
     usable: usable.ok,
     unusableReason: usable.reason,
     meta: t.metaName ? { name: t.metaName, language: t.metaLanguage, status: t.metaStatus, reason: t.metaReason, checkedAt: t.metaCheckedAt } : null,
@@ -153,8 +165,13 @@ function automationView(a: WappAutomation, problems: string[] | null, stats?: { 
   };
 }
 
-function campaignView(c: WappCampaign, report?: Awaited<ReturnType<typeof campaignReport>>) {
+/** Whether Meta is still reviewing a campaign's template (its campaign shows "Pending approval"). */
+export const templatePending = (t: Pick<WappTemplate, "metaStatus"> | null | undefined, provider: string | null | undefined) =>
+  provider === "cloud_api" && (t?.metaStatus === "PENDING" || t?.metaStatus === "IN_APPEAL");
+
+export function campaignView(c: WappCampaign, report?: Awaited<ReturnType<typeof campaignReport>>, opts: { templatePending?: boolean } = {}) {
   const audience = c.audience as unknown as WaAudience;
+  const display = campaignDisplay(c, { templatePending: opts.templatePending, sent: report?.sent, failed: report?.failed });
   return {
     id: c.id,
     name: c.name,
@@ -162,6 +179,15 @@ function campaignView(c: WappCampaign, report?: Awaited<ReturnType<typeof campai
     audience,
     audienceLabel: describeWaAudience(audience),
     status: c.status,
+    display,
+    displayLabel: WA_CAMPAIGN_DISPLAY_LABEL[display],
+    objective: c.objective as WaCampaignObjective,
+    objectiveLabel: WA_CAMPAIGN_OBJECTIVE_LABEL[c.objective as WaCampaignObjective] ?? c.objective,
+    occasion: c.occasion,
+    discountCode: c.discountCode,
+    linkUrl: c.linkUrl,
+    cost: c.cost == null ? null : Number(c.cost),
+    pausedAt: c.pausedAt,
     scheduledAt: c.scheduledAt,
     confirmedRecipients: c.confirmedRecipients,
     recipients: c.recipients,
@@ -591,8 +617,13 @@ export function whatsappRoutes(app: App, deps: Deps) {
     await requireView(c, deps, ws);
     const store = await waStore(ws, storeId);
     const rows = await withTenant(ws, (tx) => tx.wappCampaign.findMany({ where: { storeId: store.id, workspaceId: ws }, orderBy: { createdAt: "desc" }, take: 100 }));
+    const [conn, templates] = await Promise.all([
+      connectionOf(store.id),
+      withTenant(ws, (tx) => tx.wappTemplate.findMany({ where: { storeId: store.id, workspaceId: ws, id: { in: [...new Set(rows.map((r) => r.templateId))] } }, select: { id: true, metaStatus: true } })),
+    ]);
+    const templateOf = new Map(templates.map((t) => [t.id, t]));
     const out = [];
-    for (const r of rows) out.push(campaignView(r, r.status === "draft" ? undefined : await campaignReport(r.id)));
+    for (const r of rows) out.push(campaignView(r, r.status === "draft" ? undefined : await campaignReport(r.id), { templatePending: templatePending(templateOf.get(r.templateId), conn?.provider) }));
     return c.json({ campaigns: out });
   });
 
@@ -619,7 +650,13 @@ export function whatsappRoutes(app: App, deps: Deps) {
     const store = await waStore(ws, storeId);
     const r = await withTenant(ws, (tx) => tx.wappCampaign.findFirst({ where: { id: idParam.parse(id), storeId: store.id, workspaceId: ws } }));
     if (!r) throw new HttpError(404, "Not found", "not_found");
-    return c.json({ campaign: campaignView(r, await campaignReport(r.id)) });
+    const [conn, t, report, revenue] = await Promise.all([
+      connectionOf(store.id),
+      withTenant(ws, (tx) => tx.wappTemplate.findFirst({ where: { id: r.templateId, storeId: store.id, workspaceId: ws }, select: { metaStatus: true } })),
+      campaignReport(r.id),
+      conversionTotals(store.id, new Date(0), { campaignId: r.id }),
+    ]);
+    return c.json({ campaign: { ...campaignView(r, report, { templatePending: templatePending(t, conn?.provider) }), revenue, returnOnSpend: returnOnSpend(revenue.confident.revenue, r.cost == null ? null : Number(r.cost)) } });
   });
 
   app.put(`${base}/campaigns/:id`, async (c) => {
@@ -643,6 +680,23 @@ export function whatsappRoutes(app: App, deps: Deps) {
     const a = await requireManage(c, deps, ws);
     const store = await waStore(ws, storeId);
     return c.json({ campaign: campaignView(await launchCampaign(deps, { store, id: idParam.parse(id), userId: a.user.id, data: await body(c), ip: clientIp(c) })) });
+  });
+
+  /** Pause: its waiting messages are held (at most WA_CAMPAIGN_PAUSE_MAX_DAYS, then it is cancelled). */
+  app.post(`${base}/campaigns/:id/pause`, async (c) => {
+    const { ws, storeId, id } = c.req.param();
+    const a = await requireManage(c, deps, ws);
+    const store = await waStore(ws, storeId);
+    const r = await pauseCampaign({ store, id: idParam.parse(id), userId: a.user.id, ip: clientIp(c) });
+    return c.json({ campaign: campaignView(r.campaign), held: r.held });
+  });
+
+  /** Resume a paused campaign: its held messages go out again, paced, through every check. */
+  app.post(`${base}/campaigns/:id/resume`, async (c) => {
+    const { ws, storeId, id } = c.req.param();
+    const a = await requireManage(c, deps, ws);
+    const store = await waStore(ws, storeId);
+    return c.json({ campaign: campaignView(await resumeCampaign(deps, { store, id: idParam.parse(id), userId: a.user.id, ip: clientIp(c) })) });
   });
 
   app.post(`${base}/campaigns/:id/cancel`, async (c) => {

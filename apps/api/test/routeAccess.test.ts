@@ -69,6 +69,8 @@ const PUBLIC = new Set([
   // Evolution API's webhook: a JWT made from that connection's own key (core whatsapp/webhook.ts).
   "POST /webhooks/whatsapp/evolution/:instance",
   "POST /pixel/:key",
+  // A tracked link in a WhatsApp message: 128 random bits, counted and forwarded to the store (whatsappMarketing.ts).
+  "GET /l/:token",
   "OPTIONS /pixel/:key",
   // Links customers and invitees follow, each carrying its own signed or random token.
   "GET /meta/data-deletion/:code",

@@ -129,8 +129,21 @@ export const CAMPAIGN_STATUS: Record<string, { tone: Tone; label: string }> = {
   draft: { tone: "neutral", label: "Draft" },
   scheduled: { tone: "warn", label: "Scheduled" },
   sending: { tone: "good", label: "Sending" },
+  paused: { tone: "warn", label: "Paused" },
   completed: { tone: "good", label: "Completed" },
   cancelled: { tone: "neutral", label: "Cancelled" },
+};
+
+/** A campaign's status as the merchant reads it (WA_CAMPAIGN_DISPLAY), with its tone. */
+export const CAMPAIGN_DISPLAY_TONE: Record<string, Tone> = {
+  draft: "neutral",
+  pending_approval: "warn",
+  scheduled: "warn",
+  sending: "good",
+  paused: "warn",
+  completed: "good",
+  failed: "danger",
+  cancelled: "neutral",
 };
 
 export const SOURCE_LABEL: Record<string, string> = {
