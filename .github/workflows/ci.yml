@@ -261,7 +261,7 @@ jobs:
         run: powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File infra/runner/keep-awake.ps1
       # Set up Node before installing the exact pnpm from package.json. The action's
       # bootstrap self-update adds registry lookups that timed out on the Windows runner.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       # A newer push to this pull request that changes the code a run tests (the pull request merged
@@ -291,7 +291,7 @@ jobs:
       # bizinsights-uptime (infra/uptime/worker.mjs) run every 10 minutes.
       - name: Tests of the uptime check
         run: node --test infra/uptime/check.test.mjs infra/uptime/alert.test.mjs
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           # A self-hosted runner keeps its pnpm store between runs (first step): no cache to move.
@@ -475,7 +475,7 @@ jobs:
         run: powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File infra/runner/keep-awake.ps1
       # Set up Node before installing the exact pnpm from package.json. The action's
       # bootstrap self-update adds registry lookups that timed out on the Windows runner.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       # As in the checks job.
@@ -489,7 +489,7 @@ jobs:
         run: node infra/runner/stop-when-superseded.mjs
       - name: Install the pinned pnpm (cached on this runner)
         run: node infra/runner/setup-pnpm.mjs
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: ${{ vars.SELF_HOSTED_RUNNER == '' && 'pnpm' || '' }}
